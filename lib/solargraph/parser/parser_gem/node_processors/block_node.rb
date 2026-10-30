@@ -22,6 +22,7 @@ module Solargraph
               closure: region.closure,
               node: node,
               context: context,
+              class_eval_namespace: clazz_name,
               receiver: node.children[0],
               comments: comments_for(node),
               scope: scope,

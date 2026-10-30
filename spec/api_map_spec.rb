@@ -176,7 +176,7 @@ describe Solargraph::ApiMap do
     @api_map.index map.pins
     pins = Solargraph::ComplexType.parse('Foo').reachable_methods(@api_map)
     callable = lambda do |self_receiver|
-      pins.select { |pin| @api_map.callable_from?(pin, 'Foo', self_receiver: self_receiver) }.map(&:path)
+      pins.select { |pin| @api_map.callable_from?(pin, Solargraph::ComplexType.parse('::Foo'), self_receiver: self_receiver) }.map(&:path)
     end
     expect(callable.call(false)).to include('Foo#prot')
     expect(callable.call(false)).not_to include('Foo#priv')
@@ -355,7 +355,7 @@ describe Solargraph::ApiMap do
     @api_map.map source
     callable = lambda do |tag, context|
       Solargraph::ComplexType.parse(tag).reachable_methods(@api_map).select do |pin|
-        @api_map.callable_from?(pin, context, self_receiver: false)
+        @api_map.callable_from?(pin, context.empty? ? Solargraph::ComplexType::ROOT : Solargraph::ComplexType.parse("::#{context}"), self_receiver: false)
       end.map(&:path)
     end
     expect(callable.call('Sub', 'Sub')).to include('Sup#bar')
@@ -376,9 +376,42 @@ describe Solargraph::ApiMap do
     @api_map.map source
     expect do
       Solargraph::ComplexType.parse('Sub').reachable_methods(@api_map).each do |pin|
-        @api_map.callable_from?(pin, 'Sub2', self_receiver: false)
+        @api_map.callable_from?(pin, Solargraph::ComplexType.parse('::Sub2'), self_receiver: false)
       end
     end.not_to raise_error
+  end
+
+  it 'allows protected methods only when every member of a union self may call them' do
+    code = %(
+      class Foo
+        protected
+        def prot; end
+      end
+      class Sub < Foo; end
+      class Bar; end
+    )
+    @api_map.map Solargraph::Source.load_string(code)
+    pin = @api_map.get_method_stack('Foo', 'prot').first
+    callable = ->(tag) { @api_map.callable_from?(pin, Solargraph::ComplexType.parse(tag), self_receiver: false) }
+    expect(callable.call('Foo, Sub')).to be(true)
+    expect(callable.call('Foo, Bar')).to be(false)
+  end
+
+  it 'allows protected methods of a module included by a superclass' do
+    pending 'conforms_to? ignores modules a superclass includes; fix on branch conforms-to-inherited-module'
+    code = %(
+      module Mixin
+        protected
+        def prot; end
+      end
+      class Sup
+        include Mixin
+      end
+      class Sub < Sup; end
+    )
+    @api_map.map Solargraph::Source.load_string(code)
+    pin = @api_map.get_method_stack('Mixin', 'prot').first
+    expect(@api_map.callable_from?(pin, Solargraph::ComplexType.parse('::Sub'), self_receiver: false)).to be(true)
   end
 
   it 'detects private constants according to context' do

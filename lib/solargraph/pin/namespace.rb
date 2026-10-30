@@ -67,8 +67,14 @@ module Solargraph
         end
       end
 
-      def namespace
-        context.namespace
+      # @return [String]
+      def self_namespace
+        path
+      end
+
+      # @return [::Symbol]
+      def self_scope
+        :class
       end
 
       def full_context

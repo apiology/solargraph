@@ -363,7 +363,7 @@ module Solargraph
         end
         return [] if undefined? || void?
 
-        api_map.get_methods(tag, scope: scope, visibility: %i[public protected private])
+        api_map.get_methods(namespace == '' ? '' : tag, scope: scope, visibility: %i[public protected private])
       end
 
       def hash

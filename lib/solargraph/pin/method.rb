@@ -37,6 +37,20 @@ module Solargraph
         @context = context if context
       end
 
+      # The class or module this method is defined on: self's namespace
+      # where the def appears, which a class_eval block can change.
+      #
+      # @return [String]
+      def namespace
+        here = closure
+        here ? here.self_namespace : ''
+      end
+
+      # @return [String]
+      def self_namespace
+        namespace
+      end
+
       # @param other [Pin::Method]
       # @return [::Symbol]
       def combine_visibility other

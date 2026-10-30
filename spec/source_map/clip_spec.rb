@@ -627,9 +627,11 @@ describe Solargraph::SourceMap::Clip do
     expect(paths1).to include('Foo#prot_method')
     expect(paths1).to include('Foo#priv_method')
 
+    # self in a class body is the class, which is not a Foo, so Ruby
+    # refuses the protected call
     clip2 = api_map.clip_at('test.rb', Solargraph::Position.new(9, 16))
     paths2 = clip2.complete.pins.map(&:path)
-    expect(paths2).to include('Foo#prot_method')
+    expect(paths2).not_to include('Foo#prot_method')
     expect(paths2).not_to include('Foo#priv_method')
 
     clip3 = api_map.clip_at('test.rb', Solargraph::Position.new(11, 14))

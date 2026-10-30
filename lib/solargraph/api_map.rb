@@ -522,14 +522,17 @@ module Solargraph
     #   Sup#prot, because Sub2 descends from Sup.
     #
     # @param pin [Pin::Method]
-    # @param context [String] Fully qualified namespace the call is made from
+    # @param self_type [Type] What self is where the call is made; for a
+    #   union, every member must be allowed
     # @param self_receiver [Boolean] True when the receiver is self
     # @return [Boolean]
-    def callable_from? pin, context, self_receiver:
+    def callable_from? pin, self_type, self_receiver:
       return true if pin.visibility == :public
       return self_receiver if pin.visibility == :private
 
-      pin.namespace == context || store.get_ancestors(context).include?(pin.namespace)
+      owner = pin.namespace.empty? ? 'Object' : pin.namespace
+      owner = "Class<#{owner}>" if pin.scope == :class
+      self_type.conforms_to?(self, ComplexType.parse("::#{owner}"), :method_call)
     end
 
     # Get a stack of method pins for a method name in a potentially
@@ -552,18 +555,17 @@ module Solargraph
       rooted_type = ComplexType.parse(rooted_tag)
       fqns = rooted_type.namespace
       namespace_pin = store.get_path_pins(fqns).first
-      methods = if namespace_pin.is_a?(Pin::Constant)
-                  type = namespace_pin.typify(self)
-                  type = namespace_pin.probe(self) unless type.defined?
-                  if type.defined?
-                    namespace_pin = store.get_path_pins(type.namespace).first
-                    get_methods(type.namespace, scope: scope, visibility: visibility).select { |p| p.name == name }
-                  else
-                    []
-                  end
-                else
-                  get_methods(rooted_tag, scope: scope, visibility: visibility).select { |p| p.name == name }
-                end
+      if namespace_pin.is_a?(Pin::Constant)
+        type = namespace_pin.typify(self)
+        type = namespace_pin.probe(self) unless type.defined?
+        return [] unless type.defined?
+
+        # The constant stands for its type: ask it, as the instance or
+        # the class object +scope+ names
+        receiver = scope == :instance ? type.reduce_class_type : type
+        return receiver.reachable_method_stack(self, name).select { |p| visibility.include?(p.visibility) }
+      end
+      methods = get_methods(rooted_tag, scope: scope, visibility: visibility).select { |p| p.name == name }
       methods = erase_generics(namespace_pin, rooted_type, methods) unless preserve_generics
       methods
     end
