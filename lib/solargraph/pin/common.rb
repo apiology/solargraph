@@ -49,7 +49,14 @@ module Solargraph
         # Get the static context from the nearest namespace
         @context ||= find_context
       end
-      alias full_context context
+
+      # Dispatches to the receiver's own #context; an alias would bind
+      # to this one and skip Closure#context's instance reduction.
+      #
+      # @return [ComplexType, ComplexType::UniqueType]
+      def full_context
+        context
+      end
 
       # @return [String]
       def namespace
