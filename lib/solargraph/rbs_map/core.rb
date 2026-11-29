@@ -35,6 +35,7 @@ module Solargraph
         fill_conversions = Conversions.new(loader: fill_loader)
         new_pins.concat fill_conversions.pins
 
+        # @sg-ignore https://github.com/castwide/solargraph/pull/1451
         override_loader = RBS::EnvironmentLoader.new(core_root: nil, repository: RBS::Repository.new(no_stdlib: false))
         override_loader.add(path: Pathname(OVERRIDES_DIRECTORY))
         override_pins = Conversions.new(loader: override_loader).pins
