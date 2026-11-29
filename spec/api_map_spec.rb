@@ -1002,8 +1002,10 @@ describe Solargraph::ApiMap do
     expect(pins.first.comments).to include('String')
     expect(pins.first.comments).to include('comment')
     expect(pins.first.comments).to include('create a foo')
-    # @todo Undefined because the return tag expands to `type: String`
-    expect(pins.map(&:return_type).map(&:tag)).to eq(%w[undefined])
+    # @todo The return tag expands to the keyword arguments' Hash#inspect,
+    #   which Ruby 3.4+ prints as a record and earlier Rubies as unparseable
+    expected = RUBY_VERSION >= '3.4' ? ['Hash{Symbol => "String", "create a foo"}'] : %w[undefined]
+    expect(pins.map(&:return_type).map(&:tag)).to eq(expected)
   end
 
   # @!override on a constant used to abort cataloging with NoMethodError
