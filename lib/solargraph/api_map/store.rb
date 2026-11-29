@@ -32,7 +32,6 @@ module Solargraph
 
         # @todo Fix this map
         @fqns_pins_map = nil
-        # @sg-ignore https://github.com/castwide/solargraph/pull/1474
         return catalog(pinsets) if changed.zero?
 
         # @sg-ignore Unresolved call to each_with_index on Array<Array<Solargraph::Pin::Base>>, nil
