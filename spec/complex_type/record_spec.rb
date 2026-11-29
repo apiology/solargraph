@@ -9,7 +9,7 @@ describe 'Solargraph::ComplexType::UniqueType::Record' do
   end
 
   # Loaded inside each example, not when this file loads: its superclass
-  # Solargraph::Type exists only once castwide/solargraph#1244 is in.
+  # Solargraph::Type exists only once castwide/solargraph#1459 is in.
   let(:described_class) { Solargraph::ComplexType::UniqueType::Record }
   let(:api_map) { Solargraph::ApiMap.new }
 

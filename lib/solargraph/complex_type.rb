@@ -513,7 +513,7 @@ module Solargraph
               next
             elsif char == ',' && point_stack.zero? && curly_stack.zero? && paren_stack.zero?
               # types.push ComplexType.new([UniqueType.new(base.strip, subtype_string.strip)])
-              types.push parse_unique(base.strip, subtype_string.strip)
+              types.push UniqueType.parse(base.strip, subtype_string.strip)
               base.clear
               subtype_string.clear
               next
@@ -529,7 +529,7 @@ module Solargraph
                   "Unclosed subtype in #{type_string}"
           end
           # types.push ComplexType.new([UniqueType.new(base, subtype_string)])
-          types.push parse_unique(base.strip, subtype_string.strip)
+          types.push UniqueType.parse(base.strip, subtype_string.strip)
         end
         unless key_types.nil?
           raise ComplexTypeError, 'Invalid use of key/value parameters' unless partial
@@ -549,75 +549,7 @@ module Solargraph
         Solargraph.logger.info "Error parsing complex type `#{strings.join(', ')}`: #{e.message}"
         ComplexType::UNDEFINED
       end
-
-      private
-
-      # @param base [String]
-      # @param substring [String]
-      # @return [UniqueType]
-      def parse_unique base, substring
-        return UniqueType.parse(base, substring) unless base.empty? && record?(substring)
-
-        parse_record(substring)
-      end
-
-      # A Solargraph extension to YARD: an anonymous `{...}` of `name: Type`
-      # fields is an RBS record, while YARD's `{K => V}` stays a Hash.
-      #
-      # @param substring [String]
-      # @return [Boolean]
-      def record? substring
-        substring.start_with?('{') && record_fields(substring).first.to_s.match?(RECORD_FIELD)
-      end
-
-      # @param substring [String] a record, e.g. `{ name: String, ?port: Integer }`
-      # @return [UniqueType]
-      def parse_record substring
-        # @type [Hash{::Symbol => ComplexType}]
-        fields = {}
-        # @type [Array<::Symbol>]
-        optional_keys = []
-        record_fields(substring).each do |field|
-          match = RECORD_FIELD.match(field)
-          raise ComplexTypeError, "Invalid record field #{field.inspect} in #{substring}" if match.nil?
-
-          # @sg-ignore flow sensitive typing needs to handle 'raise if'
-          key = match[:key].to_sym
-          # @sg-ignore flow sensitive typing needs to handle 'raise if'
-          optional_keys.push key if match[:optional]
-          # @sg-ignore flow sensitive typing needs to handle 'raise if'
-          fields[key] = parse(match[:type])
-        end
-        # Uncomment once https://github.com/castwide/solargraph/pull/1244 is in, to read a record as a Record:
-        # UniqueType::Record.new(fields, optional_keys)
-        UniqueType.new('Hash', [parse('Symbol')], fields.values.uniq(&:tags), rooted: false, parameters_type: :hash)
-      end
-
-      # @param substring [String] braced, comma-separated fields, which may themselves hold commas
-      # @return [Array<String>]
-      def record_fields substring
-        list = substring.delete_prefix('{').delete_suffix('}')
-        depth = 0
-        fields = [String.new]
-        list.each_char.with_index do |char, index|
-          if '<{(['.include?(char)
-            depth += 1
-          # @sg-ignore https://github.com/apiology/solargraph/pull/386
-          elsif '}])'.include?(char) || (char == '>' && list[index - 1] != '=')
-            depth -= 1
-          # @sg-ignore https://github.com/apiology/solargraph/pull/386
-          elsif char == ',' && depth.zero?
-            fields.push String.new
-            next
-          end
-          fields.last.concat char
-        end
-        fields.map(&:strip)
-      end
     end
-
-    # A record field, e.g. `name: String` or `?port: Integer`; `::` is a namespace, not a label.
-    RECORD_FIELD = /\A(?<optional>\?)?(?<key>[A-Za-z_]\w*[?!]?):(?!:)\s*(?<type>\S.*)\z/m
 
     VOID = ComplexType.parse('void')
     UNDEFINED = ComplexType.parse('undefined')
