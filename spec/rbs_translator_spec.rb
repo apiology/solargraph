@@ -51,36 +51,36 @@ describe Solargraph::RbsTranslator do
     it 'builds a real intersection from a union conjunct' do
       type = translate('(Integer | String) & Comparable')
       expect(type.items.length).to eq(1)
-      expect(type.to_rbs).to eq('(::Integer | ::String) & ::Comparable')
+      expect(type.to_rbs).to eq('(Integer | String) & Comparable')
     end
   end
 
   context 'with a plain intersection (no union conjunct) nested anywhere' do
     it 'translates correctly inside a generic argument' do
       type = translate('Array[Integer & Comparable]')
-      expect(type.to_rbs).to eq('::Array[::Integer & ::Comparable]')
+      expect(type.to_rbs).to eq('Array[Integer & Comparable]')
     end
   end
 
   context 'with a union-in-intersection nested below the top level' do
     it 'preserves grouping inside a generic argument (Array)' do
       type = translate('Array[(Integer | String) & Comparable]')
-      expect(type.to_rbs).to eq('::Array[(::Integer | ::String) & ::Comparable]')
+      expect(type.to_rbs).to eq('Array[(Integer | String) & Comparable]')
     end
 
     it 'preserves grouping inside a Hash value' do
       type = translate('Hash[Symbol, (Integer | String) & Comparable]')
-      expect(type.to_rbs).to eq('::Hash[::Symbol, (::Integer | ::String) & ::Comparable]')
+      expect(type.to_rbs).to eq('Hash[Symbol, (Integer | String) & Comparable]')
     end
 
     it 'preserves grouping inside a Hash key' do
       type = translate('Hash[(Integer | String) & Comparable, Symbol]')
-      expect(type.to_rbs).to eq('::Hash[(::Integer | ::String) & ::Comparable, ::Symbol]')
+      expect(type.to_rbs).to eq('Hash[(Integer | String) & Comparable, Symbol]')
     end
 
     it 'preserves grouping when doubly nested (Array of Hash values)' do
       type = translate('Array[Hash[Symbol, (Integer | String) & Comparable]]')
-      expect(type.to_rbs).to eq('::Array[::Hash[::Symbol, (::Integer | ::String) & ::Comparable]]')
+      expect(type.to_rbs).to eq('Array[Hash[Symbol, (Integer | String) & Comparable]]')
     end
 
     it 'preserves grouping under an optional (nilable) wrapper' do
@@ -89,7 +89,7 @@ describe Solargraph::RbsTranslator do
       # 3-item union that leaks the intersection's own first conjunct
       # out to the top level.
       expect(type.items.length).to eq(2)
-      expect(type.to_rbs).to eq('((::Integer | ::String) & ::Comparable | nil)')
+      expect(type.to_rbs).to eq('((Integer | String) & Comparable | nil)')
     end
 
     it 'preserves grouping as one member of an outer union' do
@@ -97,7 +97,7 @@ describe Solargraph::RbsTranslator do
       # codebase (see RBS_TO_YARD_TYPE), independent of this fix.
       type = translate('((Integer | String) & Comparable) | NilClass')
       expect(type.items.length).to eq(2)
-      expect(type.to_rbs).to eq('((::Integer | ::String) & ::Comparable | nil)')
+      expect(type.to_rbs).to eq('((Integer | String) & Comparable | nil)')
     end
 
     it 'preserves grouping as a tuple element' do
@@ -105,7 +105,7 @@ describe Solargraph::RbsTranslator do
       # a 2-element tuple - the intersection, then Integer - not a
       # 3-element tuple that leaks the intersection's first conjunct out
       # as its own element.
-      expect(type.to_rbs).to eq('[(::Integer | ::String) & ::Comparable, ::Integer]')
+      expect(type.to_rbs).to eq('[(Integer | String) & Comparable, Integer]')
     end
   end
 end

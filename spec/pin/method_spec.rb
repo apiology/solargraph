@@ -718,7 +718,7 @@ describe Solargraph::Pin::Method do
         expect(intersection.conjuncts.length).to eq(2)
         expect(intersection.conjuncts.first.items.length).to eq(2)
         expect(intersection.conjuncts.first.tags).to eq('String, Integer')
-        expect(intersection.to_rbs).to eq('(::String | ::Integer) & ::Comparable')
+        expect(intersection.to_rbs).to eq('(String | Integer) & Comparable')
       end
 
       it 'preserves a union as the second conjunct' do
@@ -731,7 +731,7 @@ describe Solargraph::Pin::Method do
         pin = api_map.get_path_pins('#foo').first
         intersection = pin.return_type.items.first
         expect(intersection.conjuncts.last.items.length).to eq(2)
-        expect(intersection.to_rbs).to eq('::Comparable & (::String | ::Integer)')
+        expect(intersection.to_rbs).to eq('Comparable & (String | Integer)')
       end
 
       it 'flattens a nested intersection into the same conjunct list' do
@@ -743,7 +743,7 @@ describe Solargraph::Pin::Method do
         api_map.map source
         pin = api_map.get_path_pins('#foo').first
         intersection = pin.return_type.items.first
-        expect(intersection.to_rbs).to eq('::String & ::Comparable & ::Enumerable')
+        expect(intersection.to_rbs).to eq('String & Comparable & Enumerable')
       end
 
       it 'round-trips through both the tag string and to_rbs' do
