@@ -45,25 +45,31 @@ describe Solargraph::ComplexType, '.parse with YARD hash key/value groups' do
       .to eq('(Hash[Array[String], Integer] | Hash[String, Integer])')
   end
 
+  it 'accepts a Hash missing one of the keys' do
+    expected = described_class.parse('Hash{:name => String; :age => Integer}')
+    expect(described_class.parse('Hash{:name => String}').conforms_to?(Solargraph::ApiMap.new, expected, :method_call))
+      .to be(true)
+  end
+
   context 'with the Record type' do
     before { pending 'https://github.com/castwide/solargraph/pull/1244' }
 
     let(:record_class) { Solargraph::ComplexType::UniqueType::Record }
 
-    it 'reads literal keys as a Record' do
+    it 'reads literal keys as a Record whose keys are all optional' do
       fields = { name: described_class.parse('String'), age: described_class.parse('Integer') }
       expect(described_class.parse('Hash{:name => String; :age => Integer}').items)
-        .to eq([record_class.new(fields)])
+        .to eq([record_class.new(fields, %i[name age])])
     end
 
-    it 'reads string literal keys as a Record' do
+    it 'reads string literal keys as a Record whose keys are all optional' do
       expect(described_class.parse("Hash{'id' => Integer}").items)
-        .to eq([record_class.new({ 'id' => described_class.parse('Integer') })])
+        .to eq([record_class.new({ 'id' => described_class.parse('Integer') }, ['id'])])
     end
 
-    it 'prints a literal-keyed Hash as the RBS record it describes' do
+    it 'prints a literal-keyed Hash as an RBS record of optional keys' do
       expect(described_class.parse('Hash{:name, :title => String; :age => Integer}').to_rbs)
-        .to eq('{ name: String, title: String, age: Integer }')
+        .to eq('{ ?name: String, ?title: String, ?age: Integer }')
     end
   end
 end

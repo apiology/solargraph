@@ -572,7 +572,9 @@ module Solargraph
         # Uncomment once https://github.com/castwide/solargraph/pull/1244 is in, to read literal keys as a Record:
         # if groups.all? { |group| group.key_types.all? { |key| key.tag.match?(LITERAL_KEY) } }
         #   literal = ->(tag) { tag.start_with?(':') ? tag.delete_prefix(':').to_sym : tag[1..-2] }
-        #   return UniqueType::Record.new(groups.flat_map { |group| group.key_types.map { |key| [literal.(key.tag), ComplexType.new(group.subtypes)] } }.to_h)
+        #   fields = groups.flat_map { |group| group.key_types.map { |key| [literal.(key.tag), ComplexType.new(group.subtypes)] } }.to_h
+        #   # YARD keys say which keys may appear, never which must, so every one is optional
+        #   return UniqueType::Record.new(fields, fields.keys)
         # end
         return UniqueType.parse(base, substring) if groups.empty?
 

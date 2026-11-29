@@ -6,7 +6,7 @@ module Solargraph
       # A single unique type for a record: a Hash with a fixed set of
       # literal keys, each typed on its own, as in RBS
       # `{ name: String, ?port: Integer }` or YARD
-      # `Hash{:name => String; :port => Integer}`.
+      # `Hash{:name => String; :port => Integer}`, whose keys are all optional.
       #
       # It reads and conforms as the Hash it describes, here
       # `Hash{Symbol => String, Integer}`, which is also how it renders
