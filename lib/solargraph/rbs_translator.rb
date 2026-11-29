@@ -114,6 +114,25 @@ module Solargraph
                          block_required: method_type.block&.required || false, source: :rbs, type_location: closure.location, closure: closure)
     end
 
+    # Builds a named type (with its generic arguments, if any) directly
+    # as an object rather than via a tag string, so `rooted?` survives.
+    # https://github.com/castwide/solargraph/pull/870
+    #
+    # @param type_name [RBS::TypeName]
+    # @param type_args [Enumerable<RBS::Types::Bases::Base>]
+    # @param type_alias_decls [Hash{String => RBS::AST::Declarations::TypeAlias}]
+    # @return [ComplexType::UniqueType]
+    def self.build_unique_type type_name, type_args = [], type_alias_decls: {}
+      name = type_name.relative!.to_s
+      base = RBS_TO_YARD_TYPE[name] || name
+      params = type_args.map { |arg| RbsTranslator.to_complex_type(arg, type_alias_decls: type_alias_decls).force_rooted }
+      if base == 'Hash' && params.length == 2
+        ComplexType::UniqueType.new(base, [params.first], [params.last], rooted: true, parameters_type: :hash)
+      else
+        ComplexType::UniqueType.new(base, [], params.reject(&:undefined?), rooted: true, parameters_type: :list)
+      end
+    end
+
     # @param location [RBS::Location, nil]
     # @return [Solargraph::Location, nil]
     def self.to_sg_location location
@@ -165,8 +184,11 @@ module Solargraph
           # `Top` is the most super superclass
           '::BasicObject'
         when RBS::Types::Intersection
+          # `&` binds tighter than `,`/`|`, so bracket a conjunct that
+          # renders as more than one type (Union, Optional).
+          #
           # @sg-ignore flow sensitive typing should support case/when
-          type.types.map { |member| type_to_tag(member, type_alias_decls, expanding_aliases) }.join(', ')
+          type.types.map { |member| intersection_conjunct_tag(member, type_alias_decls, expanding_aliases) }.join(' & ')
         when RBS::Types::Proc
           '::Proc'
         when RBS::Types::Alias
@@ -235,6 +257,15 @@ module Solargraph
         else
           ComplexType::UniqueType.new(base, [], params.reject(&:undefined?), rooted: rooted, parameters_type: :list)
         end
+      end
+
+      # @param member [RBS::Types::t]
+      # @param type_alias_decls [Hash{String => RBS::AST::Declarations::TypeAlias}]
+      # @param expanding_aliases [Array<String>]
+      # @return [String]
+      def intersection_conjunct_tag member, type_alias_decls, expanding_aliases
+        tag = type_to_tag(member, type_alias_decls, expanding_aliases)
+        member.is_a?(RBS::Types::Union) || member.is_a?(RBS::Types::Optional) ? "[#{tag}]" : tag
       end
     end
   end
