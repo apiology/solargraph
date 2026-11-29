@@ -501,13 +501,15 @@ module Solargraph
     # @return [SourceMap, Boolean]
     def next_map
       return false if mapped?
-      src = workspace.sources.find { |s| !source_map_hash.key?(s.filename) }
-      return false if src.nil?
-      Logging.logger.debug "Mapping #{src.filename}"
-      # @sg-ignore OK if src.filename is nil
-      mutex.synchronize { source_map_hash[src.filename] = Solargraph::SourceMap.map(src) }
-      # @sg-ignore OK if src.filename is nil
-      source_map_hash[src.filename]
+      mutex.synchronize do
+        # maybe_map stores under this lock too, so a map of newer text for the
+        # same file is never overwritten with a map of the text picked here
+        src = workspace.sources.find { |s| !source_map_hash.key?(s.filename) }
+        return false if src.nil?
+        Logging.logger.debug "Mapping #{src.filename}"
+        # @sg-ignore OK if src.filename is nil
+        source_map_hash[src.filename] = Solargraph::SourceMap.map(src)
+      end
     end
 
     # @return [self]
@@ -592,8 +594,9 @@ module Solargraph
       return unless source
       # @sg-ignore Wrong argument type for Solargraph::Workspace#has_file?: filename expected String, received String, nil
       return unless @current == source || workspace.has_file?(source.filename)
+      map = Solargraph::SourceMap.map(source)
       # @sg-ignore OK if source.filename is nil
-      source_map_hash[source.filename] = Solargraph::SourceMap.map(source)
+      mutex.synchronize { source_map_hash[source.filename] = map }
     end
 
     # @return [Set<Metagem>]

@@ -180,6 +180,40 @@ describe Solargraph::Library do
     end
   end
 
+  it 'keeps the map create_from_disk makes while next_map maps the old text' do
+    Dir.mktmpdir do |dir|
+      file = File.join(dir, 'foo.rb')
+      File.write file, 'class Foo; end'
+      library = described_class.load(dir)
+      mapping_old_text = Queue.new
+      mapped_new_text = Queue.new
+      release = Queue.new
+      allow(Solargraph::SourceMap).to receive(:map).and_wrap_original do |original, source|
+        if source.code == 'class Foo; end'
+          mapping_old_text << true
+          release.pop
+        end
+        map = original.call(source)
+        mapped_new_text << true if source.code == 'class FooBar; end'
+        map
+      end
+
+      # Hold next_map in the middle of mapping the text it loaded, as
+      # Host#library_map's thread can be when the file changes on disk
+      mapper = Thread.new { library.next_map }
+      mapping_old_text.pop
+      File.write file, 'class FooBar; end'
+      creator = Thread.new { library.create_from_disk(file) }
+      mapped_new_text.pop
+      # Let create_from_disk store its map, or wait for next_map
+      Thread.pass until creator.stop?
+      release << true
+      [mapper, creator].each { |thread| Timeout.timeout(10) { thread.join } }
+
+      expect(library.source_map_hash.fetch(file).source.code).to eq('class FooBar; end')
+    end
+  end
+
   it 'ignores non-mergeable files in create_from_disk' do
     Dir.mktmpdir do |dir|
       library = described_class.load(dir)
