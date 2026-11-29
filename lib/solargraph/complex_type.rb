@@ -513,7 +513,7 @@ module Solargraph
               next
             elsif char == ',' && point_stack.zero? && curly_stack.zero? && paren_stack.zero?
               # types.push ComplexType.new([UniqueType.new(base.strip, subtype_string.strip)])
-              types.push UniqueType.parse(base.strip, subtype_string.strip)
+              types.push parse_unique(base.strip, subtype_string.strip)
               base.clear
               subtype_string.clear
               next
@@ -529,7 +529,7 @@ module Solargraph
                   "Unclosed subtype in #{type_string}"
           end
           # types.push ComplexType.new([UniqueType.new(base, subtype_string)])
-          types.push UniqueType.parse(base.strip, subtype_string.strip)
+          types.push parse_unique(base.strip, subtype_string.strip)
         end
         unless key_types.nil?
           raise ComplexTypeError, 'Invalid use of key/value parameters' unless partial
@@ -549,7 +549,60 @@ module Solargraph
         Solargraph.logger.info "Error parsing complex type `#{strings.join(', ')}`: #{e.message}"
         ComplexType::UNDEFINED
       end
+
+      private
+
+      # @param base [String]
+      # @param substring [String]
+      # @return [UniqueType]
+      def parse_unique base, substring
+        return UniqueType.parse(base, substring) unless HASH_NAMES.include?(base) && substring.start_with?('{')
+
+        parse_hash(base, substring)
+      end
+
+      # YARD's key/value groups, e.g. `Hash{:name => String; :age => Integer}`,
+      # where each group's keys map to that group's values.
+      #
+      # @param base [String] `Hash`, `::Hash`, or empty for the bare `{...}` form
+      # @param substring [String]
+      # @return [UniqueType]
+      def parse_hash base, substring
+        groups = hash_groups(substring)
+        # Uncomment once https://github.com/castwide/solargraph/pull/1244 is in, to read literal keys as a Record:
+        # if groups.all? { |group| group.key_types.all? { |key| key.tag.match?(LITERAL_KEY) } }
+        #   literal = ->(tag) { tag.start_with?(':') ? tag.delete_prefix(':').to_sym : tag[1..-2] }
+        #   return UniqueType::Record.new(groups.flat_map { |group| group.key_types.map { |key| [literal.(key.tag), ComplexType.new(group.subtypes)] } }.to_h)
+        # end
+        return UniqueType.parse(base, substring) if groups.empty?
+
+        UniqueType.new('Hash', groups.flat_map(&:key_types), groups.flat_map(&:subtypes),
+                       rooted: base.start_with?('::'), parameters_type: :hash)
+      end
+
+      # @param substring [String] e.g. `{:name, :title => String; :age => Integer}`
+      # @return [Array<UniqueType>] a Hash for each group, e.g. `Hash{:name, :title => String}`
+      def hash_groups substring
+        depth = 0
+        previous = nil
+        groups = [String.new]
+        substring.delete_prefix('{').delete_suffix('}').each_char do |char|
+          depth += 1 if '<{(['.include?(char)
+          depth -= 1 if '}])'.include?(char) || (char == '>' && previous != '=')
+          previous = char
+          next groups.push(String.new) if char == ';' && depth.zero?
+
+          groups.last.concat char
+        end
+        groups.map(&:strip).reject(&:empty?).map { |group| UniqueType.parse('Hash', "{#{group}}") }
+      end
     end
+
+    # The names a `{...}` of key/value groups can follow
+    HASH_NAMES = ['', 'Hash', '::Hash'].freeze
+
+    # A literal hash key, as YARD's TypesExplainer::LITERALMATCH matches one
+    LITERAL_KEY = /\A(?::\w+|'[^']*'|"[^"]*")\z/
 
     VOID = ComplexType.parse('void')
     UNDEFINED = ComplexType.parse('undefined')

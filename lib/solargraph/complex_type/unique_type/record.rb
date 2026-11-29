@@ -3,13 +3,14 @@
 module Solargraph
   class ComplexType
     class UniqueType
-      # A single unique type for an RBS record, e.g.
-      # `{ name: String, ?port: Integer }`: a Hash with a fixed set of
-      # literal keys, each typed on its own.
+      # A single unique type for a record: a Hash with a fixed set of
+      # literal keys, each typed on its own, as in RBS
+      # `{ name: String, ?port: Integer }` or YARD
+      # `Hash{:name => String; :port => Integer}`.
       #
       # It reads and conforms as the Hash it describes, here
       # `Hash{Symbol => String, Integer}`, which is also how it renders
-      # as a tag, since YARD has no record syntax. Reading a field with a
+      # as a tag. Reading a field with a
       # literal key (`record[:port]`) gets that field's own type, nil
       # included when the field is optional, and #to_rbs prints the
       # record back as written.
