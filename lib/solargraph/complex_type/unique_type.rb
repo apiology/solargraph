@@ -27,6 +27,13 @@ module Solargraph
         '<' => 'Array'
       }.freeze
 
+      # @type [Hash{String => String}]
+      ANONYMOUS_NAME_BY_STARTING_TAG = {
+        '{' => 'Hash',
+        '(' => 'Array',
+        '<' => 'Array'
+      }.freeze
+
       # Create a UniqueType with the specified name and an optional substring.
       # The substring is the parameter section of a parametrized type, e.g.,
       # for the type `Array<String>`, the name is `Array` and the substring is
@@ -313,10 +320,44 @@ module Solargraph
       # @param api_map [ApiMap]
       # @return [::Array<Pin::Base>, nil]
       def method_stack_pins word, api_map
+        if duck_type? && name[1..] == word
+          # explicit: false skips arity checking; the duck type
+          # only tells us the method exists, not its signature
+          return [Pin::DuckMethod.new(name: word, source: :chain, explicit: false)]
+        end
+
         ns_tag = namespace == '' ? '' : namespace_type.tag
         stack = api_map.get_method_stack(ns_tag, word, scope: scope)
-        stack.first.nil? ? nil : [stack.first]
+        pin = with_overloaded_signatures(stack)
+        pin.nil? ? nil : [pin]
       end
+
+      # An RBS `def m: (A) -> B | ...` adds overloads to the
+      # declaration of the same method that it reopens rather than
+      # replacing it, so match the call's arguments against both.
+      #
+      # @param stack [::Array<Pin::Base>]
+      # @return [Pin::Base, nil]
+      def with_overloaded_signatures stack
+        pin = stack.first
+        return pin unless pin.is_a?(Pin::Method) && pin.source == :rbs
+
+        # @type [::Array<Pin::Method>]
+        same_method = stack.select do |other|
+          other.is_a?(Pin::Method) && other.source == :rbs && other.path == pin.path
+        end
+        overloading, declared = same_method.partition(&:overloading?)
+        return pin if overloading.empty?
+
+        # The stack does not follow RBS load order, so the reopened
+        # declaration need not come after the ones reopening it
+        signatures = overloading.flat_map(&:signatures)
+        reopened = declared.first
+        signatures.concat reopened.signatures if reopened
+        # a gem's sig and its stdlib copy declare the same overloads
+        pin.with_signatures(signatures.uniq(&:to_rbs))
+      end
+      private :with_overloaded_signatures
 
       # @param api_map [ApiMap]
       # @param expected [ComplexType::UniqueType, ComplexType]
@@ -580,6 +621,9 @@ module Solargraph
       # @param context_type [ComplexType] The receiver type
       # @return [UniqueType, ComplexType]
       def resolve_generics definitions, context_type
+        # Method-scoped generics bind per call site via
+        # resolve_generics_from_context, not against a receiver's type params.
+        return self if definitions.is_a?(Pin::Callable)
         return self if definitions.nil? || definitions.generics.empty?
 
         context_type = declaring_conjunct(definitions, context_type)
