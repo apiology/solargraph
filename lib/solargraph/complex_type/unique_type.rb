@@ -27,13 +27,6 @@ module Solargraph
         '<' => 'Array'
       }.freeze
 
-      # @type [Hash{String => String}]
-      ANONYMOUS_NAME_BY_STARTING_TAG = {
-        '{' => 'Hash',
-        '(' => 'Array',
-        '<' => 'Array'
-      }.freeze
-
       # Create a UniqueType with the specified name and an optional substring.
       # The substring is the parameter section of a parametrized type, e.g.,
       # for the type `Array<String>`, the name is `Array` and the substring is
