@@ -9,7 +9,8 @@ module Solargraph
       #
       # It reads and conforms as the Hash it describes, here
       # `Hash{Symbol => String, Integer}`, which is also how it renders
-      # as a tag, since YARD has no record syntax. Reading a field with a
+      # as a tag, since YARD has no record syntax; ComplexType.parse reads
+      # the RBS form in tags as a Solargraph extension. Reading a field with a
       # literal key (`record[:port]`) gets that field's own type, nil
       # included when the field is optional, and #to_rbs prints the
       # record back as written.
