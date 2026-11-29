@@ -821,9 +821,9 @@ module Solargraph
     # @param context_type [ComplexType, UniqueType, nil]
     # @return [ComplexType, UniqueType, nil]
     def destructure_context_type unique_type, context_type
-      return context_type unless unique_type.generic? && context_type.is_a?(ComplexType) && @items.length > 1
+      return context_type unless unique_type.any_generic? && context_type.is_a?(ComplexType) && @items.length > 1
 
-      concrete_items = @items.reject(&:generic?)
+      concrete_items = @items.reject(&:any_generic?)
       return context_type if concrete_items.empty?
 
       remaining_items = context_type.items.reject { |ct| concrete_items.any? { |ci| ci.name == ct.name } }
