@@ -248,6 +248,46 @@ describe Solargraph::RbsTranslator do
       ))).to be_empty
     end
 
+    it 'types an unlisted key as nil, since the record never has it' do
+      pending 'https://github.com/castwide/solargraph/pull/1104 ' \
+              'https://github.com/castwide/solargraph/pull/1244 ' \
+              'https://github.com/castwide/solargraph/pull/1451 ' \
+              'https://github.com/castwide/solargraph/pull/1385'
+      expect(messages(%(
+        class Server
+          #: () -> { name: String, ?port: Integer }
+          def options
+            { name: 'web' }
+          end
+
+          #: () -> nil
+          def other
+            options[:other]
+          end
+        end
+      ))).to be_empty
+    end
+
+    it 'types a fetch of an unlisted key with a default as the default' do
+      pending 'https://github.com/castwide/solargraph/pull/1104 ' \
+              'https://github.com/castwide/solargraph/pull/1244 ' \
+              'https://github.com/castwide/solargraph/pull/1451 ' \
+              'https://github.com/castwide/solargraph/pull/1385'
+      expect(messages(%(
+        class Server
+          #: () -> { name: String, ?port: Integer }
+          def options
+            { name: 'web' }
+          end
+
+          #: () -> Float
+          def other
+            options.fetch(:other, 1.5)
+          end
+        end
+      ))).to be_empty
+    end
+
     it 'types each field by its own type when fields are declared in any order' do
       pending 'https://github.com/castwide/solargraph/pull/1104 ' \
               'https://github.com/castwide/solargraph/pull/1244 ' \

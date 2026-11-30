@@ -8,12 +8,10 @@ module Solargraph
       # `{ name: String, ?port: Integer }` or YARD
       # `Hash{:name => String; :port => Integer}`, whose keys are all optional.
       #
-      # It reads and conforms as the Hash it describes, here
-      # `Hash{Symbol => String, Integer}`, which is also how it renders
-      # as a tag. Reading a field with a
-      # literal key (`record[:port]`) gets that field's own type, nil
-      # included when the field is optional, and #to_rbs prints the
-      # record back as written.
+      # It renders as a YARD tag in the second form and prints back to
+      # RBS in the first. Reading a field with a literal key
+      # (`record[:port]`) gets that field's own type, nil included when
+      # the field is optional, and an unlisted key reads as nil.
       #
       # @see https://github.com/ruby/rbs/blob/master/docs/syntax.md#record-type
       # @sg-ignore https://github.com/castwide/solargraph/pull/1244
@@ -28,12 +26,19 @@ module Solargraph
 
         # @param fields [Hash{::Symbol, ::String => ComplexType}] each field's type, in declaration order
         # @param optional_keys [Array<::Symbol, ::String>] the keys a record may leave out
+        # @param yard [Boolean] true when written as a YARD Hash type, which is a Hash type, not an RBS record
         # @return [void]
-        def initialize fields, optional_keys = []
+        def initialize fields, optional_keys = [], yard: false
           # @sg-ignore https://github.com/castwide/solargraph/pull/1244
           super()
           @fields = fields
           @optional_keys = optional_keys
+          @yard = yard
+        end
+
+        # @return [Boolean]
+        def yard?
+          @yard
         end
 
         # @param key [::Symbol, ::String]
@@ -55,24 +60,36 @@ module Solargraph
                                         rooted: true, parameters_type: :hash)
         end
 
-        # @return [String]
-        def tag
-          hash_type.tag
+        # The Hash of its literal keys to the union of its field types,
+        # e.g. `Hash{:name, :port => String, Integer}`.
+        #
+        # @return [UniqueType]
+        def literal_hash_type
+          @literal_hash_type ||= UniqueType.new('Hash', fields.keys.map { |key| ComplexType.parse(key_literal(key)) },
+                                                fields.values.uniq(&:rooted_tags),
+                                                rooted: true, parameters_type: :hash)
         end
 
         # @return [String]
+        def tag
+          tags
+        end
+
+        # YARD has no syntax for required or optional keys, so neither shows.
+        #
+        # @return [String] e.g. `Hash{:name => String; :port => Integer}`
         def tags
-          hash_type.tags
+          "Hash{#{fields.keys.map { |key| "#{key_literal(key)} => #{fields.fetch(key).tags}" }.join('; ')}}"
         end
 
         # @return [String]
         def rooted_tag
-          hash_type.rooted_tag
+          rooted_tags
         end
 
-        # @return [String]
+        # @return [String] e.g. `::Hash{:name => ::String; :port => ::Integer}`
         def rooted_tags
-          hash_type.rooted_tags
+          "::Hash{#{fields.keys.map { |key| "#{key_literal(key)} => #{fields.fetch(key).rooted_tags}" }.join('; ')}}"
         end
 
         # @return [String]
@@ -140,14 +157,14 @@ module Solargraph
         # @return [Record]
         def force_rooted
           # @sg-ignore &:method block-pass types a [self] return as the outer receiver
-          Record.new(fields.transform_values(&:force_rooted), optional_keys)
+          Record.new(fields.transform_values(&:force_rooted), optional_keys, yard: yard?)
         end
 
         # @param api_map [ApiMap]
         # @param gates [Array<String>]
         # @return [Record]
         def unalias_and_qualify api_map, *gates
-          Record.new(fields.transform_values { |type| type.qualify(api_map, *gates) }, optional_keys)
+          Record.new(fields.transform_values { |type| type.qualify(api_map, *gates) }, optional_keys, yard: yard?)
         end
 
         # @param generics_to_resolve [Enumerable<String>]
@@ -158,7 +175,7 @@ module Solargraph
           Record.new(fields.transform_values do |type|
             type.resolve_generics_from_context(generics_to_resolve, context_type,
                                                resolved_generic_values: resolved_generic_values)
-          end, optional_keys)
+          end, optional_keys, yard: yard?)
         end
 
         # @param definitions [Pin::Namespace, Pin::Method]
@@ -166,7 +183,7 @@ module Solargraph
         # @return [Record]
         def resolve_generics definitions, context_type
           Record.new(fields.transform_values { |type| type.resolve_generics(definitions, context_type) },
-                     optional_keys)
+                     optional_keys, yard: yard?)
         end
 
         # @param situation [:method_call, :return_type, :assignment]
@@ -188,7 +205,8 @@ module Solargraph
           expected.satisfied_by?(self, api_map, situation, rules, variance: variance)
         end
 
-        # A record conforms to a named type as the Hash it describes.
+        # A record conforms to a Hash type that accepts each of its keys,
+        # by class or by literal, and each of its values.
         #
         # @param expected [ComplexType::UniqueType]
         # @param api_map [ApiMap]
@@ -200,12 +218,15 @@ module Solargraph
         def conforms_to_unique? expected, api_map, situation, rules = [],
                                 variance: erased_variance(situation)
           # @sg-ignore https://github.com/castwide/solargraph/pull/1244
-          hash_type.conforms_to_unique?(expected, api_map, situation, rules, variance: variance)
+          hash_type.conforms_to_unique?(expected, api_map, situation, rules, variance: variance) ||
+            # @sg-ignore https://github.com/castwide/solargraph/pull/1244
+            literal_hash_type.conforms_to_unique?(expected, api_map, situation, rules, variance: variance)
         end
 
         # Another record satisfies this one field by field: it has every
-        # required field, and each field it has conforms. Anything else
-        # has to satisfy the Hash this record describes.
+        # required field, no unlisted one, and each field it has conforms.
+        # A YARD record is a Hash type: no Hash type satisfies an RBS
+        # record, and a Hash satisfies a YARD record by Hash rules.
         #
         # @param inferred [ComplexType, ComplexType::UniqueType, Record]
         # @param api_map [ApiMap]
@@ -215,10 +236,9 @@ module Solargraph
         # @return [Boolean]
         def satisfied_by? inferred, api_map, situation, rules = [],
                           variance: inferred.erased_variance(situation)
-          unless inferred.is_a?(Record)
-            return inferred.conforms_to?(api_map, ComplexType.new([hash_type]), situation, rules,
-                                         variance: variance)
-          end
+          return satisfied_by_hash?(inferred, api_map, situation, rules, variance) unless inferred.is_a?(Record)
+          return false if inferred.yard? && !yard?
+          return false unless (inferred.fields.keys - fields.keys).empty?
 
           fields.all? do |key, type|
             theirs = inferred.fields[key]
@@ -229,17 +249,18 @@ module Solargraph
           end
         end
 
-        # `[]` gets one overload per field, keyed by the field's literal
-        # key; every other method is the Hash's own.
+        # `[]` and `fetch` get one overload per field, keyed by the
+        # field's literal key; every other method is the Hash's own.
         #
         # @param word [String]
         # @param api_map [ApiMap]
         # @return [::Array<Pin::Base>, nil]
         def method_stack_pins word, api_map
-          # @sg-ignore https://github.com/castwide/solargraph/pull/1244
-          return hash_type.method_stack_pins(word, api_map) unless word == '[]'
+          return [field_reader] if word == '[]'
+          return [field_fetcher] if word == 'fetch'
 
-          [field_reader]
+          # @sg-ignore https://github.com/castwide/solargraph/pull/1244
+          hash_type.method_stack_pins(word, api_map)
         end
 
         # @param api_map [ApiMap]
@@ -264,13 +285,30 @@ module Solargraph
         protected
 
         def equality_fields
-          [fields.to_a, optional_keys.sort_by(&:to_s)]
+          [fields.to_a, optional_keys.sort_by(&:to_s), yard?]
         end
 
         private
 
-        # `Hash#[]` with an overload per field: `(:name) -> String` for
-        # a required field, `(:port) -> Integer?` for an optional one.
+        # @param inferred [ComplexType, ComplexType::UniqueType]
+        # @param api_map [ApiMap]
+        # @param situation [:method_call, :assignment, :return_type]
+        # @param rules [Array<Symbol>]
+        # @param variance [:invariant, :covariant, :contravariant]
+        # @return [Boolean]
+        def satisfied_by_hash? inferred, api_map, situation, rules, variance
+          if yard?
+            return inferred.conforms_to?(api_map, ComplexType.new([literal_hash_type]), situation, rules,
+                                         variance: variance)
+          end
+          return false if inferred.items.any? { |item| item.is_a?(UniqueType) && item.name == 'Hash' }
+
+          inferred.conforms_to?(api_map, ComplexType.new([hash_type]), situation, rules, variance: variance)
+        end
+
+        # `Hash#[]` with an overload per field, `(:name) -> String` for a
+        # required field and `(:port) -> Integer?` for an optional one,
+        # then `(key) -> nil` for a key the record doesn't list.
         #
         # @return [Pin::Method]
         def field_reader
@@ -278,13 +316,44 @@ module Solargraph
                                    signatures: [], source: :rbs)
           fields.each do |key, type|
             return_type = optional?(key) ? ComplexType.new([type, ComplexType::NIL]) : type
-            signature = Pin::Signature.new(generics: [], parameters: [], closure: method,
-                                           return_type: return_type, source: :rbs)
-            signature.parameters << Pin::Parameter.new(name: 'key', closure: signature, source: :rbs,
-                                                       return_type: ComplexType.parse(key_literal(key)))
-            method.signatures << signature
+            method.signatures << signature(method, return_type, [ComplexType.parse(key_literal(key))])
           end
+          method.signatures << signature(method, ComplexType::NIL, [ComplexType::UNDEFINED])
           method
+        end
+
+        # `Hash#fetch` with overloads per field, `(:port) -> Integer` and
+        # `[T] (:port, T) -> (Integer | T)`, then `(key) -> bot` and
+        # `[T] (key, T) -> T` for a key the record doesn't list.
+        #
+        # @return [Pin::Method]
+        def field_fetcher
+          method = Pin::Method.new(name: 'fetch', closure: Pin::Namespace.new(name: 'Hash'),
+                                   signatures: [], source: :rbs)
+          default = ComplexType.parse('generic<T>')
+          fields.each do |key, type|
+            literal = ComplexType.parse(key_literal(key))
+            with_default = optional?(key) ? ComplexType.new([type, default]) : type
+            method.signatures << signature(method, type, [literal])
+            method.signatures << signature(method, with_default, [literal, default], generics: ['T'])
+          end
+          method.signatures << signature(method, ComplexType::BOT, [ComplexType::UNDEFINED])
+          method.signatures << signature(method, default, [ComplexType::UNDEFINED, default], generics: ['T'])
+          method
+        end
+
+        # @param method [Pin::Method]
+        # @param return_type [ComplexType]
+        # @param parameter_types [Array<ComplexType>]
+        # @param generics [Array<String>]
+        # @return [Pin::Signature]
+        def signature method, return_type, parameter_types, generics: []
+          signature = Pin::Signature.new(generics: generics, parameters: [], closure: method,
+                                         return_type: return_type, source: :rbs)
+          parameter_types.zip(%w[key default]) do |type, name|
+            signature.parameters << Pin::Parameter.new(name: name, closure: signature, source: :rbs, return_type: type)
+          end
+          signature
         end
 
         # @param key [::Symbol, ::String]

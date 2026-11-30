@@ -36,6 +36,19 @@ describe Solargraph::ComplexType, '.parse with YARD hash key/value groups' do
       .to eq('Hash{Symbol, String => String, Integer}')
   end
 
+  it 'reads a single group with class keys' do
+    expect(described_class.parse('Hash{Integer => String}, Hash{Symbol, String => Integer}').tags)
+      .to eq('Hash{Integer => String}, Hash{Symbol, String => Integer}')
+  end
+
+  it 'reads groups of symbol and string literal keys together' do
+    expect(described_class.parse('Hash{:a => String; "b" => Integer}').tags).to eq('Hash{:a, "b" => String, Integer}')
+  end
+
+  it 'rejects groups listing a key twice, which would give it two types' do
+    expect { described_class.parse('Hash{:a => String; :a => Integer}') }.to raise_error(Solargraph::ComplexTypeError)
+  end
+
   it 'rejects a group with no =>' do
     expect { described_class.parse('Hash{:name => String; Integer}') }.to raise_error(Solargraph::ComplexTypeError)
   end
@@ -51,6 +64,12 @@ describe Solargraph::ComplexType, '.parse with YARD hash key/value groups' do
       .to be(true)
   end
 
+  it 'rejects a Hash with a key the type does not list' do
+    expected = described_class.parse('Hash{:name => String; :port => Integer}')
+    inferred = described_class.parse('Hash{:name => String; :port => Integer; :extra => Boolean}')
+    expect(inferred.conforms_to?(Solargraph::ApiMap.new, expected, :method_call)).to be(false)
+  end
+
   context 'with the Record type' do
     before { pending 'https://github.com/castwide/solargraph/pull/1244' }
 
@@ -59,12 +78,12 @@ describe Solargraph::ComplexType, '.parse with YARD hash key/value groups' do
     it 'reads literal keys as a Record whose keys are all optional' do
       fields = { name: described_class.parse('String'), age: described_class.parse('Integer') }
       expect(described_class.parse('Hash{:name => String; :age => Integer}').items)
-        .to eq([record_class.new(fields, %i[name age])])
+        .to eq([record_class.new(fields, %i[name age], yard: true)])
     end
 
     it 'reads string literal keys as a Record whose keys are all optional' do
       expect(described_class.parse("Hash{'id' => Integer}").items)
-        .to eq([record_class.new({ 'id' => described_class.parse('Integer') }, ['id'])])
+        .to eq([record_class.new({ 'id' => described_class.parse('Integer') }, ['id'], yard: true)])
     end
 
     it 'prints a literal-keyed Hash as an RBS record of optional keys' do

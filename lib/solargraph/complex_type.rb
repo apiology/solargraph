@@ -569,12 +569,17 @@ module Solargraph
       # @return [UniqueType]
       def parse_hash base, substring
         groups = hash_groups(substring)
+        keys = groups.flat_map(&:key_types).map(&:tag)
+        if groups.length > 1 && keys.uniq.length < keys.length
+          raise ComplexTypeError, "Key/value groups list a key more than once in #{substring}"
+        end
+
         # Uncomment once https://github.com/castwide/solargraph/pull/1244 is in, to read literal keys as a Record:
         # if groups.all? { |group| group.key_types.all? { |key| key.tag.match?(LITERAL_KEY) } }
         #   literal = ->(tag) { tag.start_with?(':') ? tag.delete_prefix(':').to_sym : tag[1..-2] }
         #   fields = groups.flat_map { |group| group.key_types.map { |key| [literal.(key.tag), ComplexType.new(group.subtypes)] } }.to_h
         #   # YARD keys say which keys may appear, never which must, so every one is optional
-        #   return UniqueType::Record.new(fields, fields.keys)
+        #   return UniqueType::Record.new(fields, fields.keys, yard: true)
         # end
         return UniqueType.parse(base, substring) if groups.empty?
 
