@@ -2,12 +2,12 @@
 
 module Solargraph
   module Pin
-    # Mix-in for pins that refine the type of a subject, such as a variable
-    # or an expression, within a range of a file.
+    # Mix-in for pins that state the type an expression has within a range
+    # of a file. A variable reference is the simplest expression.
     module Narrowing
       # @!method presence
       #   @abstract
-      #   @return [Range, nil] where the refinement holds
+      #   @return [Range, nil] where the type holds
       # @!method visible_at?(other_closure, other_loc)
       #   @abstract
       #   @param other_closure [Pin::Closure]
