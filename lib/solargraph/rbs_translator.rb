@@ -223,9 +223,9 @@ module Solargraph
         build_type(type_name, type_args, type_alias_decls, expanding_aliases).rooted_tags
       end
 
-      # A record becomes a Hash of its key classes to the union of its
+      # A record becomes a Hash of its literal keys to the union of its
       # field types, e.g. `{ name: String, ?port: Integer }` becomes
-      # `Hash{Symbol => String, Integer}`. Optional fields join the
+      # `Hash{:name, :port => String, Integer}`. Optional fields join the
       # union without nil, as with any key missing from a Hash.
       #
       # @param record [RBS::Types::Record]
@@ -233,10 +233,8 @@ module Solargraph
       # @param expanding_aliases [Array<String>]
       # @return [String]
       def record_tag record, type_alias_decls, expanding_aliases
-        fields = record.fields.merge(record.optional_fields)
-        # @sg-ignore https://github.com/castwide/solargraph/issues/1222
-        key_tags = fields.keys.map { |key| "::#{key.class.name}" }.uniq
-        value_tags = fields.values.map { |t| type_to_tag(t, type_alias_decls, expanding_aliases) }.uniq
+        key_tags = record.all_fields.keys.map(&:inspect)
+        value_tags = record.all_fields.values.map { |(t, _)| type_to_tag(t, type_alias_decls, expanding_aliases) }.uniq
         "::Hash{#{key_tags.join(', ')} => #{value_tags.join(', ')}}"
       end
 

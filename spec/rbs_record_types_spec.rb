@@ -4,7 +4,7 @@ require 'tmpdir'
 
 # RBS record types, e.g. `{ name: String, ?port: Integer }`, from RBS
 # input through typechecking to RBS and YARD output. Solargraph types a
-# record as a Hash of its key classes to the union of its field types;
+# record as a Hash of its literal keys to the union of its field types;
 # pending examples need per-key precision or other open PRs.
 describe Solargraph::RbsTranslator do
   def type_checker code, level = :strong
@@ -392,24 +392,24 @@ describe Solargraph::RbsTranslator do
       end
     end
 
-    it 'types the method as returning a Hash of Symbol to the field types' do
+    it 'types the method as returning a Hash of the literal keys to the field types' do
       pin = pin_from_rbs(<<~RBS, 'Server#config')
         class Server
           def config: () -> { name: String, ?port: Integer, nick: String }
         end
       RBS
 
-      expect(pin.return_type.tag).to eq('Hash{Symbol => String, Integer}')
+      expect(pin.return_type.tag).to eq('Hash{:name, :port, :nick => String, Integer}')
     end
 
-    it 'types each kind of literal key by its class' do
+    it 'types each kind of literal key as a literal' do
       pin = pin_from_rbs(<<~RBS, 'Server#mixed')
         class Server
           def mixed: () -> { name: String, 'id' => Integer }
         end
       RBS
 
-      expect(pin.return_type.tag).to eq('Hash{Symbol, String => String, Integer}')
+      expect(pin.return_type.tag).to eq('Hash{:name, "id" => String, Integer}')
     end
 
     it 'shows the record as a Hash in YARD output' do
@@ -419,7 +419,7 @@ describe Solargraph::RbsTranslator do
         end
       RBS
 
-      expect(pin.detail).to eq('=> Hash{Symbol => String, Integer}')
+      expect(pin.detail).to eq('=> Hash{:name, :port => String, Integer}')
     end
 
     it 'prints the return type back as the same record' do
