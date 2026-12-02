@@ -58,6 +58,13 @@ RspecTimeGuard.configure do |config|
 end
 require 'solargraph'
 
+%w[external_bundled_gem external_gemspec].each do |dir|
+  Solargraph.with_clean_env do
+    fixture = File.join('spec', 'fixtures', dir)
+    Dir.chdir(fixture) { `bundle install` }
+  end
+end
+
 # Suppress logger output in specs (if possible)
 def set_logging
   # execute any logging blocks to make sure they don't blow up
