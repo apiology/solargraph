@@ -100,6 +100,14 @@ describe 'Solargraph::ComplexType::UniqueType::Record' do
       .to be(false)
   end
 
+  it 'is not conformed to by a subclass of Hash, which is a Hash type', needs: [conformance_pr] do
+    source = Solargraph::Source.load_string('class Settings < Hash; end', 'settings.rb')
+    api_map.map source
+    optional_name = Solargraph::ComplexType.new([record({ name: '::String' }, [:name])])
+    settings = Solargraph::ComplexType.parse('::Settings')
+    expect(settings.conforms_to?(api_map, optional_name, :method_call, %i[allow_empty_params])).to be(false)
+  end
+
   it 'is not conformed to by a YARD record, which is a Hash type', needs: [conformance_pr] do
     optional_name = record({ name: '::String' }, [:name])
     yard_name = record({ name: '::String' }, [:name], yard: true)

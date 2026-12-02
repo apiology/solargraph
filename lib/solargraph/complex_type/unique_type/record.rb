@@ -301,9 +301,8 @@ module Solargraph
             return inferred.conforms_to?(api_map, ComplexType.new([literal_hash_type]), situation, rules,
                                          variance: variance)
           end
-          return false if inferred.items.any? { |item| item.is_a?(UniqueType) && item.name == 'Hash' }
-
-          inferred.conforms_to?(api_map, ComplexType.new([hash_type]), situation, rules, variance: variance)
+          # Only a Record satisfies an RBS record; an inferred duck type passes, as with any UniqueType
+          inferred.duck_type?
         end
 
         # `Hash#[]` with an overload per field, `(:name) -> String` for a
