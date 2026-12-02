@@ -36,6 +36,21 @@ describe Solargraph::RbsTranslator do
       ))).to be_empty
     end
 
+    it 'accepts a literal-keyed hash literal where a matching Hash is expected' do
+      expect(messages(%(
+        class Server
+          # @param settings [Hash{Symbol => String, Integer}]
+          # @return [void]
+          def apply(settings); end
+
+          # @return [void]
+          def run
+            apply({ name: 'web', port: 80 })
+          end
+        end
+      ))).to be_empty
+    end
+
     it 'accepts the record where a matching record is expected' do
       expect(messages(%(
         class Server
