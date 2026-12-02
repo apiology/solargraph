@@ -584,7 +584,7 @@ module Solargraph
         # if keys.all?(&:simplifyable_literal?)
         #   fields = groups.flat_map { |group| group.key_types.flat_map(&:items).map { |key| [literal_value(key), ComplexType.new(group.subtypes)] } }.to_h
         #   # YARD keys say which keys may appear, never which must, so every one is optional
-        #   return UniqueType::Record.new(fields, fields.keys, yard: true)
+        #   return UniqueType::Record.new(fields, fields.keys, written_as_hash: true)
         # end
         return UniqueType.parse(base, substring) if groups.empty?
 

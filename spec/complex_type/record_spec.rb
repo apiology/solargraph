@@ -14,9 +14,9 @@ describe 'Solargraph::ComplexType::UniqueType::Record' do
   let(:api_map) { Solargraph::ApiMap.new }
 
   # The record `{ name: String, ?port: Integer }`, or another from +fields+
-  def record fields = { name: '::String', port: '::Integer' }, optional_keys = [:port], yard: false
+  def record fields = { name: '::String', port: '::Integer' }, optional_keys = [:port], written_as_hash: false
     types = fields.transform_values { |tag| Solargraph::ComplexType.parse(tag) }
-    described_class.new(types, optional_keys, yard: yard)
+    described_class.new(types, optional_keys, written_as_hash: written_as_hash)
   end
 
   def signatures word
@@ -110,7 +110,7 @@ describe 'Solargraph::ComplexType::UniqueType::Record' do
 
   it 'is not conformed to by a YARD record, which is a Hash type', needs: [conformance_pr] do
     optional_name = record({ name: '::String' }, [:name])
-    yard_name = record({ name: '::String' }, [:name], yard: true)
+    yard_name = record({ name: '::String' }, [:name], written_as_hash: true)
     expect(yard_name.conforms_to?(api_map, Solargraph::ComplexType.new([optional_name]), :method_call)).to be(false)
   end
 end

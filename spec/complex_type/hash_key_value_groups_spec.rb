@@ -117,12 +117,12 @@ describe Solargraph::ComplexType, '.parse with YARD hash key/value groups' do
     it 'reads literal keys as a Record whose keys are all optional' do
       fields = { name: described_class.parse('String'), age: described_class.parse('Integer') }
       expect(described_class.parse('Hash{:name => String; :age => Integer}').items)
-        .to eq([record_class.new(fields, %i[name age], yard: true)])
+        .to eq([record_class.new(fields, %i[name age], written_as_hash: true)])
     end
 
     it 'reads string literal keys as a Record whose keys are all optional' do
       expect(described_class.parse("Hash{'id' => Integer}").items)
-        .to eq([record_class.new({ 'id' => described_class.parse('Integer') }, ['id'], yard: true)])
+        .to eq([record_class.new({ 'id' => described_class.parse('Integer') }, ['id'], written_as_hash: true)])
     end
 
     it 'prints a literal-keyed Hash as an RBS record of optional keys' do

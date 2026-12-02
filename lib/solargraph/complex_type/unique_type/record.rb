@@ -26,19 +26,20 @@ module Solargraph
 
         # @param fields [Hash{::Symbol, ::String => ComplexType}] each field's type, in declaration order
         # @param optional_keys [Array<::Symbol, ::String>] the keys a record may leave out
-        # @param yard [Boolean] true when written as a YARD Hash type, which is a Hash type, not an RBS record
+        # @param written_as_hash [Boolean] true when written as a Hash type, e.g. YARD `Hash{:name => String}`,
+        #   not as an RBS record
         # @return [void]
-        def initialize fields, optional_keys = [], yard: false
+        def initialize fields, optional_keys = [], written_as_hash: false
           # @sg-ignore https://github.com/castwide/solargraph/pull/1244
           super()
           @fields = fields
           @optional_keys = optional_keys
-          @yard = yard
+          @written_as_hash = written_as_hash
         end
 
         # @return [Boolean]
-        def yard?
-          @yard
+        def written_as_hash?
+          @written_as_hash
         end
 
         # @param key [::Symbol, ::String]
@@ -157,14 +158,14 @@ module Solargraph
         # @return [Record]
         def force_rooted
           # @sg-ignore &:method block-pass types a [self] return as the outer receiver
-          Record.new(fields.transform_values(&:force_rooted), optional_keys, yard: yard?)
+          Record.new(fields.transform_values(&:force_rooted), optional_keys, written_as_hash: written_as_hash?)
         end
 
         # @param api_map [ApiMap]
         # @param gates [Array<String>]
         # @return [Record]
         def unalias_and_qualify api_map, *gates
-          Record.new(fields.transform_values { |type| type.qualify(api_map, *gates) }, optional_keys, yard: yard?)
+          Record.new(fields.transform_values { |type| type.qualify(api_map, *gates) }, optional_keys, written_as_hash: written_as_hash?)
         end
 
         # @param generics_to_resolve [Enumerable<String>]
@@ -175,7 +176,7 @@ module Solargraph
           Record.new(fields.transform_values do |type|
             type.resolve_generics_from_context(generics_to_resolve, context_type,
                                                resolved_generic_values: resolved_generic_values)
-          end, optional_keys, yard: yard?)
+          end, optional_keys, written_as_hash: written_as_hash?)
         end
 
         # @param definitions [Pin::Namespace, Pin::Method]
@@ -183,7 +184,7 @@ module Solargraph
         # @return [Record]
         def resolve_generics definitions, context_type
           Record.new(fields.transform_values { |type| type.resolve_generics(definitions, context_type) },
-                     optional_keys, yard: yard?)
+                     optional_keys, written_as_hash: written_as_hash?)
         end
 
         # @param situation [:method_call, :return_type, :assignment]
@@ -225,8 +226,8 @@ module Solargraph
 
         # Another record satisfies this one field by field: it has every
         # required field, no unlisted one, and each field it has conforms.
-        # A YARD record is a Hash type: no Hash type satisfies an RBS
-        # record, and a Hash satisfies a YARD record by Hash rules.
+        # A record written as a Hash type is a Hash type: no Hash type
+        # satisfies an RBS record, and a Hash satisfies one by Hash rules.
         #
         # @param inferred [ComplexType, ComplexType::UniqueType, Record]
         # @param api_map [ApiMap]
@@ -237,7 +238,7 @@ module Solargraph
         def satisfied_by? inferred, api_map, situation, rules = [],
                           variance: inferred.erased_variance(situation)
           return satisfied_by_hash?(inferred, api_map, situation, rules, variance) unless inferred.is_a?(Record)
-          return false if inferred.yard? && !yard?
+          return false if inferred.written_as_hash? && !written_as_hash?
           return false unless (inferred.fields.keys - fields.keys).empty?
 
           fields.all? do |key, type|
@@ -285,7 +286,7 @@ module Solargraph
         protected
 
         def equality_fields
-          [fields.to_a, optional_keys.sort_by(&:to_s), yard?]
+          [fields.to_a, optional_keys.sort_by(&:to_s), written_as_hash?]
         end
 
         private
@@ -297,7 +298,7 @@ module Solargraph
         # @param variance [:invariant, :covariant, :contravariant]
         # @return [Boolean]
         def satisfied_by_hash? inferred, api_map, situation, rules, variance
-          if yard?
+          if written_as_hash?
             return inferred.conforms_to?(api_map, ComplexType.new([literal_hash_type]), situation, rules,
                                          variance: variance)
           end
