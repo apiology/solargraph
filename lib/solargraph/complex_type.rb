@@ -570,17 +570,18 @@ module Solargraph
       def parse_hash base, substring
         groups = hash_groups(substring)
         keys = groups.flat_map(&:key_types).flat_map(&:items)
-        # A class key could also match a literal key in another group, giving it two value types
-        if groups.length > 1 && !keys.all?(&:literal?)
+        # A class key could also match a literal key in another group, giving it two value types;
+        # literal keys are those RBS records accept, every literal but nil
+        if groups.length > 1 && !keys.all?(&:simplifyable_literal?)
           raise ComplexTypeError, "Key/value groups take only literal keys, not #{substring}"
         end
-        literals = keys.select(&:literal?).map { |key| literal_value(key) }
+        literals = keys.select(&:simplifyable_literal?).map { |key| literal_value(key) }
         if literals.uniq.length < literals.length
           raise ComplexTypeError, "Hash type lists a key more than once in #{substring}"
         end
 
         # Uncomment once https://github.com/castwide/solargraph/pull/1244 is in, to read literal keys as a Record:
-        # if keys.all?(&:literal?)
+        # if keys.all?(&:simplifyable_literal?)
         #   fields = groups.flat_map { |group| group.key_types.flat_map(&:items).map { |key| [literal_value(key), ComplexType.new(group.subtypes)] } }.to_h
         #   # YARD keys say which keys may appear, never which must, so every one is optional
         #   return UniqueType::Record.new(fields, fields.keys, yard: true)

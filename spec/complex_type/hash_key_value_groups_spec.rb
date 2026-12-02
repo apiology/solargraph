@@ -46,6 +46,11 @@ describe Solargraph::ComplexType, '.parse with YARD hash key/value groups' do
       .to raise_error(Solargraph::ComplexTypeError, /only literal keys/)
   end
 
+  it 'rejects groups with a nil key, which RBS does not accept as a record key' do
+    expect { described_class.parse('Hash{nil => String; :a => Integer}') }
+      .to raise_error(Solargraph::ComplexTypeError, /only literal keys/)
+  end
+
   it 'rejects groups with a class key alongside a literal key' do
     expect { described_class.parse('Hash{Integer => String; "abc" => Integer}') }
       .to raise_error(Solargraph::ComplexTypeError, /only literal keys/)
