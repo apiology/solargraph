@@ -25,6 +25,12 @@ describe 'Solargraph::ComplexType::UniqueType::Record' do
     end
   end
 
+  it 'has its superclass Solargraph::Type defined',
+     needs: ['- once this passes, uncomment the Record builders in lib/solargraph/complex_type.rb (parse_hash) ' \
+             'and lib/solargraph/rbs_translator.rb (type_to_tag)'] do
+    expect(defined?(Solargraph::Type)).to eq('constant')
+  end
+
   it 'renders its tags as a YARD record, since YARD cannot mark a key optional' do
     expect(record.tags).to eq('Hash{:name => String; :port => Integer}')
   end
