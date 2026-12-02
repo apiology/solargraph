@@ -51,6 +51,24 @@ describe Solargraph::RbsTranslator do
       ))).to be_empty
     end
 
+    it 'rejects a literal-keyed hash literal at alpha level where a Hash of narrower values is expected' do
+      pending 'https://github.com/castwide/solargraph/pull/1352'
+      expect(messages(%(
+        class Server
+          # @param settings [Hash{Symbol => String}]
+          # @return [void]
+          def apply(settings); end
+
+          # @return [void]
+          def run
+            apply({ name: 'web', port: 80 })
+          end
+        end
+      ), :alpha))
+        .to eq(['Wrong argument type for Server#apply: settings expected Hash{Symbol => String}, ' \
+                'received Hash{Symbol => String, Integer}'])
+    end
+
     it 'accepts the record where a matching record is expected' do
       expect(messages(%(
         class Server
