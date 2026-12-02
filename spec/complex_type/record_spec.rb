@@ -1,11 +1,11 @@
 # frozen_string_literal: true
 
 describe 'Solargraph::ComplexType::UniqueType::Record' do
-  # Record is written against the Solargraph::Type contract and the
-  # reduced type interface, and RBS records reach it only once those land.
-  before do
-    pending 'https://github.com/castwide/solargraph/pull/1244 ' \
-            'https://github.com/castwide/solargraph/pull/1104'
+  type_pr = 'https://github.com/castwide/solargraph/pull/1244'
+  conformance_pr = 'https://github.com/apiology/solargraph/pull/284'
+
+  before do |example|
+    pending [type_pr, *example.metadata[:needs]].join(' ')
   end
 
   # Loaded inside each example, not when this file loads: its superclass
@@ -55,51 +55,52 @@ describe 'Solargraph::ComplexType::UniqueType::Record' do
     )
   end
 
-  it 'conforms where the Hash it describes is expected' do
+  it 'conforms where the Hash it describes is expected', needs: [conformance_pr] do
     expected = Solargraph::ComplexType.parse('::Hash{::Symbol => ::String, ::Integer}')
     expect(record.conforms_to?(api_map, expected, :method_call)).to be(true)
   end
 
-  it 'conforms to a record whose missing field is optional' do
+  it 'conforms to a record whose missing field is optional', needs: [conformance_pr] do
     named = record({ name: '::String' }, [])
     expect(named.conforms_to?(api_map, Solargraph::ComplexType.new([record]), :method_call)).to be(true)
   end
 
-  it 'does not conform to a record whose missing field is required' do
+  it 'does not conform to a record whose missing field is required', needs: [conformance_pr] do
     named = record({ name: '::String' }, [])
     expected = Solargraph::ComplexType.new([record({ name: '::String', port: '::Integer' }, [])])
     expect(named.conforms_to?(api_map, expected, :method_call)).to be(false)
   end
 
-  it 'does not conform to a record without one of its keys' do
+  it 'does not conform to a record that does not list one of its keys', needs: [conformance_pr] do
     extra = record({ name: '::String', port: '::Integer', host: '::String' }, [])
     expect(extra.conforms_to?(api_map, Solargraph::ComplexType.new([record]), :method_call)).to be(false)
   end
 
-  it 'does not conform to a record whose optional field it has with another type' do
+  it 'does not conform to a record whose optional field it has with another type', needs: [conformance_pr] do
     nil_port = record({ name: '::String', port: 'nil' }, [])
     expect(nil_port.conforms_to?(api_map, Solargraph::ComplexType.new([record]), :method_call)).to be(false)
   end
 
-  it 'conforms to a Hash type with its literal keys' do
+  it 'conforms to a Hash type with its literal keys', needs: [conformance_pr] do
     named = record({ name: '::String' }, [])
     expected = Solargraph::ComplexType.parse('::Hash{:name => ::String}')
     expect(named.conforms_to?(api_map, expected, :method_call)).to be(true)
   end
 
-  it 'conforms to a YARD record that lists its keys' do
+  it 'conforms to a YARD record that lists its keys',
+     needs: [conformance_pr, 'https://github.com/castwide/solargraph/pull/1451'] do
     named = record({ name: '::String' }, [])
     expected = Solargraph::ComplexType.parse('::Hash{:name => ::String; :port => ::Integer}')
     expect(named.conforms_to?(api_map, expected, :method_call)).to be(true)
   end
 
-  it 'is not conformed to by a Hash type, as Steep rejects it' do
+  it 'is not conformed to by a Hash type, as Steep rejects it', needs: [conformance_pr] do
     optional_name = Solargraph::ComplexType.new([record({ name: '::String' }, [:name])])
     expect(Solargraph::ComplexType.parse('::Hash{:name => ::String}').conforms_to?(api_map, optional_name, :method_call))
       .to be(false)
   end
 
-  it 'is not conformed to by a YARD record, which is a Hash type' do
+  it 'is not conformed to by a YARD record, which is a Hash type', needs: [conformance_pr] do
     optional_name = record({ name: '::String' }, [:name])
     yard_name = record({ name: '::String' }, [:name], yard: true)
     expect(yard_name.conforms_to?(api_map, Solargraph::ComplexType.new([optional_name]), :method_call)).to be(false)

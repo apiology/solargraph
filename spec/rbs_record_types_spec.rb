@@ -120,7 +120,9 @@ describe Solargraph::RbsTranslator do
     end
 
     it 'rejects a record without a required field where the field is required' do
-      pending 'https://github.com/apiology/solargraph/pull/284'
+      pending 'https://github.com/castwide/solargraph/pull/1104 ' \
+              'https://github.com/castwide/solargraph/pull/1244 ' \
+              'https://github.com/apiology/solargraph/pull/284'
       expect(messages(%(
         class Server
           #: () -> { name: String }
@@ -141,7 +143,10 @@ describe Solargraph::RbsTranslator do
     end
 
     it 'rejects a string-keyed record where a record with another key is expected' do
-      pending 'https://github.com/castwide/solargraph/pull/1451'
+      pending 'https://github.com/castwide/solargraph/pull/1104 ' \
+              'https://github.com/castwide/solargraph/pull/1244 ' \
+              'https://github.com/castwide/solargraph/pull/1451 ' \
+              'https://github.com/apiology/solargraph/pull/284'
       expect(messages(%(
         class Server
           #: () -> { 'id' => Integer }
@@ -207,7 +212,8 @@ describe Solargraph::RbsTranslator do
       pending 'https://github.com/castwide/solargraph/pull/1104 ' \
               'https://github.com/castwide/solargraph/pull/1244 ' \
               'https://github.com/castwide/solargraph/pull/1451 ' \
-              'https://github.com/castwide/solargraph/pull/1385'
+              'https://github.com/castwide/solargraph/pull/1385 ' \
+              'https://github.com/apiology/solargraph/pull/284'
       expect(messages(%(
         class Server
           #: () -> { name: String, port: Integer }
@@ -232,7 +238,8 @@ describe Solargraph::RbsTranslator do
       pending 'https://github.com/castwide/solargraph/pull/1104 ' \
               'https://github.com/castwide/solargraph/pull/1244 ' \
               'https://github.com/castwide/solargraph/pull/1451 ' \
-              'https://github.com/castwide/solargraph/pull/1385'
+              'https://github.com/castwide/solargraph/pull/1385 ' \
+              'https://github.com/apiology/solargraph/pull/284'
       expect(messages(%(
         class Server
           #: () -> { name: String, ?port: Integer }
@@ -252,7 +259,8 @@ describe Solargraph::RbsTranslator do
       pending 'https://github.com/castwide/solargraph/pull/1104 ' \
               'https://github.com/castwide/solargraph/pull/1244 ' \
               'https://github.com/castwide/solargraph/pull/1451 ' \
-              'https://github.com/castwide/solargraph/pull/1385'
+              'https://github.com/castwide/solargraph/pull/1385 ' \
+              'https://github.com/apiology/solargraph/pull/284'
       expect(messages(%(
         class Server
           #: () -> { name: String, ?port: Integer }
@@ -272,7 +280,8 @@ describe Solargraph::RbsTranslator do
       pending 'https://github.com/castwide/solargraph/pull/1104 ' \
               'https://github.com/castwide/solargraph/pull/1244 ' \
               'https://github.com/castwide/solargraph/pull/1451 ' \
-              'https://github.com/castwide/solargraph/pull/1385'
+              'https://github.com/castwide/solargraph/pull/1385 ' \
+              'https://github.com/apiology/solargraph/pull/284'
       expect(messages(%(
         class Server
           #: () -> { name: String, ?port: Integer }
@@ -292,7 +301,8 @@ describe Solargraph::RbsTranslator do
       pending 'https://github.com/castwide/solargraph/pull/1104 ' \
               'https://github.com/castwide/solargraph/pull/1244 ' \
               'https://github.com/castwide/solargraph/pull/1451 ' \
-              'https://github.com/castwide/solargraph/pull/1385'
+              'https://github.com/castwide/solargraph/pull/1385 ' \
+              'https://github.com/apiology/solargraph/pull/284'
       expect(messages(%(
         class Repro
           #: () -> { port: Integer, name: String }
@@ -317,7 +327,8 @@ describe Solargraph::RbsTranslator do
       pending 'https://github.com/castwide/solargraph/pull/1104 ' \
               'https://github.com/castwide/solargraph/pull/1244 ' \
               'https://github.com/castwide/solargraph/pull/1451 ' \
-              'https://github.com/castwide/solargraph/pull/1385'
+              'https://github.com/castwide/solargraph/pull/1385 ' \
+              'https://github.com/apiology/solargraph/pull/284'
       expect(messages(%(
         class Repro
           #: () -> { 'name' => String, 'port' => Integer }

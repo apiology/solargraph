@@ -569,15 +569,19 @@ module Solargraph
       # @return [UniqueType]
       def parse_hash base, substring
         groups = hash_groups(substring)
-        keys = groups.flat_map(&:key_types).map(&:tag)
-        if groups.length > 1 && keys.uniq.length < keys.length
-          raise ComplexTypeError, "Key/value groups list a key more than once in #{substring}"
+        keys = groups.flat_map(&:key_types).flat_map(&:items)
+        # A class key could also match a literal key in another group, giving it two value types
+        if groups.length > 1 && !keys.all?(&:literal?)
+          raise ComplexTypeError, "Key/value groups take only literal keys, not #{substring}"
+        end
+        literals = keys.select(&:literal?).map { |key| literal_value(key) }
+        if literals.uniq.length < literals.length
+          raise ComplexTypeError, "Hash type lists a key more than once in #{substring}"
         end
 
         # Uncomment once https://github.com/castwide/solargraph/pull/1244 is in, to read literal keys as a Record:
-        # if groups.all? { |group| group.key_types.all? { |key| key.tag.match?(LITERAL_KEY) } }
-        #   literal = ->(tag) { tag.start_with?(':') ? tag.delete_prefix(':').to_sym : tag[1..-2] }
-        #   fields = groups.flat_map { |group| group.key_types.map { |key| [literal.(key.tag), ComplexType.new(group.subtypes)] } }.to_h
+        # if keys.all?(&:literal?)
+        #   fields = groups.flat_map { |group| group.key_types.flat_map(&:items).map { |key| [literal_value(key), ComplexType.new(group.subtypes)] } }.to_h
         #   # YARD keys say which keys may appear, never which must, so every one is optional
         #   return UniqueType::Record.new(fields, fields.keys, yard: true)
         # end
@@ -585,6 +589,17 @@ module Solargraph
 
         UniqueType.new('Hash', groups.flat_map(&:key_types), groups.flat_map(&:subtypes),
                        rooted: base.start_with?('::'), parameters_type: :hash)
+      end
+
+      # @param key [UniqueType] a literal type, e.g. `:name`, `'id'`, `1` or `true`
+      # @return [::Symbol, ::String, ::Integer, Boolean, nil] the value it stands for
+      def literal_value key
+        case key.non_literal_name
+        when 'Symbol' then key.tag.delete_prefix(':').to_sym
+        when 'String' then key.tag[1..-2]
+        when 'Integer' then key.tag.to_i
+        when 'Boolean' then key.tag == 'true'
+        end
       end
 
       # @param substring [String] e.g. `{:name, :title => String; :age => Integer}`
@@ -607,9 +622,6 @@ module Solargraph
 
     # The names a `{...}` of key/value groups can follow
     HASH_NAMES = ['', 'Hash', '::Hash'].freeze
-
-    # A literal hash key, as YARD's TypesExplainer::LITERALMATCH matches one
-    LITERAL_KEY = /\A(?::\w+|'[^']*'|"[^"]*")\z/
 
     VOID = ComplexType.parse('void')
     UNDEFINED = ComplexType.parse('undefined')
