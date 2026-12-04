@@ -58,10 +58,14 @@ RspecTimeGuard.configure do |config|
 end
 require 'solargraph'
 
-%w[external_bundled_gem external_gemspec].each do |dir|
-  Solargraph.with_clean_env do
-    fixture = File.join('spec', 'fixtures', dir)
-    Dir.chdir(fixture) { `bundle install` }
+# Under parallel_tests every worker loads this file, so rake
+# fixture_bundles installs these before the workers start.
+unless ENV.key?('PARALLEL_TEST_GROUPS')
+  %w[external_bundled_gem external_gemspec].each do |dir|
+    Solargraph.with_clean_env do
+      fixture = File.join('spec', 'fixtures', dir)
+      Dir.chdir(fixture) { `bundle install` }
+    end
   end
 end
 
