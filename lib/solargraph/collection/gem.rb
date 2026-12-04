@@ -55,10 +55,13 @@ module Solargraph
         metagems = gems.to_a
         return if metagems.empty?
 
+        # @sg-ignore https://github.com/castwide/solargraph/pull/1507
         pool_size = Concurrent.processor_count
+        # @sg-ignore https://github.com/castwide/solargraph/pull/1507
         pool = Concurrent::FixedThreadPool.new(pool_size)
         time = Benchmark.measure do
           futures = metagems.map do |metagem|
+            # @sg-ignore https://github.com/castwide/solargraph/pull/1507
             Concurrent::Promises.future_on(pool, metagem) do |mg|
               uncache mg if rebuild
               load mg
@@ -67,11 +70,14 @@ module Solargraph
           # Waiting in order re-raises the first gem's failure in this
           # thread, matching the serial loop this replaces.
           futures.each(&:value!)
+          # @sg-ignore https://github.com/castwide/solargraph/pull/1507
           pool.shutdown
+          # @sg-ignore https://github.com/castwide/solargraph/pull/1507
           pool.wait_for_termination
         ensure
           # A raise or a caller's timeout skips the shutdown above; stop the
           # workers rather than leave them mapping gems in the background.
+          # @sg-ignore https://github.com/castwide/solargraph/pull/1507
           pool.kill
         end
 
