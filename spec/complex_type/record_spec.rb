@@ -19,8 +19,8 @@ describe 'Solargraph::ComplexType::UniqueType::Record' do
     described_class.new(types, optional_keys, written_as_hash: written_as_hash)
   end
 
-  def signatures word
-    record.reachable_method_stack(api_map, word).flat_map(&:signatures).map do |sig|
+  def signatures word, of: record
+    of.reachable_method_stack(api_map, word).flat_map(&:signatures).map do |sig|
       [sig.parameters.map { |param| param.return_type.tags }, sig.return_type.tags]
     end
   end
@@ -59,6 +59,18 @@ describe 'Solargraph::ComplexType::UniqueType::Record' do
         [['undefined'], 'bot'], [%w[undefined generic<T>], 'generic<T>']
       ]
     )
+  end
+
+  it 'writes each field through its own literal-keyed []= overload, with no overload for an unlisted key' do
+    expect(signatures('[]=')).to eq([[[':name', 'String'], 'String'], [[':port', 'Integer'], 'Integer']])
+  end
+
+  it 'deletes only an optional field, through its own literal-keyed overload' do
+    expect(signatures('delete')).to eq([[[':port'], 'Integer, nil']])
+  end
+
+  it 'deletes no key from a record whose fields are all required' do
+    expect(signatures('delete', of: record({ name: '::String' }, []))).to eq([[['bot'], 'bot']])
   end
 
   it 'conforms where the Hash it describes is expected', needs: [conformance_pr] do
