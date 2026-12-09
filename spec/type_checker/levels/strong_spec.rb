@@ -1410,6 +1410,25 @@ describe Solargraph::TypeChecker do
         expect(checker.problems.map(&:message)).to be_empty
       end
 
+      it 'checks a Hash intersection with no record semantics, the same on assignment as on a method call' do
+        checker = type_checker(%(
+          # @param period [Hash{"Index" => Float} & Hash{"TriggerSummary" => String}]
+          # @return [void]
+          def consume(period); end
+
+          # @param idx [Float]
+          # @return [void]
+          def make(idx)
+            # @type [Hash{"Index" => Float} & Hash{"TriggerSummary" => String}]
+            period = { "Index" => idx }
+            consume({ "Index" => idx })
+          end
+      ))
+        expect(checker.problems.map(&:message))
+          .to contain_exactly(a_string_including('for variable period'),
+                              a_string_including('Wrong argument type for #consume'))
+      end
+
       it 'resolves a call to a method defined on just one conjunct of an intersection-typed receiver' do
         # Method lookup gives an intersection's conjuncts "any one is
         # enough" semantics (A & B <: A, A & B <: B), unlike a union, where
