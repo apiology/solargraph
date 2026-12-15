@@ -20,7 +20,7 @@ describe 'Solargraph::ComplexType::UniqueType::Record' do
   end
 
   def signatures word
-    record.method_stack_pins(word, api_map).flat_map(&:signatures).map do |sig|
+    record.reachable_method_stack(api_map, word).flat_map(&:signatures).map do |sig|
       [sig.parameters.map { |param| param.return_type.tags }, sig.return_type.tags]
     end
   end

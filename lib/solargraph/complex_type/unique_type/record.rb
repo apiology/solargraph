@@ -164,7 +164,7 @@ module Solargraph
         # @param api_map [ApiMap]
         # @param gates [Array<String>]
         # @return [Record]
-        def unalias_and_qualify api_map, *gates
+        def qualify api_map, *gates
           Record.new(fields.transform_values { |type| type.qualify(api_map, *gates) }, optional_keys, written_as_hash: written_as_hash?)
         end
 
@@ -253,25 +253,39 @@ module Solargraph
         # `[]` and `fetch` get one overload per field, keyed by the
         # field's literal key; every other method is the Hash's own.
         #
-        # @param word [String]
         # @param api_map [ApiMap]
-        # @return [::Array<Pin::Base>, nil]
-        def method_stack_pins word, api_map
-          return [field_reader] if word == '[]'
-          return [field_fetcher] if word == 'fetch'
+        # @param method_name [String]
+        # @return [::Array<Pin::Method>]
+        def reachable_method_stack api_map, method_name
+          return [field_reader] if method_name == '[]'
+          return [field_fetcher] if method_name == 'fetch'
 
           # @sg-ignore https://github.com/castwide/solargraph/pull/1244
-          hash_type.method_stack_pins(word, api_map)
+          hash_type.reachable_method_stack(api_map, method_name)
+        end
+
+        # Yields this record and its definition of +word+, as a UniqueType
+        # does, so a call on a record reaches its per-field overloads.
+        #
+        # @param word [String]
+        # @param api_map [ApiMap]
+        # @yieldparam receiver [Record]
+        # @yieldparam pins [::Array<Pin::Method>]
+        # @yieldreturn [ComplexType]
+        # @return [ComplexType]
+        def call_type word, api_map
+          pins = reachable_method_stack(api_map, word).first(1)
+          return ComplexType::UNDEFINED if pins.empty?
+
+          yield self, pins
         end
 
         # @param api_map [ApiMap]
-        # @param context [String] Fully qualified namespace the type is referenced from
-        # @param internal [Boolean] True to include private methods
-        # @return [Array<Pin::Base>]
+        # @return [Array<Pin::Method>]
         # @sg-ignore https://github.com/castwide/solargraph/pull/1244
-        def candidate_methods_from api_map, context, internal
+        def reachable_methods api_map
           # @sg-ignore https://github.com/castwide/solargraph/pull/1244
-          hash_type.candidate_methods_from(api_map, context, internal)
+          hash_type.reachable_methods(api_map)
         end
 
         # @param api_map [ApiMap]
