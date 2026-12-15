@@ -20,6 +20,7 @@ module Solargraph
       autoload :Link,             'solargraph/source/chain/link'
       autoload :Call,             'solargraph/source/chain/call'
       autoload :QCall,            'solargraph/source/chain/q_call'
+      autoload :Index,            'solargraph/source/chain/index'
       autoload :Variable,         'solargraph/source/chain/variable'
       autoload :ClassVariable,    'solargraph/source/chain/class_variable'
       autoload :Constant,         'solargraph/source/chain/constant'
@@ -114,6 +115,8 @@ module Solargraph
         links[0..-2].each do |link|
           pins = link.resolve(api_map, working_pin, narrowings)
           type = infer_from_definitions(pins, working_pin, api_map, narrowings)
+          narrowing = index_narrowing(link, api_map, name_pin, working_pin, narrowings)
+          type = narrowing.narrow(type, api_map) if narrowing
           if type.undefined?
             logger.debug do
               "Chain#define(links=#{links.map(&:desc)}, name_pin=#{name_pin.inspect}, narrowings=#{narrowings}) => [] - undefined type from #{link.desc}"
@@ -170,7 +173,11 @@ module Solargraph
           return ComplexType::UNDEFINED
         end
         # @sg-ignore https://github.com/castwide/solargraph/pull/1392
-        type = infer_from_definitions(pins, links.last.last_context, api_map, narrowings)
+        last_context = links.last.last_context
+        type = infer_from_definitions(pins, last_context, api_map, narrowings)
+        # @sg-ignore https://github.com/castwide/solargraph/pull/1392
+        narrowing = index_narrowing(links.last, api_map, name_pin, last_context, narrowings)
+        type = narrowing.narrow(type, api_map) if narrowing
         out = maybe_nil(type, api_map)
         logger.debug do
           "Chain#infer_uncached(links=#{links.map(&:desc)}, narrowings=#{narrowings.map(&:desc)}, " \
@@ -323,6 +330,17 @@ module Solargraph
           return type
         end
         type.self_to_type(name_pin.context)
+      end
+
+      # @param link [Chain::Link]
+      # @param api_map [ApiMap]
+      # @param name_pin [Pin::Base]
+      # @param working_pin [Pin::Base] its binder is the receiver's type
+      # @param narrowings [::Array<Pin::Narrowing>] variables and expression narrowings visible at this point
+      # @return [Pin::ExpressionNarrowing, nil] the narrowing in `narrowings`
+      #   that proves `link` present, if it is an 'h[k]' lookup
+      def index_narrowing link, api_map, name_pin, working_pin, narrowings
+        link.narrowing(api_map, name_pin, working_pin.binder, narrowings) if link.is_a?(Chain::Index)
       end
 
       # @param type [ComplexType, ComplexType::UniqueType]
