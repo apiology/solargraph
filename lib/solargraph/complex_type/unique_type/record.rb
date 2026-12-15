@@ -187,6 +187,142 @@ module Solargraph
                      optional_keys, written_as_hash: written_as_hash?)
         end
 
+        # A record is a value type with no name of its own to resolve
+        #
+        # @return [Boolean]
+        def rooted?
+          true
+        end
+
+        # @return [Boolean]
+        def defined?
+          true
+        end
+
+        # @return [Boolean]
+        def generic?
+          any_generic?
+        end
+
+        # @return [self]
+        def without_nil
+          self
+        end
+
+        # @return [self]
+        def order_nil_last
+          self
+        end
+
+        # @return [self]
+        def downcast_to_literal_if_possible
+          self
+        end
+
+        # A record is the erased form of nothing; its erased form is a Hash.
+        #
+        # @param _other [ComplexType::UniqueType, Record]
+        # @return [Boolean]
+        def erased_version_of? _other
+          false
+        end
+
+        # @return [ComplexType]
+        def reduce_class_type
+          ComplexType.new([self])
+        end
+
+        # @return [ComplexType]
+        def reduce_object
+          ComplexType.new([self])
+        end
+
+        # A record has no alias name, so only its fields qualify.
+        #
+        # @param api_map [ApiMap]
+        # @param gates [Array<String>]
+        # @return [Record]
+        def unalias_and_qualify api_map, *gates
+          qualify(api_map, *gates)
+        end
+
+        # @param named_types [Hash{String => ComplexType}]
+        # @return [Record]
+        def expand named_types
+          Record.new(fields.transform_values { |type| type.expand(named_types) }, optional_keys,
+                     written_as_hash: written_as_hash?)
+        end
+
+        # @param dst [ComplexType, ComplexType::UniqueType]
+        # @return [Record]
+        def self_to_type dst
+          Record.new(fields.transform_values { |type| type.self_to_type(dst) }, optional_keys,
+                     written_as_hash: written_as_hash?)
+        end
+
+        # A record has no name to replace, so +new_name+ is ignored and
+        # the block sees only the named types in its fields.
+        #
+        # @param _new_name [String, nil]
+        # @yieldparam t [UniqueType]
+        # @yieldreturn [UniqueType]
+        # @return [Record]
+        def transform _new_name = nil, &transform_type
+          Record.new(fields.transform_values { |type| type.transform(&transform_type) }, optional_keys,
+                     written_as_hash: written_as_hash?)
+        end
+
+        # @yieldparam named_type [UniqueType]
+        # @yieldreturn [UniqueType, nil]
+        # @return [Record, nil]
+        def qualify_parts &block
+          # @sg-ignore https://github.com/castwide/solargraph/pull/1244
+          parts = fields.transform_values { |type| type.qualify_parts(&block) }
+          return nil if parts.value?(nil)
+
+          Record.new(parts, optional_keys, written_as_hash: written_as_hash?)
+        end
+
+        # @param other [ComplexType, ComplexType::UniqueType, Record]
+        # @yieldparam mine [Record]
+        # @yieldparam theirs [ComplexType, ComplexType::UniqueType, Record]
+        # @yieldreturn [ComplexType, ComplexType::UniqueType, Record]
+        # @return [ComplexType, ComplexType::UniqueType, Record]
+        def combine_via other
+          yield self, other
+        end
+
+        # Typedef has no record form, so a record converts as its Hash.
+        #
+        # @return [Object]
+        # @sg-ignore https://github.com/castwide/solargraph/pull/1244
+        def to_typedef_typeset
+          # @sg-ignore https://github.com/castwide/solargraph/pull/1244
+          hash_type.to_typedef_typeset
+        end
+
+        # ComplexType forwards TypeMethods to its first member, so a record
+        # answers them as the Hash it describes, e.g. +name+ is 'Hash'.
+        #
+        # @param name [Symbol]
+        # @return [Object]
+        # @sg-ignore https://github.com/castwide/solargraph/pull/1244
+        def method_missing(name, ...)
+          return hash_type.public_send(name, ...) if TypeMethods.public_method_defined?(name)
+
+          # @sg-ignore https://github.com/castwide/solargraph/pull/1244
+          super
+        end
+
+        # @param name [Symbol]
+        # @param include_private [Boolean]
+        # @return [Boolean]
+        # @sg-ignore https://github.com/castwide/solargraph/pull/1244
+        def respond_to_missing? name, include_private = false
+          # @sg-ignore https://github.com/castwide/solargraph/pull/1244
+          TypeMethods.public_method_defined?(name) || super
+        end
+
         # @param situation [:method_call, :return_type, :assignment]
         # @return [:invariant, :covariant, :contravariant]
         def erased_variance situation = :method_call

@@ -119,4 +119,83 @@ describe 'Solargraph::ComplexType::UniqueType::Record' do
     yard_name = record({ name: '::String' }, [:name], written_as_hash: true)
     expect(yard_name.conforms_to?(api_map, Solargraph::ComplexType.new([optional_name]), :method_call)).to be(false)
   end
+
+  context 'with the Type interface' do
+    let(:generic) { record({ name: 'generic<T>' }, []) }
+
+    it 'is rooted and defined, with no nil to drop or reorder' do
+      expect([record.rooted?, record.defined?, record.without_nil, record.order_nil_last,
+              record.downcast_to_literal_if_possible]).to eq([true, true, record, record, record])
+    end
+
+    it 'is generic when a field is' do
+      expect([record.generic?, generic.generic?]).to eq([false, true])
+    end
+
+    it 'is the erased version of no type' do
+      expect(record.erased_version_of?(Solargraph::ComplexType.parse('::Hash').items.first)).to be(false)
+    end
+
+    it 'reduces to itself as a class or object type' do
+      expect([record.reduce_class_type.items, record.reduce_object.items]).to eq([[record], [record]])
+    end
+
+    it 'qualifies its field types, also through unalias_and_qualify' do
+      unrooted = record({ name: 'String' }, [])
+      expect([unrooted.qualify(api_map).to_rbs, unrooted.unalias_and_qualify(api_map).to_rbs])
+        .to eq(['{ name: ::String }', '{ name: ::String }'])
+    end
+
+    it 'qualifies inside a union' do
+      unrooted = record({ name: 'String' }, [])
+      expect(Solargraph::ComplexType.new([unrooted]).qualify(api_map).to_rbs).to eq('{ name: ::String }')
+    end
+
+    it 'expands named types in its fields' do
+      named = record({ name: 'Label' }, [])
+      expect(named.expand({ 'Label' => Solargraph::ComplexType.parse('::String') }).to_rbs)
+        .to eq('{ name: ::String }')
+    end
+
+    it 'resolves self in its fields' do
+      selfy = record({ owner: 'self' }, [])
+      expect(selfy.self_to_type(Solargraph::ComplexType.parse('::Server')).to_rbs).to eq('{ owner: ::Server }')
+    end
+
+    it 'transforms the named types in its fields' do
+      expect(record.transform { |type| type.recreate(make_rooted: false) }.to_rbs)
+        .to eq('{ name: String, ?port: Integer }')
+    end
+
+    it 'rebuilds its fields from qualify_parts, and is unresolvable when a part is' do
+      expect([record.qualify_parts { |type| type }.to_rbs, record.qualify_parts { nil }])
+        .to eq(['{ name: ::String, ?port: ::Integer }', nil])
+    end
+
+    it 'yields itself and the other type to combine_via' do
+      other = Solargraph::ComplexType.parse('::Integer')
+      expect(record.combine_via(other) { |mine, theirs| [mine, theirs] }).to eq([record, other])
+    end
+
+    it 'converts to a Typedef as its Hash' do
+      expect(record.to_typedef_typeset.to_s).to eq(record.hash_type.to_typedef_typeset.to_s)
+    end
+
+    it 'answers the TypeMethods a union forwards to its first member as its Hash' do
+      expect(Solargraph::ComplexType.new([record]).namespace).to eq('Hash')
+    end
+
+    it 'reaches the Hash methods it does not override' do
+      expect([record.reachable_method_stack(api_map, 'size').map(&:path),
+              record.reachable_methods(api_map).map(&:path).include?('Hash#keys')])
+        .to eq([['Hash#size'], true])
+    end
+
+    it 'dispatches a call on a union through its own overloads' do
+      type = Solargraph::ComplexType.new([record]).call_type('[]', api_map) do |_receiver, pins|
+        pins.first.signatures.first.return_type
+      end
+      expect(type.rooted_tags).to eq('::String')
+    end
+  end
 end
