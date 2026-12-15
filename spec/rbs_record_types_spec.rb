@@ -198,9 +198,27 @@ describe Solargraph::RbsTranslator do
       )))
         .to include(a_string_starting_with('Wrong argument type for Server#apply: settings expected'))
     end
+  end
 
-    it 'rejects a hash literal with a mismatched field returned where a record is declared' do
-      pending 'https://github.com/castwide/solargraph/pull/1352'
+  context 'when returning a hash literal where an RBS record is declared' do
+    it 'accepts a hash literal with each field at alpha level' do
+      pending 'https://github.com/castwide/solargraph/pull/1104 ' \
+              'https://github.com/castwide/solargraph/pull/1244 ' \
+              'https://github.com/apiology/solargraph/pull/284'
+      expect(messages(%(
+        class Server
+          #: () -> { name: String, port: Integer }
+          def config
+            { name: 'web', port: 80 }
+          end
+        end
+      ), :alpha)).to be_empty
+    end
+
+    it 'rejects a hash literal with a mismatched field' do
+      pending 'https://github.com/castwide/solargraph/pull/1104 ' \
+              'https://github.com/castwide/solargraph/pull/1244 ' \
+              'https://github.com/apiology/solargraph/pull/284'
       expect(messages(%(
         class Server
           #: () -> { name: String, port: Integer }
@@ -211,16 +229,32 @@ describe Solargraph::RbsTranslator do
       ))).to include(a_string_starting_with('Declared return type'))
     end
 
-    it 'accepts a matching hash literal at alpha level where a record is declared' do
-      pending 'https://github.com/castwide/solargraph/pull/1352'
+    it 'rejects a hash literal without a required field' do
+      pending 'https://github.com/castwide/solargraph/pull/1104 ' \
+              'https://github.com/castwide/solargraph/pull/1244 ' \
+              'https://github.com/apiology/solargraph/pull/284'
       expect(messages(%(
         class Server
           #: () -> { name: String, port: Integer }
           def config
-            { name: 'web', port: 80 }
+            { name: 'web' }
           end
         end
-      ), :alpha)).to be_empty
+      ))).to include(a_string_starting_with('Declared return type'))
+    end
+
+    it 'rejects a hash literal with a key the record does not list' do
+      pending 'https://github.com/castwide/solargraph/pull/1104 ' \
+              'https://github.com/castwide/solargraph/pull/1244 ' \
+              'https://github.com/apiology/solargraph/pull/284'
+      expect(messages(%(
+        class Server
+          #: () -> { name: String, port: Integer }
+          def config
+            { name: 'web', port: 80, tls: true }
+          end
+        end
+      ))).to include(a_string_starting_with('Declared return type'))
     end
   end
 
