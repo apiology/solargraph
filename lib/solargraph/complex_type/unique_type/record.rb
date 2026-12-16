@@ -472,10 +472,10 @@ module Solargraph
           method
         end
 
-        # `Hash#fetch` with overloads per field, `(:port) -> Integer` and
-        # `[T] (:port, T) -> (Integer | T)`, then `(key) -> bot` and
-        # `[T] (key, T) -> T` for any other key, whose @param lists the
-        # keys so the typechecker reports a literal key outside them.
+        # `Hash#fetch` with per-field overloads, then `(key) -> bot` and
+        # `[T] (key, T) -> T` for any other key. Overload selection and the
+        # typechecker both read a parameter's type, so these take any key and
+        # list the real ones in a @param tag, which only the typechecker reads.
         #
         # @return [Pin::Method]
         def field_fetcher
