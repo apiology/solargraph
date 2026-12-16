@@ -329,6 +329,10 @@ describe Solargraph::RbsMap::Conversions do
       it 'falls back to the nominal alias tag instead of leaking an unbound generic' do
         expect(parameter.return_type.rooted_tags).not_to include('generic<')
       end
+
+      it 'expands the alias with its type arguments substituted' do
+        expect(parameter.return_type.rooted_tags).to eq('::Array<::String>, nil')
+      end
     end
 
     context 'with a prepended module' do

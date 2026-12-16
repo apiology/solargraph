@@ -171,20 +171,22 @@ module Solargraph
           '::Proc'
         when RBS::Types::Alias
           # Expand so conformance checks see the members, not the name. A
-          # generic alias falls back: args are not substituted, so expanding
-          # would leak an unbound generic<T>.
+          # generic alias's type arguments replace its type parameters in
+          # the body, so no unbound generic<T> leaks out.
           # @sg-ignore flow sensitive typing should support case/when
           alias_name = type.name.to_s
           alias_decl = type_alias_decls[alias_name]
           # @sg-ignore flow sensitive typing should support case/when
-          if alias_decl.nil? || expanding_aliases.include?(alias_name) || !type.args.empty?
+          if alias_decl.nil? || expanding_aliases.include?(alias_name) || type.args.length != alias_decl.type_params.length
             # @sg-ignore flow sensitive typing should support case/when
             type_tag(type.name, type.args, type_alias_decls, expanding_aliases)
           else
+            # @sg-ignore flow sensitive typing should support case/when
+            substitution = RBS::Substitution.build(alias_decl.type_params.map(&:name), type.args)
             # The alias body belongs to the alias's declaration, not the
             # use site, so its names stay rooted even when a core-less
             # environment left them relative.
-            expanded = type_to_tag(alias_decl.type, type_alias_decls, expanding_aliases + [alias_name])
+            expanded = type_to_tag(alias_decl.type.sub(substitution), type_alias_decls, expanding_aliases + [alias_name])
             ComplexType.try_parse(expanded).force_rooted.rooted_tags
           end
         when RBS::Types::ClassInstance, RBS::Types::Interface
