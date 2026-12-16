@@ -368,14 +368,20 @@ describe 'Solargraph::ComplexType::UniqueType::Intersection' do
   end
 
   context 'with the Solargraph::Type contract' do
-    # The methods castwide/solargraph#1231's Intersection implements,
-    # less those whose body only raises, plus call_type.
+    # The methods castwide/solargraph#1231's Intersection implements that
+    # code outside the type classes calls, less those whose body only
+    # raises, plus call_type.
     contract = %i[
       tags rooted_tags to_s to_rbs reachable_method_stack call_type any_generic? all_rooted? void? undefined? nil_type?
-      nullable? selfy? eql? hash erased_variance conforms_to? conforms_to_unique? satisfied_by? qualify_parts
-      reachable_methods provides_duck_method? resolve_generics_from_context resolve_generics transform
-      unalias_and_qualify erase_parameters order_nil_last reduce_class_type reduce_object combine_via
+      nullable? selfy? eql? hash erased_variance conforms_to? qualify_parts reachable_methods
+      resolve_generics_from_context resolve_generics transform order_nil_last reduce_class_type combine_via
       erased_version_of?
+    ].freeze
+
+    # The rest of those methods, which the type classes call only on each
+    # other, so Solargraph::Type does not declare them.
+    internal = %i[
+      conforms_to_unique? satisfied_by? provides_duck_method? unalias_and_qualify erase_parameters reduce_object
     ].freeze
 
     # Read the contract the way spec/type_contract_spec.rb does.
@@ -397,9 +403,13 @@ describe 'Solargraph::ComplexType::UniqueType::Intersection' do
       expect(contract.reject { |name| described_class.instance_method(name).owner == described_class }).to eq([])
     end
 
+    it 'defines the methods the type classes call on each other' do
+      expect(internal.reject { |name| described_class.instance_method(name).owner == described_class }).to eq([])
+    end
+
     it 'answers nothing public beyond the contract and Solargraph::Type' do
       extra = described_class.public_instance_methods - Solargraph::Type.public_instance_methods -
-              Solargraph::Equality.public_instance_methods - contract - [:conjuncts]
+              Solargraph::Equality.public_instance_methods - contract - internal - [:conjuncts]
       expect(extra).to eq([])
     end
   end
