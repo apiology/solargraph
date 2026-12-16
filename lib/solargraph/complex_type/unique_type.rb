@@ -10,6 +10,7 @@ module Solargraph
       include Equality
 
       autoload :Record, 'solargraph/complex_type/unique_type/record'
+      autoload :HashLiteral, 'solargraph/complex_type/unique_type/hash_literal'
 
       attr_reader :all_params, :subtypes, :key_types
 

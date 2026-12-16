@@ -364,6 +364,8 @@ module Solargraph
         # required field, no unlisted one, and each field it has conforms.
         # A record written as a Hash type is a Hash type: no Hash type
         # satisfies an RBS record, and a Hash satisfies one by Hash rules.
+        # An RBS record checks a hash literal with literal keys as the
+        # record of exactly its keys.
         #
         # @param inferred [ComplexType, ComplexType::UniqueType, Record]
         # @param api_map [ApiMap]
@@ -373,6 +375,9 @@ module Solargraph
         # @return [Boolean]
         def satisfied_by? inferred, api_map, situation, rules = [],
                           variance: inferred.erased_variance(situation)
+          if inferred.is_a?(HashLiteral) && !written_as_hash?
+            return satisfied_by?(Record.new(inferred.fields), api_map, situation, rules, variance: variance)
+          end
           return satisfied_by_hash?(inferred, api_map, situation, rules, variance) unless inferred.is_a?(Record)
           return false if inferred.written_as_hash? && !written_as_hash?
           return false unless (inferred.fields.keys - fields.keys).empty?
