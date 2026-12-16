@@ -309,7 +309,7 @@ describe Solargraph::RbsTranslator do
       ))).to be_empty
     end
 
-    it 'types a fetch of an unlisted key with a default as the default' do
+    it 'types a fetch of an unlisted key with a default as the default, and reports the key' do
       pending 'https://github.com/castwide/solargraph/pull/1104 ' \
               'https://github.com/castwide/solargraph/pull/1244 ' \
               'https://github.com/castwide/solargraph/pull/1451 ' \
@@ -327,7 +327,7 @@ describe Solargraph::RbsTranslator do
             options.fetch(:other, 1.5)
           end
         end
-      ))).to be_empty
+      ))).to eq(['Wrong argument type for Hash#fetch: key expected :name, :port, received :other'])
     end
 
     it 'types each field by its own type when fields are declared in any order' do

@@ -450,9 +450,10 @@ module Solargraph
           method
         end
 
-        # `Hash#fetch` with overloads per field, `(:port) -> Integer` and
-        # `[T] (:port, T) -> (Integer | T)`, then `(key) -> bot` and
-        # `[T] (key, T) -> T` for a key the record doesn't list.
+        # `Hash#fetch` with per-field overloads, then `(key) -> bot` and
+        # `[T] (key, T) -> T` for any other key. Overload selection and the
+        # typechecker both read a parameter's type, so these take any key and
+        # list the real ones in a @param tag, which only the typechecker reads.
         #
         # @return [Pin::Method]
         def field_fetcher
@@ -465,8 +466,10 @@ module Solargraph
             method.signatures << signature(method, type, [literal])
             method.signatures << signature(method, with_default, [literal, default], generics: ['T'])
           end
-          method.signatures << signature(method, ComplexType::BOT, [ComplexType::UNDEFINED])
-          method.signatures << signature(method, default, [ComplexType::UNDEFINED, default], generics: ['T'])
+          listed = "@param key [#{fields.keys.map { |key| key_literal(key) }.join(', ')}]"
+          method.signatures << signature(method, ComplexType::BOT, [ComplexType::UNDEFINED], comments: listed)
+          method.signatures << signature(method, default, [ComplexType::UNDEFINED, default],
+                                         generics: ['T'], comments: listed)
           method
         end
 
@@ -474,10 +477,11 @@ module Solargraph
         # @param return_type [ComplexType]
         # @param parameter_types [Array<ComplexType>]
         # @param generics [Array<String>]
+        # @param comments [String]
         # @return [Pin::Signature]
-        def signature method, return_type, parameter_types, generics: []
+        def signature method, return_type, parameter_types, generics: [], comments: ''
           signature = Pin::Signature.new(generics: generics, parameters: [], closure: method,
-                                         return_type: return_type, source: :record)
+                                         return_type: return_type, source: :record, comments: comments)
           parameter_types.zip(%w[key default]) do |type, name|
             signature.parameters << Pin::Parameter.new(name: name, closure: signature, source: :record, return_type: type)
           end

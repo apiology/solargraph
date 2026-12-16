@@ -61,6 +61,11 @@ describe 'Solargraph::ComplexType::UniqueType::Record' do
     )
   end
 
+  it 'lists its keys as the key type of the fetch overloads an unlisted key reaches, for the typechecker' do
+    unlisted = record.reachable_method_stack(api_map, 'fetch').first.signatures.last(2)
+    expect(unlisted.map { |sig| sig.docstring.tags(:param).map(&:types) }).to eq([[[':name', ':port']]] * 2)
+  end
+
   it 'conforms where the Hash it describes is expected', needs: [conformance_pr] do
     expected = Solargraph::ComplexType.parse('::Hash{::Symbol => ::String, ::Integer}')
     expect(record.conforms_to?(api_map, expected, :method_call)).to be(true)
