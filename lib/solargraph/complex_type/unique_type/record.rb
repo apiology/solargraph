@@ -364,7 +364,7 @@ module Solargraph
           end
         end
 
-        # `[]` and `fetch` get one overload per field, keyed by the
+        # `[]`, `fetch`, `[]=` and `delete` get overloads keyed by each
         # field's literal key; every other method is the Hash's own.
         #
         # @param api_map [ApiMap]
@@ -373,6 +373,8 @@ module Solargraph
         def reachable_method_stack api_map, method_name
           return [field_reader] if method_name == '[]'
           return [field_fetcher] if method_name == 'fetch'
+          return [field_writer] if method_name == '[]='
+          return [field_deleter] if method_name == 'delete'
 
           # @sg-ignore https://github.com/castwide/solargraph/pull/1244
           hash_type.reachable_method_stack(api_map, method_name)
@@ -470,15 +472,50 @@ module Solargraph
           method
         end
 
+        # `Hash#[]=` with an overload per field, `(:port, Integer) ->
+        # Integer`, nil-less for an optional one, and none for an unlisted
+        # key, so other values and keys are wrong arguments.
+        #
+        # @return [Pin::Method]
+        def field_writer
+          method = Pin::Method.new(name: '[]=', closure: Pin::Namespace.new(name: 'Hash', source: :record),
+                                   scope: :instance, signatures: [], source: :record)
+          fields.each do |key, type|
+            method.signatures << signature(method, type, [ComplexType.parse(key_literal(key)), type],
+                                           names: %w[key value])
+          end
+          method
+        end
+
+        # `Hash#delete` with an overload per optional field, `(:port) ->
+        # Integer?`, so deleting a required key is a wrong argument. With
+        # no optional field, its one overload takes no key at all.
+        #
+        # @return [Pin::Method]
+        def field_deleter
+          method = Pin::Method.new(name: 'delete', closure: Pin::Namespace.new(name: 'Hash', source: :record),
+                                   scope: :instance, signatures: [], source: :record)
+          fields.each do |key, type|
+            next unless optional?(key)
+
+            literal = ComplexType.parse(key_literal(key))
+            method.signatures << signature(method, ComplexType.new([type, ComplexType::NIL]), [literal])
+          end
+          # TypeChecker#arity_problems_for needs at least one overload
+          method.signatures << signature(method, ComplexType::BOT, [ComplexType::BOT]) if method.signatures.empty?
+          method
+        end
+
         # @param method [Pin::Method]
         # @param return_type [ComplexType]
         # @param parameter_types [Array<ComplexType>]
         # @param generics [Array<String>]
+        # @param names [Array<String>] the parameters' names, in order
         # @return [Pin::Signature]
-        def signature method, return_type, parameter_types, generics: []
+        def signature method, return_type, parameter_types, generics: [], names: %w[key default]
           signature = Pin::Signature.new(generics: generics, parameters: [], closure: method,
                                          return_type: return_type, source: :record)
-          parameter_types.zip(%w[key default]) do |type, name|
+          parameter_types.zip(names) do |type, name|
             signature.parameters << Pin::Parameter.new(name: name, closure: signature, source: :record, return_type: type)
           end
           signature

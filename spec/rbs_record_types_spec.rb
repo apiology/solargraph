@@ -399,6 +399,87 @@ describe Solargraph::RbsTranslator do
     end
   end
 
+  context 'when writing fields of a record' do
+    it 'accepts each field written with its own type and an optional field deleted' do
+      expect(messages(%(
+        class Repro
+          #: () -> { 'name' => String, ?'port' => Integer }
+          def record
+            { 'name' => 'web' }
+          end
+
+          # @return [void]
+          def run
+            options = record
+            options['name'] = 'api'
+            options['port'] = 8080
+            options.delete('port')
+          end
+        end
+      ), :strict)).to be_empty
+    end
+
+    it 'reports a field written with another type at strict level' do
+      pending 'https://github.com/castwide/solargraph/pull/1104 ' \
+              'https://github.com/castwide/solargraph/pull/1244 ' \
+              'https://github.com/castwide/solargraph/pull/1451 ' \
+              'https://github.com/apiology/solargraph/pull/361'
+      expect(messages(%(
+        class Repro
+          #: () -> { 'name' => String, ?'port' => Integer }
+          def record
+            { 'name' => 'web' }
+          end
+
+          # @return [void]
+          def run
+            record['port'] = 'http'
+          end
+        end
+      ), :strict)).to include('Wrong argument type for Hash#[]=: value expected Integer, received String')
+    end
+
+    it 'reports a write to a key the record does not list at strict level' do
+      pending 'https://github.com/castwide/solargraph/pull/1104 ' \
+              'https://github.com/castwide/solargraph/pull/1244 ' \
+              'https://github.com/castwide/solargraph/pull/1451 ' \
+              'https://github.com/apiology/solargraph/pull/361'
+      expect(messages(%(
+        class Repro
+          #: () -> { 'name' => String, ?'port' => Integer }
+          def record
+            { 'name' => 'web' }
+          end
+
+          # @return [void]
+          def run
+            record['host'] = 'localhost'
+          end
+        end
+      ), :strict)).to include(a_string_starting_with('Wrong argument type for Hash#[]=: key expected'))
+    end
+
+    it 'reports a required field deleted at strict level' do
+      pending 'https://github.com/castwide/solargraph/pull/1104 ' \
+              'https://github.com/castwide/solargraph/pull/1244 ' \
+              'https://github.com/castwide/solargraph/pull/1451 ' \
+              'https://github.com/apiology/solargraph/pull/361'
+      expect(messages(%(
+        class Repro
+          #: () -> { 'name' => String, ?'port' => Integer }
+          def record
+            { 'name' => 'web' }
+          end
+
+          # @return [void]
+          def run
+            record.delete('name')
+          end
+        end
+      ), :strict)).to include(a_string_starting_with('Wrong argument type for Hash#delete: key expected'))
+    end
+  end
+
   context 'with a record type in a .rbs file' do
     # The method pin Solargraph builds for `path` from the RBS source `rbs`
     def pin_from_rbs rbs, path
