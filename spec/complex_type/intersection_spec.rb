@@ -271,7 +271,7 @@ describe 'Solargraph::ComplexType::UniqueType::Intersection' do
 
   context 'when resolving methods' do
     it 'offers the methods of every conjunct' do
-      names = a_and_b.candidate_methods_from(api_map, '', false).map(&:name)
+      names = a_and_b.reachable_methods(api_map).map(&:name)
 
       expect(names).to include('foo', 'bar')
     end
@@ -282,11 +282,22 @@ describe 'Solargraph::ComplexType::UniqueType::Intersection' do
     end
 
     it 'finds a method on any conjunct' do
-      expect(a_and_b.method_stack_pins('bar', api_map).map(&:path)).to eq(['B#bar'])
+      expect(a_and_b.reachable_method_stack(api_map, 'bar').map(&:path)).to eq(['B#bar'])
     end
 
     it 'finds no method no conjunct defines' do
-      expect(a_and_b.method_stack_pins('baz', api_map)).to be_nil
+      expect(a_and_b.reachable_method_stack(api_map, 'baz')).to be_empty
+    end
+
+    it 'calls a method on the whole intersection' do
+      yielded = nil
+      a_and_b.call_type('bar', api_map) { |receiver, pins| yielded = [receiver, pins.map(&:path)] }
+
+      expect(yielded).to eq([a_and_b, ['B#bar']])
+    end
+
+    it 'calls no method no conjunct defines' do
+      expect(a_and_b.call_type('baz', api_map) { raise 'yielded' }).to be_undefined
     end
   end
 
@@ -315,18 +326,18 @@ describe 'Solargraph::ComplexType::UniqueType::Intersection' do
 
     it 'gathers method pins from every conjunct, once each' do
       foo = pin('A#foo')
-      intersection = described_class.new([conjunct('::A', method_stack_pins: [foo]),
-                                          conjunct('::B', method_stack_pins: [foo, pin('B#foo')]),
-                                          conjunct('::C', method_stack_pins: nil)])
+      intersection = described_class.new([conjunct('::A', reachable_method_stack: [foo]),
+                                          conjunct('::B', reachable_method_stack: [foo, pin('B#foo')]),
+                                          conjunct('::C', reachable_method_stack: [])])
 
-      expect(intersection.method_stack_pins('foo', api_map).map(&:path)).to eq(['A#foo', 'B#foo'])
+      expect(intersection.reachable_method_stack(api_map, 'foo').map(&:path)).to eq(['A#foo', 'B#foo'])
     end
 
     it 'has no method pins when no conjunct has any' do
-      intersection = described_class.new([conjunct('::A', method_stack_pins: nil),
-                                          conjunct('::B', method_stack_pins: [])])
+      intersection = described_class.new([conjunct('::A', reachable_method_stack: []),
+                                          conjunct('::B', reachable_method_stack: [])])
 
-      expect(intersection.method_stack_pins('foo', api_map)).to be_nil
+      expect(intersection.reachable_method_stack(api_map, 'foo')).to be_empty
     end
 
     it 'qualifies each conjunct through the block' do
@@ -358,11 +369,11 @@ describe 'Solargraph::ComplexType::UniqueType::Intersection' do
 
   context 'with the Solargraph::Type contract' do
     # The methods castwide/solargraph#1231's Intersection implements,
-    # less those whose body only raises.
+    # less those whose body only raises, plus call_type.
     contract = %i[
-      tags rooted_tags to_s to_rbs method_stack_pins any_generic? all_rooted? void? undefined? nil_type?
+      tags rooted_tags to_s to_rbs reachable_method_stack call_type any_generic? all_rooted? void? undefined? nil_type?
       nullable? selfy? eql? hash erased_variance conforms_to? conforms_to_unique? satisfied_by? qualify_parts
-      candidate_methods_from provides_duck_method? resolve_generics_from_context resolve_generics transform
+      reachable_methods provides_duck_method? resolve_generics_from_context resolve_generics transform
       unalias_and_qualify erase_parameters order_nil_last reduce_class_type reduce_object combine_via
       erased_version_of?
     ].freeze

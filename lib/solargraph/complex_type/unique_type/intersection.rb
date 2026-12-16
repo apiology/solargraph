@@ -104,24 +104,35 @@ module Solargraph
           conjuncts.any?(&:selfy?)
         end
 
-        # Every pin implementing +word+ on this type, or nil when none
-        # does.  The value is every conjunct at once, so an intersection
-        # can supply more than one, where a single named type supplies at
-        # most one.
+        # Every definition of +method_name+ on this type, of any
+        # visibility; empty when no conjunct resolves it.  The value is
+        # every conjunct at once, so an intersection can supply more than
+        # one, where a single named type supplies at most one.
+        #
+        # @param api_map [ApiMap]
+        # @param method_name [String]
+        # @return [::Array<Pin::Method>]
+        def reachable_method_stack api_map, method_name
+          # @sg-ignore https://github.com/castwide/solargraph/pull/1244
+          pins = conjuncts.flat_map { |conjunct| conjunct.reachable_method_stack(api_map, method_name) }
+          # @param p [Pin::Base]
+          pins.uniq { |p| [p.path, p.return_type.rooted_tags] }
+        end
+
+        # Yields this intersection and every conjunct's definitions of
+        # +word+, so a +self+ return type binds to the whole value.
         #
         # @param word [String]
         # @param api_map [ApiMap]
-        # @return [::Array<Pin::Base>, nil]
-        def method_stack_pins word, api_map
-          resolved = conjuncts.filter_map do |conjunct|
-            # @sg-ignore https://github.com/castwide/solargraph/pull/1244
-            pins = conjunct.method_stack_pins(word, api_map)
-            pins if pins&.any?
-          end
-          return nil if resolved.empty?
+        # @yieldparam receiver [Intersection]
+        # @yieldparam pins [::Array<Pin::Method>]
+        # @yieldreturn [ComplexType]
+        # @return [ComplexType]
+        def call_type word, api_map
+          pins = reachable_method_stack(api_map, word)
+          return ComplexType::UNDEFINED if pins.empty?
 
-          # @param p [Pin::Base]
-          resolved.flatten.uniq { |p| [p.path, p.return_type.rooted_tags] }
+          yield self, pins
         end
 
         # An intersection has no single namespace, so each conjunct is
@@ -257,12 +268,10 @@ module Solargraph
         # offers.
         #
         # @param api_map [ApiMap]
-        # @param context [String] Fully qualified namespace the type is referenced from
-        # @param internal [Boolean] True to include private methods
-        # @return [Array<Pin::Base>]
-        def candidate_methods_from api_map, context, internal
-          conjuncts.flat_map { |conjunct| conjunct.candidate_methods_from(api_map, context, internal) }
-                   .uniq
+        # @return [Array<Pin::Method>]
+        def reachable_methods api_map
+          # @sg-ignore https://github.com/castwide/solargraph/pull/1244
+          conjuncts.flat_map { |conjunct| conjunct.reachable_methods(api_map) }.uniq
         end
 
         # Whether any conjunct provides +quack+: the value is all of them
