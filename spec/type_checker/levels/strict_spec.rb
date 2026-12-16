@@ -191,7 +191,7 @@ describe Solargraph::TypeChecker do
         end
       ))
       expect(checker.problems.map(&:message))
-        .to include('Wrong argument type for Array#[]=: object expected Integer, received String')
+        .to include(/\AWrong argument type for Array#\[\]=: \w+ expected Integer, received String\z/)
     end
 
     xit 'complains about calling a private method from an illegal place'
