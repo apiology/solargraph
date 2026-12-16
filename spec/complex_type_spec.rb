@@ -846,4 +846,46 @@ describe 'YARD type specifier list parsing' do
       expect(atype.conforms_to?(api_map, ptype, :method_call)).to be(true)
     end
   end
+
+  context 'when answering for one conjunct of an intersection' do
+    let(:api_map) { Solargraph::ApiMap.new }
+
+    it 'reports whether any member is generic' do
+      expect(Solargraph::ComplexType.parse('String, generic<T>').any_generic?).to be(true)
+      expect(Solargraph::ComplexType.parse('String, Integer').any_generic?).to be(false)
+    end
+
+    it 'lists methods from each member' do
+      names = Solargraph::ComplexType.parse('String').candidate_methods_from(api_map, '', false).map(&:name)
+      expect(names).to include('upcase')
+    end
+
+    it 'lists methods from a single unique type' do
+      unique = Solargraph::ComplexType.parse('Integer').items.first
+      expect(unique.candidate_methods_from(api_map, '', false).map(&:name)).to include('succ')
+    end
+
+    it 'conforms to a unique type when every member does' do
+      numeric = Solargraph::ComplexType.parse('Numeric').items.first
+      expect(Solargraph::ComplexType.parse('Integer, Float').conforms_to_unique?(numeric, api_map, :method_call))
+        .to be(true)
+    end
+
+    it 'does not conform to a unique type when one member does not' do
+      numeric = Solargraph::ComplexType.parse('Numeric').items.first
+      expect(Solargraph::ComplexType.parse('Integer, String').conforms_to_unique?(numeric, api_map, :method_call))
+        .to be(false)
+    end
+
+    it 'conforms to a unique type when any member does under allow_any_match' do
+      numeric = Solargraph::ComplexType.parse('Numeric').items.first
+      type = Solargraph::ComplexType.parse('Integer, String')
+      expect(type.conforms_to_unique?(numeric, api_map, :method_call, [:allow_any_match])).to be(true)
+    end
+
+    it 'unaliases and qualifies each member' do
+      type = Solargraph::ComplexType.parse('String, Integer').unalias_and_qualify(api_map)
+      expect(type.rooted_tags).to eq('::String, ::Integer')
+    end
+  end
 end
