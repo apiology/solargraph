@@ -743,7 +743,11 @@ describe Solargraph::Typedef::Dictionary do
     end
 
     it 'infers Array#[] with (Range) from overloads' do
-      pending 'WIP'
+      # rbs 4.1 declares this overload's parameter as the generic alias
+      # range[int], whose type argument Solargraph drops
+      if Gem::Version.new(RBS::VERSION) >= Gem::Version.new('4.1')
+        pending 'https://github.com/apiology/solargraph/pull/557'
+      end
       code = %(
        # @type [Array<String>]
        arr = []
