@@ -73,6 +73,11 @@ describe 'Solargraph::ComplexType::UniqueType::Record' do
     expect(signatures('delete', of: record({ name: '::String' }, []))).to eq([[['bot'], 'bot']])
   end
 
+  it 'answers []= and delete as instance methods of Hash' do
+    expect(%w[[]= delete].map { |word| record.reachable_method_stack(api_map, word).first.path })
+      .to eq(['Hash#[]=', 'Hash#delete'])
+  end
+
   it 'conforms where the Hash it describes is expected', needs: [conformance_pr] do
     expected = Solargraph::ComplexType.parse('::Hash{::Symbol => ::String, ::Integer}')
     expect(record.conforms_to?(api_map, expected, :method_call)).to be(true)

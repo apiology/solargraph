@@ -501,7 +501,7 @@ module Solargraph
         # @return [Pin::Method]
         def field_writer
           method = Pin::Method.new(name: '[]=', closure: Pin::Namespace.new(name: 'Hash', source: :record),
-                                   signatures: [], source: :record)
+                                   scope: :instance, signatures: [], source: :record)
           fields.each do |key, type|
             method.signatures << signature(method, type, [ComplexType.parse(key_literal(key)), type],
                                            names: %w[key value])
@@ -516,7 +516,7 @@ module Solargraph
         # @return [Pin::Method]
         def field_deleter
           method = Pin::Method.new(name: 'delete', closure: Pin::Namespace.new(name: 'Hash', source: :record),
-                                   signatures: [], source: :record)
+                                   scope: :instance, signatures: [], source: :record)
           fields.each do |key, type|
             next unless optional?(key)
 
