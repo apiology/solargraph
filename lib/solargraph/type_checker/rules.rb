@@ -102,7 +102,7 @@ module Solargraph
       # @todo 1: flow sensitive typing not smart enough to handle this case
       # @todo 1: flow sensitive typing needs to handle if foo = bar
       # @todo 1: flow sensitive typing needs to handle "if foo.nil?"
-      # @todo 1: flow sensitive typing should support case/when
+      # @todo 2: flow sensitive typing should support case/when
       # @todo 1: flow sensitive typing should support ivars
       # @todo 1: Need to support this in flow sensitive typing
       # @todo 1: flow sensitive typing needs to handle self.class == other.class

@@ -182,6 +182,18 @@ describe Solargraph::TypeChecker do
       expect(checker.problems.first.message).to include('Wrong argument type')
     end
 
+    it 'reports an element of the wrong type stored by index into a typed Array' do
+      checker = type_checker(%(
+        # @param arr [Array<Integer>]
+        # @return [void]
+        def foo(arr)
+          arr[0] = 'x'
+        end
+      ))
+      expect(checker.problems.map(&:message))
+        .to include('Wrong argument type for Array#[]=: object expected Integer, received String')
+    end
+
     xit 'complains about calling a private method from an illegal place'
 
     xit 'complains about calling a non-existent method'
