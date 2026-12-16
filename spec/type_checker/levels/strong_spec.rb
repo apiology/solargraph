@@ -60,6 +60,30 @@ describe Solargraph::TypeChecker do
       expect(checker.problems.map(&:message)).to eq([])
     end
 
+    it 'reports a symbol literal argument outside its declared literal values' do
+      pending 'https://github.com/castwide/solargraph/pull/1451'
+      checker = type_checker(%(
+        # @param key [:name, :port]
+        # @return [void]
+        def get(key); end
+
+        get(:other)
+      ))
+      expect(checker.problems.map(&:message))
+        .to eq(['Wrong argument type for #get: key expected :name, :port, received :other'])
+    end
+
+    it 'accepts a symbol literal argument in its declared literal values' do
+      checker = type_checker(%(
+        # @param key [:name, :port]
+        # @return [void]
+        def get(key); end
+
+        get(:name)
+      ))
+      expect(checker.problems.map(&:message)).to eq([])
+    end
+
     it 'does not flag attributes whose declared type already allows nil' do
       checker = type_checker(%(
         class Foo

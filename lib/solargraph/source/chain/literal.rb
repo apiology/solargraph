@@ -8,8 +8,8 @@ module Solargraph
       class Literal < Link
         attr_reader :word
 
-        # The literal's own type (e.g. `"a"`) for a string literal, else
-        # undefined; see Chain#argument_type.
+        # The literal's own type (e.g. `"a"` or `:a`) for a string or symbol
+        # literal, else undefined; see Chain#argument_type.
         #
         # @return [ComplexType]
         attr_reader :literal_type
@@ -38,7 +38,7 @@ module Solargraph
           end
           @type = type
           # @sg-ignore Unresolved call to type on Parser::AST::Node, Object
-          @literal_type = if node.is_a?(::Parser::AST::Node) && node.type == :str
+          @literal_type = if node.is_a?(::Parser::AST::Node) && %i[str sym].include?(node.type)
                             ComplexType.try_parse(@value.inspect)
                           else
                             ComplexType::UNDEFINED

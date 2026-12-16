@@ -61,7 +61,13 @@ describe Solargraph::Source::Chain do
     expect(chain.argument_type(inferred, param_type)).to eq(inferred)
   end
 
-  it "checks a non-string literal argument as its inferred type against a literal parameter" do
+  it "checks a symbol literal argument as its literal type against a literal parameter" do
+    chain = described_class.new([Solargraph::Source::Chain::Literal.new('Symbol', Parser::AST::Node.new(:sym, [:other]))])
+    param_type = instance_double(Solargraph::ComplexType, literal?: true)
+    expect(chain.argument_type(Solargraph::ComplexType.parse('Symbol'), param_type).to_s).to eq(':other')
+  end
+
+  it "checks an integer literal argument as its inferred type against a literal parameter" do
     chain = described_class.new([Solargraph::Source::Chain::Literal.new('Integer', Parser::AST::Node.new(:int, [1]))])
     param_type = instance_double(Solargraph::ComplexType, literal?: true)
     inferred = Solargraph::ComplexType.parse('Integer')

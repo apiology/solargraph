@@ -184,8 +184,8 @@ module Solargraph
       end
 
       # The type to check this chain against a parameter as an argument:
-      # a string literal's own type (e.g. `"a"`) when the parameter
-      # declares literal values, so `'b'` does not match `['a']`;
+      # a string or symbol literal's own type (e.g. `"a"`) when the
+      # parameter declares literal values, so `'b'` does not match `['a']`;
       # otherwise the inferred type.
       #
       # @param inferred [ComplexType] this chain's inferred type
