@@ -25,4 +25,8 @@ describe Solargraph::ComplexType::UniqueType::HashLiteral do
     other = described_class.new(literal, { name: Solargraph::ComplexType.parse('::Integer') })
     expect(literal).not_to eq(other)
   end
+
+  it 'hashes alike with a literal with the same fields' do
+    expect(described_class.new(literal, fields).hash).to eq(literal.hash)
+  end
 end
