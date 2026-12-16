@@ -28,6 +28,7 @@ module Solargraph
         attr_reader :conjuncts
 
         # @param conjuncts [Array<ComplexType>]
+        # @sg-ignore https://github.com/castwide/solargraph/pull/1244
         def initialize conjuncts
           # @sg-ignore https://github.com/castwide/solargraph/pull/1244
           super()
@@ -157,6 +158,7 @@ module Solargraph
           return block.call(self, other) unless other.is_a?(Intersection)
 
           # @param members [Array<ComplexType>]
+          # @sg-ignore https://github.com/castwide/solargraph/pull/1244
           gather = ->(members) { members.length == 1 ? members.fetch(0) : Intersection.new(members) }
           # @sg-ignore https://github.com/castwide/solargraph/pull/1244
           results = TypeMethods.combine_members(conjuncts, other.conjuncts, gather, &block)
