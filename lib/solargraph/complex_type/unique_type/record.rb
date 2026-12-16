@@ -441,7 +441,7 @@ module Solargraph
         # @return [Pin::Method]
         def field_reader
           method = Pin::Method.new(name: '[]', closure: Pin::Namespace.new(name: 'Hash', source: :record),
-                                   signatures: [], source: :record)
+                                   scope: :instance, signatures: [], source: :record)
           fields.each do |key, type|
             return_type = optional?(key) ? ComplexType.new([type, ComplexType::NIL]) : type
             method.signatures << signature(method, return_type, [ComplexType.parse(key_literal(key))])
@@ -457,7 +457,7 @@ module Solargraph
         # @return [Pin::Method]
         def field_fetcher
           method = Pin::Method.new(name: 'fetch', closure: Pin::Namespace.new(name: 'Hash', source: :record),
-                                   signatures: [], source: :record)
+                                   scope: :instance, signatures: [], source: :record)
           default = ComplexType.parse('generic<T>')
           fields.each do |key, type|
             literal = ComplexType.parse(key_literal(key))

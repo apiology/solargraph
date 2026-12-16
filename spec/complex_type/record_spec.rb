@@ -181,6 +181,11 @@ describe 'Solargraph::ComplexType::UniqueType::Record' do
       expect(record.to_typedef_typeset.to_s).to eq(record.hash_type.to_typedef_typeset.to_s)
     end
 
+    it 'answers [] and fetch as instance methods of Hash' do
+      expect(%w[[] fetch].map { |word| record.reachable_method_stack(api_map, word).first.path })
+        .to eq(['Hash#[]', 'Hash#fetch'])
+    end
+
     it 'reaches the Hash methods it does not override' do
       expect([record.reachable_method_stack(api_map, 'size').map(&:path),
               record.reachable_methods(api_map).map(&:path).include?('Hash#keys')])
