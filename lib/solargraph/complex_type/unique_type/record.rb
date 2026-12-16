@@ -301,28 +301,6 @@ module Solargraph
           hash_type.to_typedef_typeset
         end
 
-        # ComplexType forwards TypeMethods to its first member, so a record
-        # answers them as the Hash it describes, e.g. +name+ is 'Hash'.
-        #
-        # @param name [Symbol]
-        # @return [Object]
-        # @sg-ignore https://github.com/castwide/solargraph/pull/1244
-        def method_missing(name, ...)
-          return hash_type.public_send(name, ...) if TypeMethods.public_method_defined?(name)
-
-          # @sg-ignore https://github.com/castwide/solargraph/pull/1244
-          super
-        end
-
-        # @param name [Symbol]
-        # @param include_private [Boolean]
-        # @return [Boolean]
-        # @sg-ignore https://github.com/castwide/solargraph/pull/1244
-        def respond_to_missing? name, include_private = false
-          # @sg-ignore https://github.com/castwide/solargraph/pull/1244
-          TypeMethods.public_method_defined?(name) || super
-        end
-
         # @param situation [:method_call, :return_type, :assignment]
         # @return [:invariant, :covariant, :contravariant]
         def erased_variance situation = :method_call

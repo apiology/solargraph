@@ -181,10 +181,6 @@ describe 'Solargraph::ComplexType::UniqueType::Record' do
       expect(record.to_typedef_typeset.to_s).to eq(record.hash_type.to_typedef_typeset.to_s)
     end
 
-    it 'answers the TypeMethods a union forwards to its first member as its Hash' do
-      expect(Solargraph::ComplexType.new([record]).namespace).to eq('Hash')
-    end
-
     it 'reaches the Hash methods it does not override' do
       expect([record.reachable_method_stack(api_map, 'size').map(&:path),
               record.reachable_methods(api_map).map(&:path).include?('Hash#keys')])
