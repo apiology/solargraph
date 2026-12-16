@@ -106,6 +106,7 @@ module Solargraph
 
       # The type used to reduce literal +true+ and +false+ types.
       BOOLEAN = Type.new('Boolean')
+      private_constant :BOOLEAN
     end
 
     Typeset::UNDEFINED = Typeset.new([Type::UNDEFINED])
