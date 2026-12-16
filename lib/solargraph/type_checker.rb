@@ -494,12 +494,6 @@ module Solargraph
             else
               argtype = argchain.infer(api_map, closure_pin, locals)
               argtype = argtype.self_to_type(closure_pin.context)
-              # Uncomment once https://github.com/castwide/solargraph/pull/1385 is in, to check a literal
-              # argument's value against literal parameter types as overload selection does:
-              # last_link = argchain.links.last
-              # if last_link.is_a?(Solargraph::Source::Chain::Literal) && last_link.literal_mismatch?(ptype)
-              #   argtype = ComplexType.try_parse(last_link.value.inspect)
-              # end
               if argtype.defined? && ptype.defined? && !arg_conforms_to?(argtype, ptype)
                 errors.push Problem.new(location,
                                         "Wrong argument type for #{pin.path}: #{par.name} expected #{ptype}, received #{argtype}")
