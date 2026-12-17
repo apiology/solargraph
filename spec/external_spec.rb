@@ -9,11 +9,12 @@ describe Solargraph::External do
     let(:directory) { PROJECT_DIRECTORY }
     let(:requires) { ['rainbow'] }
     let(:metagem) { Solargraph::Metagem.from_specification(Gem::Specification.find_by_name('rainbow')) }
+    let(:plugins) { Solargraph::Workspace::Config.new(directory).plugins }
 
     it 'tracks and updates unloaded gems' do
-      Solargraph::Collection::Gem.uncache(metagem)
+      Solargraph::Collection::Gem.uncache(metagem, plugins)
       expect(external.unloaded_gems.map(&:name)).to include('rainbow')
-      Solargraph::Collection::Gem.load(metagem)
+      Solargraph::Collection::Gem.load(metagem, plugins)
       expect(external.update(requires)).to be(true)
       expect(external.unloaded_gems.map(&:name)).not_to include('rainbow')
       expect(external.loaded_gems.map(&:name)).to include('rainbow')

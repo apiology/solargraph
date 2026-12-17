@@ -91,7 +91,8 @@ describe Solargraph::Library do
   context 'with a require from an already-cached external gem' do
     before do
       metagem = Solargraph::Metagem.from_specification(Gem::Specification.find_by_name('backport'))
-      Solargraph::Collection::Gem.load(metagem) unless Solargraph::Collection::Gem.cached?(metagem)
+      plugins = Solargraph::Workspace::Config.new(PROJECT_DIRECTORY).plugins
+      Solargraph::Collection::Gem.load(metagem, plugins) unless Solargraph::Collection::Gem.cached?(metagem, plugins)
     end
 
     it 'returns a Completion' do
