@@ -994,6 +994,23 @@ describe Solargraph::Source::Chain::Call do
     expect(chain.infer(api_map, closure, []).to_s).to eq('Integer')
   end
 
+  it 'skips overloads whose keyword parameters do not match the keyword arguments' do
+    closure = Solargraph::Pin::Namespace.new(name: 'Foo')
+    method = Solargraph::Pin::Method.new(name: 'add', closure: closure, signatures: [])
+    { 'Integer' => [%w[path], []], 'String' => [%w[library version], %w[resolve]] }.each do |klass, (req, opt)|
+      sig = Solargraph::Pin::Signature.new(generics: [], parameters: [], closure: method,
+                                           return_type: Solargraph::ComplexType.parse(klass))
+      req.each { |name| sig.parameters << Solargraph::Pin::Parameter.new(name: name, closure: sig, decl: :kwarg) }
+      opt.each { |name| sig.parameters << Solargraph::Pin::Parameter.new(name: name, closure: sig, decl: :kwoptarg) }
+      method.signatures << sig
+    end
+    api_map = Solargraph::ApiMap.new(pins: [closure, method])
+    call = Solargraph::Parser.chain(Solargraph::Parser.parse("add(library: 'set', version: '1')")).links.last
+    chain = Solargraph::Source::Chain.new([described_class.new('add', nil, call.arguments)])
+
+    expect(chain.infer(api_map, closure, []).to_s).to eq('String')
+  end
+
   it 'defines the matched overload at its own location with its own docs' do
     closure = Solargraph::Pin::Namespace.new(name: 'Foo')
     method = Solargraph::Pin::Method.new(name: 'create', closure: closure, signatures: [])

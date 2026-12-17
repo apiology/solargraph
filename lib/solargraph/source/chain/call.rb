@@ -144,7 +144,8 @@ module Solargraph
           arguments.each_with_index do |arg, idx|
             param = positional_params[idx] || restarg
             if param.nil?
-              match = arg.links.last.is_a?(Chain::Hash) && overload.parameters.any? { |p| p.keyword? || p.kwrestarg? }
+              last_link = arg.links.last
+              match = last_link.is_a?(Chain::Hash) && keywords_match?(overload, last_link)
               break
             end
             arg_name_pin = Pin::ProxyType.anonymous(name_pin.context,
@@ -217,6 +218,23 @@ module Solargraph
                  end
           type ||= ComplexType::UNDEFINED
           [type, new_signature_pin]
+        end
+
+        # True unless the call's literal keyword names leave out a required
+        # keyword or name one the overload lacks; splats leave names unknown
+        #
+        # @param overload [Pin::Signature]
+        # @param hash [Chain::Hash]
+        # @return [Boolean]
+        def keywords_match? overload, hash
+          keywords = overload.parameters.select(&:keyword?)
+          kwrest = overload.parameters.any?(&:kwrestarg?)
+          return false if keywords.empty? && !kwrest
+          return true unless hash.node.children.all? { |pair| pair.type == :pair }
+
+          names = convert_hash(hash.node).keys.map(&:to_s)
+          keywords.all? { |param| param.decl != :kwarg || names.include?(param.name) } &&
+            (kwrest || names.all? { |name| keywords.any? { |param| param.name == name } })
         end
 
         # @param pins [::Enumerable<Pin::Base>]
