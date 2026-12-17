@@ -13,22 +13,24 @@ module Solargraph
       # Only report timing for batches slow enough to be worth noticing.
       SLOW_BATCH_MS = 500
 
-      attr_reader :metagem
+      attr_reader :metagem, :plugins
 
       @@path_source_cache = {}
 
       # @param metagem [Metagem]
-      def initialize metagem
+      # @param plugins [Array<String>]
+      def initialize metagem, plugins = []
         super()
         @metagem = metagem
+        @plugins = plugins
       end
 
       def cache_file
-        File.join CacheDir.gem_dir, "#{metagem.cache_name}.ser"
+        File.join CacheDir.gem_dir, *plugin_directories, "#{metagem.cache_name}.ser"
       end
 
       def load
-        return super if metagem.cacheable?
+        return super if metagem.cacheable? && plugins_cacheable?
         @@path_source_cache[metagem.full_path] ||= pins
       end
 
@@ -36,8 +38,13 @@ module Solargraph
         @pins ||= without_yard
       end
 
-      def self.cached? metagem
-        metagem.cacheable? && File.exist?(new(metagem).cache_file)
+      def cacheable?
+        plugins_cacheable? && metagem.cacheable?
+      end
+
+      def self.cached? metagem, plugins = []
+        coll = new(metagem, plugins)
+        coll.cacheable? && File.exist?(coll.cache_file)
       end
 
       # Build the pin caches for several gems at once, one gem per thread.
@@ -49,9 +56,10 @@ module Solargraph
       #
       # @param gems [Enumerable<Metagem>]
       # @param out [IO, StringIO, nil] stream for the timing summary
+      # @param plugins [Array<String>] workspace plugin names
       # @param rebuild [Boolean] discard existing caches and generate them again
       # @return [void]
-      def self.load_all gems, out: nil, rebuild: false
+      def self.load_all gems, out: nil, plugins: [], rebuild: false
         metagems = gems.to_a
         return if metagems.empty?
 
@@ -63,8 +71,8 @@ module Solargraph
           futures = metagems.map do |metagem|
             # @sg-ignore https://github.com/castwide/solargraph/pull/1507
             Concurrent::Promises.future_on(pool, metagem) do |mg|
-              uncache mg if rebuild
-              load mg
+              uncache mg, plugins if rebuild
+              load mg, plugins
             end
           end
           # Waiting in order re-raises the first gem's failure in this
@@ -90,6 +98,24 @@ module Solargraph
 
       private
 
+      def plugin_metagems
+        @plugin_metagems ||= plugins.map do |plugin|
+          gem = ::Gem::Specification.find_by_name(plugin)
+          Metagem.from_specification(gem)
+        rescue ::Gem::MissingSpecError => _e
+          Solargraph.logger.warn "Failed to load plugin #{plugin}"
+          nil
+        end.compact
+      end
+
+      def plugin_directories
+        plugin_metagems.select(&:cacheable?).map(&:cache_name)
+      end
+
+      def plugins_cacheable?
+        plugin_metagems.all?(&:cacheable?)
+      end
+
       def with_yard
         code_objects = Yardoc.load!(metagem)
         yard_pins = YardMap::Mapper.new(code_objects, metagem).map
@@ -103,7 +129,8 @@ module Solargraph
 
         # Generating an ApiMap is necessary for processing macros
         bench = Bench.new(source_maps: source_maps)
-        source_pins = ApiMap.new.catalog(bench).pins.select { |pin| files.include?(pin.filename) }
+        api_map = ApiMap.new.catalog(bench)
+        source_pins = api_map.pins - ApiMap.core_pins - api_map.external.pins
 
         rbs_pins = RbsMap::Gem.pins(metagem)
         RbsMap::Helpers.combine(source_pins, rbs_pins)
