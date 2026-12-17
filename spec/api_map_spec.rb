@@ -1013,7 +1013,9 @@ describe Solargraph::ApiMap do
 
     def api_map_awaiting metagems
       external = instance_double(Solargraph::External, unloaded_gems: metagems)
-      instance_double(described_class, external: external)
+      config = instance_double(Solargraph::Workspace::Config, plugins: ['example-plugin'])
+      workspace = instance_double(Solargraph::Workspace, config: config)
+      instance_double(described_class, external: external, workspace: workspace)
     end
 
     it 'caches the gems a workspace is missing and reloads with them' do
@@ -1027,7 +1029,7 @@ describe Solargraph::ApiMap do
       # it needed existed, so it is not the one the caller should get.
       expect(described_class.load_with_cache('.', out)).to be(complete)
       expect(out.string).to eq("Caching gem example (example-1.0.0)\n")
-      expect(Solargraph::Collection::Gem).to have_received(:load_all).with([metagem], out: out)
+      expect(Solargraph::Collection::Gem).to have_received(:load_all).with([metagem], out: out, plugins: ['example-plugin'])
     end
 
     it 'skips the second load when every gem is already cached' do
