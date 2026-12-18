@@ -377,6 +377,26 @@ describe Solargraph::Typedef::Dictionary do
         expect(typeset.to_s).to eq('undefined')
       end
 
+      it 'does not resolve Class#new on a bare Class member from a root singleton method' do
+        pending 'https://github.com/castwide/solargraph/pull/1514'
+
+        code = %(
+          class Beta; end
+
+          Object.class_eval do
+            def self.new; end
+          end
+
+          # @type [Class<Beta>, Class]
+          klass = beta_class_or_generic_class
+          klass.new
+        )
+
+        typeset = dictionary_for(code, [9, 17]).declare
+        # `def self.new` inside class_eval belongs to Object, so a bare Class must not resolve it.
+        expect(typeset.to_s).to eq('undefined')
+      end
+
       it 'resolves tuples' do
         code = %(
           # @type [Array(String, Integer)]
