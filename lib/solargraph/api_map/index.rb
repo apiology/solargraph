@@ -153,11 +153,11 @@ module Solargraph
         set.classify(&:path)
            .map { |k, v| path_pin_hash[k].concat v.to_a }
         @namespaces = path_pin_hash.keys.compact.to_set
-        map_references Pin::Reference::Include, include_references
-        map_references Pin::Reference::Prepend, prepend_references
-        map_references Pin::Reference::Extend, extend_references
-        map_references Pin::Reference::Superclass, superclass_references
-        map_references Pin::Reference::IncludedMixin, included_mixin_references
+        map_references set, Pin::Reference::Include, include_references
+        map_references set, Pin::Reference::Prepend, prepend_references
+        map_references set, Pin::Reference::Extend, extend_references
+        map_references set, Pin::Reference::Superclass, superclass_references
+        map_references set, Pin::Reference::IncludedMixin, included_mixin_references
         macro_pins = pins_by_class(Pin::Method).select { |pin| pin.macros.any? }
         @macro_method_names = macro_pins.to_set(&:name)
         @macro_method_name_pins = macro_pins.to_set.classify(&:name)
@@ -167,14 +167,18 @@ module Solargraph
         self
       end
 
+      # Only the new pins are mapped: the reference hashes already hold
+      # the references of pins cataloged before.
+      #
       # @generic T
+      # @param new_pins [Enumerable<Pin::Base>]
       # @param klass [Class<generic<T>>]
       # @param hash [Hash{String => Array<generic<T>>}]
       #
       # @return [void]
-      def map_references klass, hash
+      def map_references new_pins, klass, hash
         # @param pin [generic<T>]
-        pins_by_class(klass).each do |pin|
+        new_pins.grep(klass).each do |pin|
           hash[pin.namespace].push pin
         end
       end

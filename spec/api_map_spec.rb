@@ -429,6 +429,21 @@ describe Solargraph::ApiMap do
     expect(pins.map(&:path)).to include('Mixin#bar')
   end
 
+  it 'lists each include and extend once when later pinsets are merged' do
+    foo = Solargraph::SourceMap.load_string(%(
+      module Foo
+        module ClassMethods; end
+        module Mixin; end
+        extend ClassMethods
+        include Mixin
+      end
+    ), 'foo.rb')
+    bar = Solargraph::SourceMap.load_string('class Bar; end', 'bar.rb')
+    @api_map.catalog Solargraph::Bench.new(source_maps: [foo, bar], live_map: bar)
+    expect(@api_map.get_extends('Foo').map(&:name)).to eq(['ClassMethods'])
+    expect(@api_map.get_includes('Foo').map(&:name)).to eq(['Mixin'])
+  end
+
   it 'understands tuples inherit from regular arrays' do
     skip 'Results vary on Ruby versions'
 
