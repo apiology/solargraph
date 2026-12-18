@@ -106,8 +106,6 @@ module Solargraph
         # @param types [Array<Typedef::Type>]
         # @return [Array<Pin::Base>]
         def union_method_pins types
-          return [] if types.any? { |type| indeterminate_type? type }
-
           resolved = []
           unresolved = []
           types.each do |type|
@@ -119,6 +117,7 @@ module Solargraph
             end
           end
           return [] if unresolved.any? && !api_map.loose_unions
+          return [] if unresolved.any? { |type| indeterminate_type? type }
 
           resolved
         end
