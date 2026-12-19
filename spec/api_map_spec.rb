@@ -485,7 +485,7 @@ describe Solargraph::ApiMap do
     end
 
     it 'is not visible from one member when unions are strict' do
-      pending 'conforms_to? needs a rule that makes an expected union require every member'
+      pending 'https://github.com/apiology/solargraph/pull/571'
       expect(ivar_names_for_bar(described_class.new(loose_unions: false))).not_to include('@tagged')
     end
   end
