@@ -19,6 +19,8 @@ module Solargraph
         Concrete.new(new_base, *new_params)
       end
 
+      # @param type [Type, nil]
+      # @return [Hash]
       def extract_generics type
         return {} unless any_generic? && type.is_a?(Concrete)
 
@@ -40,6 +42,7 @@ module Solargraph
         base.resolved? && params.all?(&:resolved?)
       end
 
+      # @return [Symbol]
       def scope
         %w[Class Module].include?(base.to_s) ? :class : :instance
       end
@@ -141,10 +144,10 @@ module Solargraph
       # @return [Type]
       def call_type word, api_map
         # A call dispatches to the highest-precedence definition only
-        pins = reachable_method_stack(api_map, word).first(1)
-        return Union::UNDEFINED if pins.empty?
+        pin = Pin::Method.with_overloaded_signatures(reachable_method_stack(api_map, word))
+        return Union::UNDEFINED if pin.nil?
 
-        yield self, pins
+        yield self, [pin]
       end
 
       # Every method reachable on a value of this type, of any visibility:
@@ -180,6 +183,7 @@ module Solargraph
         "#{base.to_s_for_complex_type}#{params_to_s_for_complex_type}"
       end
 
+      # @return [Array<Path, Token, Type>]
       def all
         [base] + params
       end
@@ -210,11 +214,13 @@ module Solargraph
         members.first if members.length == 1
       end
 
+      # @return [String]
       def params_to_s
         return '' if params.empty?
         "#{brackets.first}#{params.join(', ')}#{brackets.last}"
       end
 
+      # @return [String]
       def params_to_s_for_complex_type
         return '' if @params.empty?
         "<#{params.map(&:to_s_for_complex_type).join(', ')}>"

@@ -109,5 +109,81 @@ describe Solargraph::Typedef::Dictionary do
       pins = dictionary_for(code, [3, 8]).define
       expect(pins.map(&:path)).to eq(['Correct'])
     end
+
+    it 'includes private Kernel methods' do
+      code = 'puts string'
+      pins = dictionary_for(code, [0, 0]).define
+      expect(pins.map(&:path)).to eq(['Kernel#puts'])
+    end
+
+    it 'includes private Kernel methods from namespaces' do
+      code = %(
+        class Example
+          puts string
+        end
+      )
+      pins = dictionary_for(code, [2, 10]).define
+      expect(pins.map(&:path)).to eq(['Kernel#puts'])
+    end
+
+    it 'includes protected methods in context' do
+      code = %(
+        class Example
+          def instance_method
+            Example.new.protected_method
+          end
+
+          protected
+          def protected_method; end
+        end
+      )
+      pins = dictionary_for(code, [3, 25]).define
+      expect(pins.map(&:path)).to eq(['Example#protected_method'])
+    end
+
+    it 'excludes protected methods out of context' do
+      code = %(
+        class Example
+          protected
+          def protected_method; end
+        end
+        Example.new.protected_method
+      )
+      pins = dictionary_for(code, [5, 20]).define
+      expect(pins).to be_empty
+    end
+
+    it 'returns local aliased method pins' do
+      code = %(
+        class Example
+          # @return [String]
+          def foo; end
+          alias bar foo
+        end
+        Example.new.bar
+      )
+      pins = dictionary_for(code, [6, 22]).define
+      expect(pins).to be_one
+      expect(pins.first.path).to eq('Example#bar')
+      expect(pins.first.typedef_typeset.to_s).to eq('String')
+    end
+
+    it 'resolves relative namespaces in parameters' do
+      code = %(
+        module Container
+          class External
+          end
+          class Internal
+            # @param bar [External]
+            def foo bar
+              bar
+            end
+          end
+        end
+      )
+      pins = dictionary_for(code, [7, 14]).define
+      expect(pins).to be_one
+      expect(pins.first.typedef_typeset.to_s).to eq('Container::External')
+    end
   end
 end

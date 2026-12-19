@@ -182,7 +182,6 @@ describe Solargraph::Typedef::Dictionary do
   end
 
   it 'infers generic types from union type' do
-    pending 'WIP'
     source = Solargraph::Source.load_string(%(
       # @type [String, Array<Integer>]
       list = string_or_integer
@@ -218,7 +217,6 @@ describe Solargraph::Typedef::Dictionary do
   end
 
   it 'denies calls off of nilable objects when loose union mode is off' do
-    pending 'WIP'
     source = Solargraph::Source.load_string(%(
       # @type [String, nil]
       f = foo
@@ -338,5 +336,22 @@ describe Solargraph::Typedef::Dictionary do
     dictionary = described_class.at(api_map, 'test.rb', [1, 12])
     typeset = dictionary.infer
     expect(typeset.to_s).to eq('Class')
+  end
+
+  it 'detects flow-sensitive locations' do
+    source = Solargraph::Source.load_string(%(
+      # @type [String, Integer]
+      a = string_or_integer
+      if a.is_a?(String)
+        a.upcase
+      else
+        a.to_s
+      end
+    ), 'test.rb')
+
+    api_map = Solargraph::ApiMap.new.map(source)
+    dictionary = described_class.at(api_map, 'test.rb', [4, 8])
+    call = Solargraph::Typedef::Linker::Call.new(dictionary, dictionary.chain.links.first, dictionary.closure)
+    expect(call.resolve.first.typedef_typeset.to_s).to eq('String')
   end
 end

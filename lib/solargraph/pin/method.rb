@@ -7,6 +7,12 @@ module Solargraph
     class Method < Callable
       include Solargraph::Parser::NodeMethods
 
+      # Matches the prefix of an inline RBS method type, either `#: () -> T`
+      # or `# @rbs () -> T`. Other `@rbs` forms, such as `@rbs x: Integer`,
+      # are not method types.
+      INLINE_RBS_PREFIX = /\A(?:: |@rbs\s+(?=[(\[{]|\?\{|->))/
+      private_constant :INLINE_RBS_PREFIX
+
       # @return [::Symbol] :public, :private, or :protected
       attr_reader :visibility
 
@@ -23,9 +29,10 @@ module Solargraph
       # @param signatures [::Array<Signature>, nil]
       # @param anon_splat [Boolean]
       # @param context [ComplexType, ComplexType::UniqueType, nil]
+      # @param overloading [Boolean] true for an RBS `def m: ... | ...` that adds to an earlier declaration's overloads
       # @param [Hash{Symbol => Object}] splat
       def initialize visibility: :public, explicit: true, block: :undefined, node: nil, attribute: false, signatures: nil, anon_splat: false,
-                     context: nil, **splat
+                     context: nil, overloading: false, **splat
         super(**splat)
         @visibility = visibility
         @explicit = explicit
@@ -35,6 +42,7 @@ module Solargraph
         @signatures = signatures
         @anon_splat = anon_splat
         @context = context if context
+        @overloading = overloading
       end
 
       # The class or module this method is defined on: self's namespace
@@ -393,6 +401,49 @@ module Solargraph
 
       def attribute?
         @attribute
+      end
+
+      # True when this pin's signatures add to, rather than replace,
+      # those of an earlier declaration of the same method.
+      #
+      # @return [Boolean]
+      def overloading?
+        !!@overloading
+      end
+
+      # @param signatures [::Array<Signature>]
+      # @return [self]
+      def with_signatures signatures
+        m = proxy ComplexType.new(signatures.map(&:return_type).flat_map(&:items).uniq)
+        m.reset_generated!
+        m.signatures = signatures
+        m
+      end
+
+      # An RBS `def m: (A) -> B | ...` adds overloads to the
+      # declaration of the same method that it reopens rather than
+      # replacing it, so match the call's arguments against both.
+      #
+      # @param stack [::Array<Base>]
+      # @return [Base, nil]
+      def self.with_overloaded_signatures stack
+        pin = stack.first
+        return pin unless pin.is_a?(Method) && pin.source == :rbs
+
+        # @type [::Array<Method>]
+        same_method = stack.select do |other|
+          other.is_a?(Method) && other.source == :rbs && other.path == pin.path
+        end
+        overloading, declared = same_method.partition(&:overloading?)
+        return pin if overloading.empty?
+
+        # The stack does not follow RBS load order, so the reopened
+        # declaration need not come after the ones reopening it
+        signatures = overloading.flat_map(&:signatures)
+        reopened = declared.first
+        signatures.concat reopened.signatures if reopened
+        # a gem's sig and its stdlib copy declare the same overloads
+        pin.with_signatures(signatures.uniq(&:to_rbs))
       end
 
       # @parm other [self]
@@ -783,8 +834,8 @@ module Solargraph
       # @return [String]
       def inline_rbs
         comments.lines
-                .select { |line| line.start_with?(': ') }
-                .map { |line| line[2..].strip }
+                .grep(INLINE_RBS_PREFIX)
+                .map { |line| line.sub(INLINE_RBS_PREFIX, '').strip }
                 .join("\n")
       end
     end

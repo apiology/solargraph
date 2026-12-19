@@ -362,10 +362,10 @@ module Solargraph
       # @return [ComplexType]
       def call_type word, api_map
         # A call dispatches to the highest-precedence definition only
-        pins = reachable_method_stack(api_map, word).first(1)
-        return ComplexType::UNDEFINED if pins.empty?
+        pin = Pin::Method.with_overloaded_signatures(reachable_method_stack(api_map, word))
+        return ComplexType::UNDEFINED if pin.nil?
 
-        yield self, pins
+        yield self, [pin]
       end
 
       # Every method reachable on a value of this type, of any visibility.
@@ -740,16 +740,6 @@ module Solargraph
       # @param name_to_check [String]
       def can_root_name? name_to_check = name
         self.class.can_root_name?(name_to_check)
-      end
-
-      def to_typedef_types
-        # @todo Quick and dirty hack
-        return Typedef::Concrete.new(Typedef.tokenize(to_s)) if to_s.start_with?('generic<')
-
-        base = name
-        base = "::#{base}" if rooted? && base =~ /^[A-Z]/
-        params = all_params.map(&:to_typedef_types)
-        Typedef::Concrete.new(base, *params)
       end
 
       def to_typedef_typeset
