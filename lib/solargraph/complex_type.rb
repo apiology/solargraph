@@ -202,7 +202,7 @@ module Solargraph
     # @param api_map [ApiMap]
     # @param expected [ComplexType, ComplexType::UniqueType]
     # @param situation [:method_call, :return_type, :assignment]
-    # @param rules [Array<:allow_subtype_skew, :allow_empty_params, :allow_reverse_match, :allow_any_match, :allow_undefined, :allow_unresolved_generic, :allow_unmatched_interface>]
+    # @param rules [Array<:allow_subtype_skew, :allow_empty_params, :allow_reverse_match, :allow_any_match, :allow_undefined, :allow_unresolved_generic, :allow_unmatched_interface, :require_all_expected_members>]
     #
     #   allow_subtype_skew: if not provided, check if any subtypes of
     #     the expected type match the inferred type
@@ -218,6 +218,9 @@ module Solargraph
     #
     #   allow_undefined: treat undefined as a wildcard that matches
     #     anything
+    #
+    #   require_all_expected_members: an expected union matches only
+    #     if every unique type in it is matched
     #
     # @param variance [:invariant, :covariant, :contravariant]
     # @return [Boolean]

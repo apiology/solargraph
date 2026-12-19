@@ -10,7 +10,7 @@ module Solargraph
       # @param situation [:method_call, :return_type]
       # @param rules [Array<:allow_subtype_skew, :allow_empty_params, :allow_reverse_match,
       #   :allow_any_match, :allow_undefined, :allow_unresolved_generic,
-      #   :allow_unmatched_interface>]
+      #   :allow_unmatched_interface, :require_all_expected_members>]
       # @param variance [:invariant, :covariant, :contravariant]
       def initialize api_map, inferred, expected,
                      situation = :method_call, rules = [],
