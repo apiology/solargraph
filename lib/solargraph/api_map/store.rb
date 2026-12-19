@@ -136,12 +136,9 @@ module Solargraph
         index.path_pin_hash[path]
       end
 
-      # @param fqns [String, nil]
-      # @param scope [Symbol] :class or :instance
-      # @return [Enumerable<Solargraph::Pin::Base>]
-      def get_instance_variables fqns, scope = :instance
-        owner = owner_tags(fqns || '', scope)
-        all_instance_variables.select { |pin| pin.binder.tags == owner }
+      # @return [Enumerable<Pin::InstanceVariable>]
+      def all_instance_variables
+        index.pins_by_class(Pin::InstanceVariable)
       end
 
       # @param fqns [String]
@@ -381,23 +378,6 @@ module Solargraph
       def namespace_children name
         return [] unless index.namespace_hash.key?(name)
         index.namespace_hash[name]
-      end
-
-      # @return [Enumerable<Pin::InstanceVariable>]
-      def all_instance_variables
-        index.pins_by_class(Pin::InstanceVariable)
-      end
-
-      # How self is written for code whose self is +fqns+ in +scope+
-      #
-      # @param fqns [String]
-      # @param scope [Symbol] :class or :instance
-      # @return [String]
-      def owner_tags fqns, scope
-        return fqns if scope == :instance
-
-        kind = fqns_pins(fqns).first&.type == :module ? 'Module' : 'Class'
-        "#{kind}<#{fqns}>"
       end
 
       # @param fqns [String]

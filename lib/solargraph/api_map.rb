@@ -358,23 +358,23 @@ module Solargraph
       store.get_includes(fqns)
     end
 
-    # Get an array of instance variable pins defined in specified namespace
-    # and scope.
+    # Get an array of instance variable pins visible from code whose self
+    # is an instance of +namespace+ (:instance) or the +namespace+ class
+    # object (:class): those whose binder admits that self. In strict
+    # union mode (loose_unions off), every member of a binder must.
     #
     # @param namespace [String] A fully qualified namespace
     # @param scope [Symbol] :instance or :class
     # @return [Array<Solargraph::Pin::InstanceVariable>]
     def get_instance_variable_pins namespace, scope = :instance
-      result = []
-      [namespace]
-      result.concat store.get_instance_variables(namespace, scope)
-      sc_fqns = namespace
-      while (sc = store.get_superclass(sc_fqns))
-        # @sg-ignore flow sensitive typing needs to handle "if foo = bar"
-        sc_fqns = store.constants.dereference(sc)
-        result.concat store.get_instance_variables(sc_fqns, scope)
+      namespace_pin = store.fqns_pins(namespace).first
+      return [] if namespace_pin.nil?
+
+      self_type = scope == :class ? namespace_pin.full_context : namespace_pin.full_context.reduce_class_type
+      rules = loose_unions ? [:allow_any_match] : []
+      store.all_instance_variables.select do |pin|
+        self_type.conforms_to?(self, pin.binder, :method_call, rules)
       end
-      result
     end
 
     # Find a variable pin by name and where it is used.
