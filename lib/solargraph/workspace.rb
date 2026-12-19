@@ -244,7 +244,11 @@ module Solargraph
 
     # @return [void]
     def require_plugins
-      config.require_plugins
+      config.plugins.each do |plugin|
+        require plugin
+      rescue LoadError
+        Solargraph.logger.warn "Failed to load plugin '#{plugin}'"
+      end
     end
 
     # @return [String, nil]
