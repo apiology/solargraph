@@ -28,11 +28,24 @@ RSpec.configure do |c|
   c.example_status_persistence_file_path = 'rspec-examples.txt'
 end
 require 'solargraph'
+
+%w[external_bundled_gem external_gemspec].each do |dir|
+  Solargraph.with_clean_env do
+    fixture = File.join('spec', 'fixtures', dir)
+    Dir.chdir(fixture) { `bundle install` }
+  end
+end
+
 # execute any logging blocks to make sure they don't blow up
 Solargraph::Logging.logger.sev_threshold = Logger::DEBUG
 # ...but still suppress logger output in specs (if possible)
 if Solargraph::Logging.logger.respond_to?(:reopen) && !ENV.key?('SOLARGRAPH_LOG')
   Solargraph::Logging.logger.reopen(File::NULL)
+end
+RSpec.configure do |c|
+  # LanguageServer::Host#configure lowers the shared logger's level;
+  # restore it so later examples still run the logging blocks
+  c.before { Solargraph::Logging.logger.sev_threshold = Logger::DEBUG }
 end
 
 # @param name [String]
