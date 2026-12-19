@@ -255,4 +255,41 @@ describe Solargraph::ComplexType do
       expect(match).to be(false)
     end
   end
+
+  context 'with require_all_expected_members' do
+    let(:source) do
+      Solargraph::Source.load_string(%(
+        class Foo; end
+        class Bar; end
+      ))
+    end
+    let(:bar) { described_class.parse('Bar') }
+
+    before do
+      api_map.map source
+    end
+
+    it 'matches one member of an expected union without the rule' do
+      match = bar.conforms_to?(api_map, described_class.parse('Foo, Bar'), :method_call)
+      expect(match).to be(true)
+    end
+
+    it 'requires every member of an expected union with the rule' do
+      match = bar.conforms_to?(api_map, described_class.parse('Foo, Bar'), :method_call,
+                               [:require_all_expected_members])
+      expect(match).to be(false)
+    end
+
+    it 'matches a single expected type with the rule' do
+      match = bar.conforms_to?(api_map, described_class.parse('Bar'), :method_call,
+                               [:require_all_expected_members])
+      expect(match).to be(true)
+    end
+
+    it 'rejects a different single expected type with the rule' do
+      match = bar.conforms_to?(api_map, described_class.parse('Foo'), :method_call,
+                               [:require_all_expected_members])
+      expect(match).to be(false)
+    end
+  end
 end

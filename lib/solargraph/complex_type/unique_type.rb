@@ -259,7 +259,7 @@ module Solargraph
       # @param api_map [ApiMap]
       # @param expected [ComplexType::UniqueType, ComplexType]
       # @param situation [:method_call, :assignment, :return_type]
-      # @param rules [Array<:allow_subtype_skew, :allow_empty_params, :allow_reverse_match, :allow_any_match, :allow_undefined, :allow_unresolved_generic>]
+      # @param rules [Array<:allow_subtype_skew, :allow_empty_params, :allow_reverse_match, :allow_any_match, :allow_undefined, :allow_unresolved_generic, :require_all_expected_members>]
       # @param variance [:invariant, :covariant, :contravariant]
       def conforms_to? api_map, expected, situation, rules = [],
                        variance: erased_variance(situation)
@@ -269,16 +269,11 @@ module Solargraph
         return true if duck_type?
 
         # complex types as expectations are unions - we only need to
-        # match one of their unique types
-        expected.any? do |expected_unique_type|
-          # :nocov:
-          unless expected_unique_type.instance_of?(UniqueType)
-            raise "Expected type must be a UniqueType, got #{expected_unique_type.class} in #{expected.inspect}"
-          end
-          # :nocov:
-          conformance = Conformance.new(api_map, self, expected_unique_type, situation,
-                                        rules, variance: variance)
-          conformance.conforms_to_unique_type?
+        # match one of their unique types, unless the rules ask for all
+        if rules.include?(:require_all_expected_members)
+          expected.all? { |member| conforms_to_member?(api_map, member, situation, rules, variance) }
+        else
+          expected.any? { |member| conforms_to_member?(api_map, member, situation, rules, variance) }
         end
       end
 
@@ -651,6 +646,23 @@ module Solargraph
 
       def equality_fields
         [@name, @all_params, @subtypes, @key_types]
+      end
+
+      private
+
+      # @param api_map [ApiMap]
+      # @param member [UniqueType] one unique type of the expected type
+      # @param situation [:method_call, :assignment, :return_type]
+      # @param rules [Array<Symbol>]
+      # @param variance [:invariant, :covariant, :contravariant]
+      # @return [Boolean]
+      def conforms_to_member? api_map, member, situation, rules, variance
+        # :nocov:
+        unless member.instance_of?(UniqueType)
+          raise "Expected type must be a UniqueType, got #{member.class} in #{member.inspect}"
+        end
+        # :nocov:
+        Conformance.new(api_map, self, member, situation, rules, variance: variance).conforms_to_unique_type?
       end
     end
   end
