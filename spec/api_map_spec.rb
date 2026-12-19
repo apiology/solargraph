@@ -455,6 +455,41 @@ describe Solargraph::ApiMap do
     expect(pins.map(&:name)).to include('@foo')
   end
 
+  context 'with an instance variable assigned where self is a union' do
+    let(:source) do
+      Solargraph::Source.load_string(%(
+        class Foo; end
+        class Bar; end
+        class Runner
+          # @yieldreceiver [Foo, Bar]
+          # @return [void]
+          def self.run; end
+        end
+        Runner.run do
+          @tagged = 1
+        end
+      ), 'test.rb')
+    end
+
+    # @param api_map [Solargraph::ApiMap]
+    # @return [Array<String>]
+    def ivar_names_for_bar api_map
+      api_map.map source
+      # a clip inside the block rebinds its self to Foo, Bar
+      api_map.clip_at('test.rb', [10, 10])
+      api_map.get_instance_variable_pins('Bar').map(&:name)
+    end
+
+    it 'is visible from each member when unions are loose' do
+      expect(ivar_names_for_bar(described_class.new(loose_unions: true))).to include('@tagged')
+    end
+
+    it 'is not visible from one member when unions are strict' do
+      pending 'conforms_to? needs a rule that makes an expected union require every member'
+      expect(ivar_names_for_bar(described_class.new(loose_unions: false))).not_to include('@tagged')
+    end
+  end
+
   it 'gets methods from extended modules' do
     source = Solargraph::Source.load_string(%(
       module Mixin
