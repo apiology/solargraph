@@ -19,6 +19,13 @@ describe 'Solargraph::ComplexType::UniqueType::Record' do
     described_class.new(types, optional_keys, written_as_hash: written_as_hash)
   end
 
+  # The type of a hash literal with +fields+
+  def hash_literal fields
+    hash_type = Solargraph::ComplexType::UniqueType.new('Hash', rooted: true)
+    Solargraph::ComplexType::UniqueType::HashLiteral.new(hash_type,
+                                                         fields.transform_values { |tag| Solargraph::ComplexType.parse(tag) })
+  end
+
   def signatures word
     record.reachable_method_stack(api_map, word).flat_map(&:signatures).map do |sig|
       [sig.parameters.map { |param| param.return_type.tags }, sig.return_type.tags]
@@ -27,7 +34,8 @@ describe 'Solargraph::ComplexType::UniqueType::Record' do
 
   it 'has its superclass Solargraph::Type defined',
      needs: ['- once this passes, uncomment the Record builders in lib/solargraph/complex_type.rb (parse_hash) ' \
-             'and lib/solargraph/rbs_translator.rb (type_to_tag)'] do
+             'and lib/solargraph/rbs_translator.rb (type_to_tag), and once https://github.com/apiology/solargraph/pull/284 ' \
+             'is in too, the hash literal type in lib/solargraph/source/chain/hash.rb (resolve)'] do
     expect(defined?(Solargraph::Type)).to eq('constant')
   end
 
@@ -98,6 +106,25 @@ describe 'Solargraph::ComplexType::UniqueType::Record' do
     named = record({ name: '::String' }, [])
     expected = Solargraph::ComplexType.parse('::Hash{:name => ::String; :port => ::Integer}')
     expect(named.conforms_to?(api_map, expected, :method_call)).to be(true)
+  end
+
+  it 'is satisfied by a hash literal with each required field and no unlisted key' do
+    expect(record.satisfied_by?(hash_literal(name: '::String'), api_map, :return_type)).to be(true)
+  end
+
+  it 'is not satisfied by a hash literal without a required field' do
+    expected = record({ name: '::String', port: '::Integer' }, [])
+    expect(expected.satisfied_by?(hash_literal(name: '::String'), api_map, :return_type)).to be(false)
+  end
+
+  it 'is not satisfied by a hash literal with an unlisted key' do
+    literal = hash_literal(name: '::String', port: '::Integer', tls: '::Boolean')
+    expect(record.satisfied_by?(literal, api_map, :return_type)).to be(false)
+  end
+
+  it 'is not satisfied by a hash literal with a field of another type' do
+    literal = hash_literal(name: '::String', port: '::Symbol')
+    expect(record.satisfied_by?(literal, api_map, :return_type)).to be(false)
   end
 
   it 'is not conformed to by a Hash type, as Steep rejects it', needs: [conformance_pr] do
