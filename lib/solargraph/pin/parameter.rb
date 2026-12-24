@@ -286,7 +286,7 @@ module Solargraph
       # @return [ComplexType]
       def typify_method_param api_map
         # @sg-ignore Need to add nil check here
-        meths = api_map.get_method_stack(closure.full_context.tag, closure.name, scope: closure.scope)
+        meths = closure.full_context.reachable_method_stack(api_map, closure.name)
         # meths.shift # Ignore the first one
         meths.each do |meth|
           found = nil
