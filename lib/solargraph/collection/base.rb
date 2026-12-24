@@ -39,6 +39,8 @@ module Solargraph
       def file_cache_pins
         return nil unless File.exist?(cache_file)
 
+        # @sg-ignore https://github.com/castwide/solargraph/pull/1292
+        #   https://github.com/castwide/solargraph/pull/1240
         loaded = Marshal.load(File.read(cache_file, mode: 'rb')) # rubocop:disable Security/MarshalLoad
         raise TypeError, "#{cache_file} does not contain an array of pins" unless loaded.is_a?(Array)
 
