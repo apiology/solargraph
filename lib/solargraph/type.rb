@@ -116,6 +116,14 @@ module Solargraph
     #   @param name [String, nil] Only instance variables with this name
     #   @return [Array<Pin::InstanceVariable>]
 
+    # @!method destructured_type(api_map, position)
+    #   In `a, b = value` with value of this type, the type of the variable
+    #   at +position+: 0 for a, 1 for b. Ruby splats a value that responds
+    #   to to_ary; otherwise a gets the whole value and b gets nil.
+    #   @param api_map [ApiMap]
+    #   @param position [Integer]
+    #   @return [Type]
+
     # @!method reachable_method_stack(api_map, method_name)
     #   Every definition of +method_name+ reachable on a value of this
     #   type, of any visibility, highest precedence first.

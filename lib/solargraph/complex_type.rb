@@ -338,6 +338,15 @@ module Solargraph
       @items.flat_map { |item| item.reachable_instance_variables(api_map, name) }.uniq
     end
 
+    # Each member destructures on its own.
+    #
+    # @param api_map [ApiMap]
+    # @param position [Integer]
+    # @return [Type]
+    def destructured_type api_map, position
+      ComplexType.union(*@items.map { |item| item.destructured_type(api_map, position) })
+    end
+
     # @return [String]
     def rooted_tags
       map(&:rooted_tag).join(', ')

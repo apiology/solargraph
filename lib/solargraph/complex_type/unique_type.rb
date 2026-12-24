@@ -368,6 +368,24 @@ module Solargraph
         yield self, [pin]
       end
 
+      # @param api_map [ApiMap]
+      # @param position [Integer]
+      # @return [Type]
+      def destructured_type api_map, position
+        # what a value of unknown type destructures to is unknown too
+        return ComplexType::UNDEFINED if undefined? || name == GENERIC_TAG_NAME
+        return all_params.fetch(position, ComplexType::NIL) if tuple?
+
+        splatted = call_type('to_ary', api_map) do |self_type, method_pins|
+          ComplexType.union(*method_pins.map { |method_pin| method_pin.return_type.self_to_type(self_type) })
+        end
+        return position.zero? ? self : ComplexType::NIL if splatted.undefined?
+        # Array#to_ary returns self, so its elements are what a and b get
+        return subtypes.empty? ? ComplexType::UNDEFINED : ComplexType.union(*subtypes) if splatted == self
+
+        splatted.destructured_type(api_map, position)
+      end
+
       # Every method reachable on a value of this type, of any visibility.
       # A duck type contributes the one method it names, over everything
       # public on Object; a type with no methods to offer contributes none.
