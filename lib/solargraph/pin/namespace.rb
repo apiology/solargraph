@@ -56,7 +56,7 @@ module Solargraph
       end
 
       def to_rbs
-        "#{@type} #{return_type.all_params.first.to_rbs}#{rbs_generics}".strip
+        "#{@type} ::#{path}#{rbs_generics}".strip
       end
 
       def inner_desc
@@ -67,8 +67,14 @@ module Solargraph
         end
       end
 
-      def namespace
-        context.namespace
+      # @return [String]
+      def self_namespace
+        path
+      end
+
+      # @return [::Symbol]
+      def self_scope
+        :class
       end
 
       def full_context
@@ -77,10 +83,6 @@ module Solargraph
 
       def binder
         full_context
-      end
-
-      def scope
-        context.scope
       end
 
       def completion_item_kind

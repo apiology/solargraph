@@ -58,7 +58,7 @@ class TypeSpecConjunction < Solargraph::Type
   end
 
   def nullable?
-    conjuncts.any?(&:nullable?)
+    conjuncts.all?(&:nullable?)
   end
 
   def any_generic?

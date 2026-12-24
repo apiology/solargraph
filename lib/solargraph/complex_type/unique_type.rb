@@ -18,6 +18,27 @@ module Solargraph
         '<' => 'Array'
       }.freeze
 
+      # Parse a tag that names exactly one type, e.g. `Array<String>`.
+      #
+      # @param tag [String]
+      # @raise [ComplexTypeError] on a syntax error or more than one type
+      # @return [UniqueType]
+      def self.parse_single tag
+        items = ComplexType.parse(tag).items
+        return items.fetch(0) if items.length == 1
+
+        raise ComplexTypeError, "Expected one type, got #{tag.inspect}"
+      end
+
+      # @param tag [String]
+      # @return [UniqueType] UNDEFINED where parse_single raises
+      def self.try_parse_single tag
+        parse_single(tag)
+      rescue ComplexTypeError => e
+        Solargraph.logger.info "Error parsing unique type `#{tag}`: #{e.message}"
+        UNDEFINED
+      end
+
       # Create a UniqueType with the specified name and an optional substring.
       # The substring is the parameter section of a parametrized type, e.g.,
       # for the type `Array<String>`, the name is `Array` and the substring is
@@ -363,7 +384,15 @@ module Solargraph
         end
         return [] if undefined? || void?
 
-        api_map.get_methods(tag, scope: scope, visibility: %i[public protected private])
+        api_map.get_methods(namespace == '' ? '' : tag, scope: scope, visibility: %i[public protected private])
+      end
+
+      # @param api_map [ApiMap]
+      # @param name [String, nil]
+      # @return [Array<Pin::InstanceVariable>]
+      def reachable_instance_variables api_map, name = nil
+        ivars = api_map.get_instance_variable_pins(namespace, scope)
+        name ? ivars.select { |ivar| ivar.name == name } : ivars
       end
 
       def hash
@@ -576,6 +605,21 @@ module Solargraph
         end
       end
 
+      # This type with the generics at every level below it resolved;
+      # use resolve_generics for a bare placeholder, which can resolve to
+      # any type.
+      #
+      # @param definitions [Pin::Namespace, Pin::Method]
+      # @param context_type [ComplexType]
+      # @raise [ComplexTypeError] if this type is a generic placeholder
+      # @return [self]
+      def resolve_inner_generics definitions, context_type
+        raise ComplexTypeError, "#{self} is a generic placeholder" if name == GENERIC_TAG_NAME
+
+        recreate(new_key_types: @key_types.map { |ct| ct.resolve_generics(definitions, context_type) },
+                 new_subtypes: @subtypes.map { |ct| ct.resolve_generics(definitions, context_type) })
+      end
+
       # @yieldparam t [self]
       # @yieldreturn [self]
       # @return [Array<self>]
@@ -666,7 +710,7 @@ module Solargraph
       def qualify api_map, *gates
         transform do |t|
           next t if t.name == GENERIC_TAG_NAME
-          next t if t.duck_type? || t.void? || t.undefined? || t.literal?
+          next t if t.duck_type? || t.nil_type? || t.void? || t.undefined? || t.literal?
           open = t.rooted? ? [''] : gates
           fqns = api_map.qualify(t.non_literal_name, *open)
           if fqns.nil?

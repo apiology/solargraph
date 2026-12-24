@@ -15,9 +15,12 @@ module Solargraph
       # @param node [Parser::AST::Node, nil]
       # @param context [ComplexType, nil]
       # @param args [::Array<Parameter>]
+      # @param class_eval_namespace [String, nil] The class or module a
+      #   class_eval block opens, as written
       # @param [Hash{Symbol => Object}] splat
-      def initialize receiver: nil, args: [], context: nil, node: nil, **splat
+      def initialize receiver: nil, args: [], context: nil, node: nil, class_eval_namespace: nil, **splat
         super(**splat, parameters: args)
+        @class_eval_namespace = class_eval_namespace
         @receiver = receiver
         @context = context
         @return_type = ComplexType.parse('::Proc')
@@ -34,6 +37,11 @@ module Solargraph
       def binder
         out = @rebind if @rebind&.defined?
         out ||= super
+      end
+
+      # @return [String]
+      def self_namespace
+        @class_eval_namespace || super
       end
 
       def context

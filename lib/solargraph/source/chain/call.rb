@@ -155,7 +155,7 @@ module Solargraph
             # @sg-ignore Need to add nil check here
             blocktype = if block.links.map(&:class) == [BlockSymbol]
                           # like the bar in foo(&:bar)
-                          block_symbol_call_type(api_map, name_pin.context, block_atypes, locals)
+                          block_symbol_call_type(api_map, block_atypes)
                         else
                           block_call_type(api_map, name_pin, locals)
                         end
@@ -187,14 +187,11 @@ module Solargraph
                         # place where the method is defined
                         name_pin.binder
                       end
-          # This same logic applies to the YARD work done by
-          # 'with_params()'.
-          #
           # qualify(), however, happens in the namespace where
           # the docs were written - from the method pin.
           # @todo Need to add nil check here
           type = if new_return_type.defined?
-                   with_params(new_return_type.self_to_type(self_type), self_type).qualify(api_map, *pin.gates)
+                   new_return_type.self_to_type(self_type).qualify(api_map, *pin.gates)
                  else
                    inferr_from_factory_parameters(api_map, pin)
                  end
@@ -247,15 +244,12 @@ module Solargraph
             "Call#inferred_pins(name_pin.binder=#{name_pin.binder}, word=#{word}, pins=#{pins.map(&:desc)}, name_pin=#{name_pin}) - result=#{result}"
           end
           result.map do |pin|
-            if pin.path == 'Class#new' && name_pin.binder.tag != 'Class'
-              reduced_context = name_pin.binder.reduce_class_type
+            reduced_context = name_pin.binder.reduce_class_type if pin.path == 'Class#new'
+            if reduced_context && reduced_context.rooted_tags != name_pin.binder.rooted_tags
               pin.proxy(reduced_context)
             else
-              # @sg-ignore Need to add nil check here
               next pin if pin.return_type.undefined?
-              # @sg-ignore Need to add nil check here
               selfy = pin.return_type.self_to_type(name_pin.binder)
-              # @sg-ignore Need to add nil check here
               selfy == pin.return_type ? pin : pin.proxy(selfy)
             end
           end
@@ -325,7 +319,9 @@ module Solargraph
         # @param locals [::Array<Pin::LocalVariable, Pin::Parameter>]
         # @return [Pin::ProxyType]
         def inner_process_macro pin, macro, api_map, context, locals
-          vals = arguments.map { |c| Pin::ProxyType.anonymous(c.infer(api_map, pin, locals), source: :chain) }
+          vals = arguments.map do |c|
+            Pin::ProxyType.anonymous(c.infer(api_map, pin, locals), closure: pin.closure, gates: pin.gates, source: :chain)
+          end
           txt = macro.tag.text.clone
           # @sg-ignore Need to add nil check here
           if txt.empty? && macro.tag.name
@@ -342,21 +338,10 @@ module Solargraph
           docstring = Solargraph::Source.parse_docstring(txt).to_docstring
           tag = docstring.tag(:return)
           unless tag.nil? || tag.types.nil?
-            return Pin::ProxyType.anonymous(ComplexType.try_parse(*tag.types), source: :chain)
+            return Pin::ProxyType.anonymous(ComplexType.try_parse(*tag.types), closure: pin.closure, gates: pin.gates,
+                                                                               source: :chain)
           end
           Pin::ProxyType.anonymous(ComplexType::UNDEFINED, source: :chain)
-        end
-
-        # @param docstring [YARD::Docstring]
-        # @param context [ComplexType]
-        # @return [ComplexType, nil]
-        def extra_return_type docstring, context
-          if docstring.has_tag?('return_single_parameter') # && context.subtypes.one?
-            return context.subtypes.first || ComplexType::UNDEFINED
-          elsif docstring.has_tag?('return_value_parameter') && context.value_types.one?
-            return context.value_types.first
-          end
-          nil
         end
 
         # @param name_pin [Pin::Base]
@@ -377,7 +362,7 @@ module Solargraph
         def super_pins api_map, name_pin
           method_pin = find_method_pin(name_pin)
           return [] if method_pin.nil?
-          pins = api_map.get_method_stack(method_pin.namespace, method_pin.name, scope: method_pin.context.scope)
+          pins = api_map.get_method_stack(method_pin.namespace, method_pin.name, scope: method_pin.scope)
           pins.reject { |p| p.path == name_pin.path }
         end
 
@@ -396,14 +381,6 @@ module Solargraph
           end
         end
 
-        # @param type [ComplexType]
-        # @param context [ComplexType, ComplexType::UniqueType]
-        # @return [ComplexType]
-        def with_params type, context
-          return type unless type.to_s.include?('$')
-          ComplexType.try_parse(type.to_s.gsub('$', context.value_types.map(&:rooted_tag).join(', ')).gsub('<>', ''))
-        end
-
         # @return [void]
         def fix_block_pass
           argument = @arguments.last&.links&.first
@@ -411,24 +388,18 @@ module Solargraph
         end
 
         # @param api_map [ApiMap]
-        # @param context [ComplexType, ComplexType::UniqueType]
-        # @param block_parameter_types [::Array<ComplexType>]
-        # @param locals [::Array<Pin::LocalVariable>]
-        # @return [ComplexType, nil]
-        def block_symbol_call_type api_map, context, block_parameter_types, locals
-          # Ruby's shorthand for sending the passed in method name
-          # to the first yield parameter with no arguments
+        # @param block_parameter_types [::Array<Type>]
+        # @return [Type] what calling the symbol's method on the first
+        #   block parameter returns
+        def block_symbol_call_type api_map, block_parameter_types
           # @sg-ignore Need to add nil check here
           block_symbol_name = block.links.first.word
-          block_symbol_call_path = "#{block_parameter_types.first}##{block_symbol_name}"
-          callee = api_map.get_path_pins(block_symbol_call_path).first
-          return_type = callee&.return_type
-          # @todo: Figure out why we get unresolved generics at
-          #   this point and need to assume method return types
-          #   based on the generic type
-          # @sg-ignore Need to add nil check here
-          return_type ||= api_map.get_path_pins("#{context.subtypes.first}##{block.links.first.word}").first&.return_type
-          return_type || ComplexType::UNDEFINED
+          # For &:name, Ruby calls Symbol#to_proc, which returns a Proc that
+          # calls name on its first parameter and passes the rest as arguments
+          receiver_type = block_parameter_types.first || ComplexType::UNDEFINED
+          receiver_type.call_type(block_symbol_name, api_map) do |self_type, method_pins|
+            ComplexType.union(*method_pins.map { |method_pin| method_pin.return_type.self_to_type(self_type) })
+          end
         end
 
         # @param api_map [ApiMap]

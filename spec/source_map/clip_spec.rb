@@ -550,6 +550,25 @@ describe Solargraph::SourceMap::Clip do
     expect(clip.complete.pins.map(&:path)).to eq(['Foo::Bar::Baz'])
   end
 
+  it 'completes constants of the leading namespace after an undefined call' do
+    orig = Solargraph::Source.load_string(%(
+      module Foo
+        module Bar
+          module Baz; end
+        end
+      end
+      Foo::Bar.zork
+    ), 'test.rb')
+    api_map = Solargraph::ApiMap.new
+    updater = Solargraph::Source::Updater.new('test.rb', 1, [
+                                                Solargraph::Source::Change.new(Solargraph::Range.from_to(6, 19, 6, 19), '::')
+                                              ])
+    source = orig.synchronize(updater)
+    api_map.map source
+    clip = api_map.clip_at('test.rb', Solargraph::Position.new(6, 21))
+    expect(clip.complete.pins.map(&:path)).to eq(['Foo::Bar::Baz'])
+  end
+
   it 'resolves conflicts between namespaces names' do
     source = Solargraph::Source.load_string(%(
       class Foo
@@ -608,9 +627,11 @@ describe Solargraph::SourceMap::Clip do
     expect(paths1).to include('Foo#prot_method')
     expect(paths1).to include('Foo#priv_method')
 
+    # self in a class body is the class, which is not a Foo, so Ruby
+    # refuses the protected call
     clip2 = api_map.clip_at('test.rb', Solargraph::Position.new(9, 16))
     paths2 = clip2.complete.pins.map(&:path)
-    expect(paths2).to include('Foo#prot_method')
+    expect(paths2).not_to include('Foo#prot_method')
     expect(paths2).not_to include('Foo#priv_method')
 
     clip3 = api_map.clip_at('test.rb', Solargraph::Position.new(11, 14))
@@ -2800,7 +2821,6 @@ describe Solargraph::SourceMap::Clip do
   end
 
   it 'preserves hash value when it is a union without brackets' do
-    pending 'Inferred type contains NilClass'
     source = Solargraph::Source.load_string(%(
       # @type [Hash{String => Array, Hash, Integer, nil}]
       raw_data = {}

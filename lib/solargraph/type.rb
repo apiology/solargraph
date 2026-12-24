@@ -24,16 +24,13 @@ module Solargraph
   #
   # @abstract Every method below is a stub with no implementation; calling
   #   one directly on Type raises NoMethodError. Subclasses (and only
-  #   subclasses) must implement all of them. The four boolean reductions
+  #   subclasses) must implement all of them. The three boolean reductions
   #   below are singled out because their aggregation rule is easy to
   #   reinvent inconsistently per subclass if it isn't stated once, here:
   #
   #   - `rooted?`, `resolved?`, `expanded?` are each true only if every
   #     element, recursively, satisfies the check - partial completion
   #     isn't completion, so there is no useful "any" reading.
-  #   - `nullable?` is true if any element could be the nil type - a
-  #     union that merely allows nil is exactly what callers need to
-  #     know, and "all elements are nil" isn't a useful question.
   #   - `any_generic?`/`all_generic?` ask whether any/all of the
   #     receiver's own immediate members contain a generic placeholder
   #     anywhere in their own structure. For a Typeset the members are
@@ -91,6 +88,8 @@ module Solargraph
     #   @return [Boolean]
 
     # @!method nullable?
+    #   Whether a value of this type could be nil. self is not nil until
+    #   self_to_type replaces it.
     #   @return [Boolean]
 
     # @!method any_generic?
@@ -109,6 +108,13 @@ module Solargraph
     #   Every method a value of this type responds to, of any visibility.
     #   @param api_map [ApiMap]
     #   @return [Array<Pin::Method>]
+
+    # @!method reachable_instance_variables(api_map, name = nil)
+    #   Every instance variable visible from code whose self is a value
+    #   of this type.
+    #   @param api_map [ApiMap]
+    #   @param name [String, nil] Only instance variables with this name
+    #   @return [Array<Pin::InstanceVariable>]
 
     # @!method reachable_method_stack(api_map, method_name)
     #   Every definition of +method_name+ reachable on a value of this

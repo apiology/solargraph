@@ -329,6 +329,15 @@ module Solargraph
       @items.flat_map { |item| item.reachable_methods(api_map) }.uniq
     end
 
+    # Pooled, like reachable_methods: self is one member at a time.
+    #
+    # @param api_map [ApiMap]
+    # @param name [String, nil]
+    # @return [Array<Pin::InstanceVariable>]
+    def reachable_instance_variables api_map, name = nil
+      @items.flat_map { |item| item.reachable_instance_variables(api_map, name) }.uniq
+    end
+
     # @return [String]
     def rooted_tags
       map(&:rooted_tag).join(', ')

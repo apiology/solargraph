@@ -353,23 +353,24 @@ module Solargraph
       store.get_includes(fqns)
     end
 
-    # Get an array of instance variable pins defined in specified namespace
-    # and scope.
+    # Get an array of instance variable pins visible from code whose self
+    # is an instance of +namespace+ (:instance) or the +namespace+ class
+    # object (:class): those whose binder admits that self. In strict
+    # union mode (loose_unions off), self must conform to every member
+    # of a binder.
     #
     # @param namespace [String] A fully qualified namespace
     # @param scope [Symbol] :instance or :class
     # @return [Array<Solargraph::Pin::InstanceVariable>]
     def get_instance_variable_pins namespace, scope = :instance
-      result = []
-      [namespace]
-      result.concat store.get_instance_variables(namespace, scope)
-      sc_fqns = namespace
-      while (sc = store.get_superclass(sc_fqns))
-        # @sg-ignore flow sensitive typing needs to handle "if foo = bar"
-        sc_fqns = store.constants.dereference(sc)
-        result.concat store.get_instance_variables(sc_fqns, scope)
+      namespace_pin = store.fqns_pins(namespace).first
+      return [] if namespace_pin.nil?
+
+      self_type = scope == :class ? namespace_pin.full_context : namespace_pin.full_context.reduce_class_type
+      rules = loose_unions ? [] : [:require_all_expected_members]
+      store.all_instance_variables.select do |pin|
+        self_type.conforms_to?(self, pin.binder, :method_call, rules)
       end
-      result
     end
 
     # Find a variable pin by name and where it is used.
@@ -428,7 +429,7 @@ module Solargraph
     # @param deep [Boolean] True to include superclasses, mixins, etc.
     # @return [Array<Solargraph::Pin::Method>]
     def get_methods rooted_tag, scope: :instance, visibility: [:public], deep: true
-      rooted_type = ComplexType.try_parse(rooted_tag)
+      rooted_type = ComplexType::UniqueType.try_parse_single(rooted_tag)
       fqns = rooted_type.namespace
       namespace_pin = store.get_path_pins(fqns).select { |p| p.is_a?(Pin::Namespace) }.first
       cached = cache.get_methods(rooted_tag, scope, visibility, deep)
@@ -439,7 +440,7 @@ module Solargraph
       if rooted_tag == ''
         # @todo Implement domains
         conventions_environ.domains.each do |domain|
-          type = ComplexType.try_parse(domain)
+          type = ComplexType::UniqueType.try_parse_single(domain)
           next if type.undefined?
           result.concat inner_get_methods(type.name, type.scope, visibility, deep, skip)
         end
@@ -507,14 +508,17 @@ module Solargraph
     #   Sup#prot, because Sub2 descends from Sup.
     #
     # @param pin [Pin::Method]
-    # @param context [String] Fully qualified namespace the call is made from
+    # @param self_type [Type] What self is where the call is made; for a
+    #   union, every member must be allowed
     # @param self_receiver [Boolean] True when the receiver is self
     # @return [Boolean]
-    def callable_from? pin, context, self_receiver:
+    def callable_from? pin, self_type, self_receiver:
       return true if pin.visibility == :public
       return self_receiver if pin.visibility == :private
 
-      pin.namespace == context || store.get_ancestors(context).include?(pin.namespace)
+      owner = pin.namespace.empty? ? 'Object' : pin.namespace
+      owner = "Class<#{owner}>" if pin.scope == :class
+      self_type.conforms_to?(self, ComplexType.parse("::#{owner}"), :method_call)
     end
 
     # Get a stack of method pins for a method name in a potentially
@@ -735,7 +739,7 @@ module Solargraph
     def inner_get_methods_from_reference fq_reference_tag, namespace_pin, type, scope, visibility, deep, skip, no_core
       logger.debug { "ApiMap#add_methods_from_reference(type=#{type}) starting" }
 
-      parsed_reference_type = ComplexType.parse(fq_reference_tag).force_rooted
+      parsed_reference_type = ComplexType::UniqueType.parse_single(fq_reference_tag).force_rooted
       # A receiver without type parameters, e.g. a bare +Enumerable+, has
       # nothing to substitute for the reference's generics. Resolving in that
       # case collapses them to +undefined+ and destroys information that callers
@@ -743,7 +747,7 @@ module Solargraph
       resolved_reference_type = if type.nil? || type.all_params.empty?
                                   parsed_reference_type
                                 else
-                                  parsed_reference_type.resolve_generics(namespace_pin, type)
+                                  parsed_reference_type.resolve_inner_generics(namespace_pin, type)
                                 end
       # @todo Can inner_get_methods be cached?  Lots of lookups of base types going on.
       methods = inner_get_methods(resolved_reference_type.tag, scope, visibility, deep, skip, no_core)
@@ -911,7 +915,7 @@ module Solargraph
     # @param alias_pin [Pin::MethodAlias]
     # @return [Pin::Method, nil]
     def resolve_method_alias alias_pin
-      ancestors = store.get_ancestors(alias_pin.full_context.reduce_class_type.tag)
+      ancestors = store.get_ancestors(alias_pin.namespace)
       # @type [Pin::Method, nil]
       original = nil
 
@@ -942,7 +946,7 @@ module Solargraph
       if original.nil?
         # :nocov:
         Solargraph.assert_or_log(:alias_target_missing) do
-          "Rejecting alias - target is missing while looking for #{alias_pin.full_context.tag} #{alias_pin.original} in #{alias_pin.scope} scope = #{alias_pin.inspect}"
+          "Rejecting alias - target is missing while looking for #{alias_pin.full_context.tags} #{alias_pin.original} in #{alias_pin.scope} scope = #{alias_pin.inspect}"
         end
         return nil
         # :nocov:

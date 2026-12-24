@@ -32,7 +32,7 @@ module Solargraph
               if pin.is_a?(Pin::Method) &&
                  pin.name == name &&
                  pin.namespace == namespace &&
-                 pin.context.scope == namespace.is_a?(Pin::Singleton)
+                 pin.scope == namespace.is_a?(Pin::Singleton)
                 :class
               else
                 :instance

@@ -131,13 +131,9 @@ module Solargraph
         index.path_pin_hash[path]
       end
 
-      # @param fqns [String, nil]
-      # @param scope [Symbol] :class or :instance
-      # @return [Enumerable<Solargraph::Pin::Base>]
-      def get_instance_variables fqns, scope = :instance
-        all_instance_variables.select do |pin|
-          pin.binder.namespace == fqns && pin.binder.scope == scope
-        end
+      # @return [Enumerable<Pin::InstanceVariable>]
+      def all_instance_variables
+        index.pins_by_class(Pin::InstanceVariable)
       end
 
       # @param fqns [String]
@@ -367,18 +363,13 @@ module Solargraph
         index.namespace_hash[name]
       end
 
-      # @return [Enumerable<Pin::InstanceVariable>]
-      def all_instance_variables
-        index.pins_by_class(Pin::InstanceVariable)
-      end
-
       # @param fqns [String]
       # @return [Pin::Reference::Superclass, nil]
       def try_special_superclasses fqns
         return OBJECT_SUPERCLASS_PIN if fqns == 'Boolean'
         return OBJECT_SUPERCLASS_PIN if !%w[BasicObject Object].include?(fqns) && namespace_exists?(fqns)
 
-        sub = ComplexType.try_parse(fqns)
+        sub = ComplexType::UniqueType.try_parse_single(fqns)
         return get_superclass(sub.simplify_literals.name) if sub.literal?
 
         get_superclass(sub.namespace) if sub.namespace != fqns

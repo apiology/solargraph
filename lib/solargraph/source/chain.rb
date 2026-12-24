@@ -204,7 +204,7 @@ module Solargraph
 
           pin = api_map.get_method_stack('NilClass', link.word, scope: :instance).first
           # @sg-ignore Need to add nil check here
-          currently_nullable = pin.nil? || pin.return_type.tag == 'self'
+          currently_nullable = pin.nil? || pin.return_type.self_to_type(ComplexType::NIL).nullable?
         end
         currently_nullable
       end
