@@ -764,7 +764,7 @@ module Solargraph
       def infer_from_iv api_map
         types = []
         varname = "@#{name.gsub(/=$/, '')}"
-        pins = api_map.get_instance_variable_pins(binder.namespace, binder.scope).select { |iv| iv.name == varname }
+        pins = binder.reachable_instance_variables(api_map, varname)
         pins.each do |pin|
           type = pin.typify(api_map)
           type = pin.probe(api_map) if type.undefined?

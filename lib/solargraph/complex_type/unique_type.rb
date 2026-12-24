@@ -387,6 +387,14 @@ module Solargraph
         api_map.get_methods(namespace == '' ? '' : tag, scope: scope, visibility: %i[public protected private])
       end
 
+      # @param api_map [ApiMap]
+      # @param name [String, nil]
+      # @return [Array<Pin::InstanceVariable>]
+      def reachable_instance_variables api_map, name = nil
+        ivars = api_map.get_instance_variable_pins(namespace, scope)
+        name ? ivars.select { |ivar| ivar.name == name } : ivars
+      end
+
       def hash
         [self.class, @name, @key_types, @sub_types, @rooted, @all_params, @parameters_type].hash
       end

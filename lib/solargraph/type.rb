@@ -110,6 +110,13 @@ module Solargraph
     #   @param api_map [ApiMap]
     #   @return [Array<Pin::Method>]
 
+    # @!method reachable_instance_variables(api_map, name = nil)
+    #   Every instance variable visible from code whose self is a value
+    #   of this type.
+    #   @param api_map [ApiMap]
+    #   @param name [String, nil] Only instance variables with this name
+    #   @return [Array<Pin::InstanceVariable>]
+
     # @!method reachable_method_stack(api_map, method_name)
     #   Every definition of +method_name+ reachable on a value of this
     #   type, of any visibility, highest precedence first.

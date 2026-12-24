@@ -490,6 +490,27 @@ describe Solargraph::ApiMap do
     end
   end
 
+  it 'reads every member instance variable where self is a union' do
+    source = Solargraph::Source.load_string(%(
+      class Foo; end
+      class Bar
+        def init
+          @bar_only = :sym
+        end
+      end
+      class Runner
+        # @yieldreceiver [Foo, Bar]
+        # @return [void]
+        def self.run; end
+      end
+      Runner.run do
+        @bar_only
+      end
+    ), 'test.rb')
+    api_map = described_class.new.map(source)
+    expect(api_map.clip_at('test.rb', [13, 10]).infer.to_s).to eq('Symbol')
+  end
+
   it 'gets methods from extended modules' do
     source = Solargraph::Source.load_string(%(
       module Mixin
