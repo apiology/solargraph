@@ -92,7 +92,7 @@ module Solargraph
       # @return [String, nil]
       def qualify_superclass fq_sub_tag
         cached_qualify_superclass[fq_sub_tag] || qualify_and_cache_superclass(fq_sub_tag)
-        type = ComplexType.try_parse(fq_sub_tag)
+        type = ComplexType::UniqueType.try_parse_single(fq_sub_tag)
         return type.simplify_literals.to_s if type.literal?
         ref = get_superclass(fq_sub_tag)
         return unless ref
@@ -389,7 +389,7 @@ module Solargraph
       # @param fq_sub_tag [String]
       # @return [String, nil]
       def uncached_qualify_superclass fq_sub_tag
-        type = ComplexType.try_parse(fq_sub_tag)
+        type = ComplexType::UniqueType.try_parse_single(fq_sub_tag)
         return type.simplify_literals.to_s if type.literal?
         ref = get_superclass(fq_sub_tag)
         return unless ref

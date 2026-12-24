@@ -668,8 +668,8 @@ module Solargraph
     # @param sub [String] The subclass
     # @return [Boolean]
     def super_and_sub? sup, sub
-      sup = ComplexType.try_parse(sup)
-      sub = ComplexType.try_parse(sub)
+      sup = ComplexType::UniqueType.try_parse_single(sup)
+      sub = ComplexType::UniqueType.try_parse_single(sub)
       # @todo If two literals are different values of the same type, it would
       #   make more sense for super_and_sub? to return true, but there are a
       #   few callers that currently expect this to be false.
