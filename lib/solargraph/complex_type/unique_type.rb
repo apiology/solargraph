@@ -605,6 +605,21 @@ module Solargraph
         end
       end
 
+      # This type with the generics at every level below it resolved;
+      # use resolve_generics for a bare placeholder, which can resolve to
+      # any type.
+      #
+      # @param definitions [Pin::Namespace, Pin::Method]
+      # @param context_type [ComplexType]
+      # @raise [ComplexTypeError] if this type is a generic placeholder
+      # @return [self]
+      def resolve_inner_generics definitions, context_type
+        raise ComplexTypeError, "#{self} is a generic placeholder" if name == GENERIC_TAG_NAME
+
+        recreate(new_key_types: @key_types.map { |ct| ct.resolve_generics(definitions, context_type) },
+                 new_subtypes: @subtypes.map { |ct| ct.resolve_generics(definitions, context_type) })
+      end
+
       # @yieldparam t [self]
       # @yieldreturn [self]
       # @return [Array<self>]

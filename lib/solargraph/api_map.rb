@@ -747,7 +747,7 @@ module Solargraph
       resolved_reference_type = if type.nil? || type.all_params.empty?
                                   parsed_reference_type
                                 else
-                                  parsed_reference_type.resolve_generics(namespace_pin, type)
+                                  parsed_reference_type.resolve_inner_generics(namespace_pin, type)
                                 end
       # @todo Can inner_get_methods be cached?  Lots of lookups of base types going on.
       methods = inner_get_methods(resolved_reference_type.tag, scope, visibility, deep, skip, no_core)
