@@ -166,12 +166,11 @@ describe Solargraph::Shell do
 
   describe 'pin on a class' do
     let(:api_map) { instance_double(Solargraph::ApiMap) }
-    let(:string_pin) { instance_double(Solargraph::Pin::Namespace, name: 'String') }
+    let(:string_pin) { instance_double(Solargraph::Pin::Namespace, name: 'String', path: 'String') }
 
     before do
       allow(Solargraph::ApiMap).to receive(:load_with_cache).and_return(api_map)
       allow(Solargraph::Pin::Namespace).to receive(:===).with(string_pin).and_return(true)
-      allow(string_pin).to receive(:return_type).and_return(Solargraph::ComplexType.parse('String'))
       allow(api_map).to receive(:get_path_pins).with('String').and_return([string_pin])
     end
 
