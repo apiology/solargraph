@@ -49,15 +49,17 @@ module Solargraph
         super
       end
 
-      # @param yield_types [::Array<ComplexType>]
+      # @param api_map [ApiMap]
+      # @param yield_types [::Array<Type>]
       # @param parameters [::Array<Parameter>]
       #
-      # @return [::Array<ComplexType>]
-      def destructure_yield_types yield_types, parameters
-        # yielding a tuple into a block will destructure the tuple
-        if yield_types.length == 1
-          yield_type = yield_types.first
-          return yield_type.all_params if yield_type.tuple? && yield_type.all_params.length == parameters.length
+      # @return [::Array<Type>]
+      # @sg-ignore https://github.com/castwide/solargraph/pull/1415
+      def destructure_yield_types api_map, yield_types, parameters
+        # a block with several parameters destructures a single yielded value
+        if yield_types.length == 1 && parameters.length > 1
+          # @sg-ignore https://github.com/castwide/solargraph/pull/1415
+          return parameters.each_index.map { |idx| yield_types.fetch(0).destructured_type(api_map, idx) }
         end
         parameters.map.with_index { |_, idx| yield_types[idx] || ComplexType::UNDEFINED }
       end
@@ -80,7 +82,7 @@ module Solargraph
           yield_types = meth.block.parameters.map(&:return_type)
           # 'arguments' is what the method says it will yield to the
           # block; 'parameters' is what the block accepts
-          argument_types = destructure_yield_types(yield_types, parameters)
+          argument_types = destructure_yield_types(api_map, yield_types, parameters)
           param_types = argument_types.each_with_index.map do |arg_type, idx|
             param = parameters[idx]
             param_type = chain.base.infer(api_map, param, locals)
