@@ -25,6 +25,7 @@ module Solargraph
       def namespace_hash
         # @param h [String]
         # @param k [Array<Pin::Namespace>]
+        # @sg-ignore https://github.com/castwide/solargraph/pull/1422
         @namespace_hash ||= Hash.new { |h, k| h[k] = [] }
       end
 
@@ -32,6 +33,7 @@ module Solargraph
       def pin_class_hash
         # @param h [String]
         # @param k [Array<Pin::Base>]
+        # @sg-ignore https://github.com/castwide/solargraph/pull/1422
         @pin_class_hash ||= Hash.new { |h, k| h[k] = [] }
       end
 
@@ -39,6 +41,7 @@ module Solargraph
       def path_pin_hash
         # @param h [String]
         # @param k [Array<Pin::Base>]
+        # @sg-ignore https://github.com/castwide/solargraph/pull/1422
         @path_pin_hash ||= Hash.new { |h, k| h[k] = [] }
       end
 
@@ -61,6 +64,7 @@ module Solargraph
       def include_references
         # @param h [String]
         # @param k [Array<String>]
+        # @sg-ignore https://github.com/castwide/solargraph/pull/1422
         @include_references ||= Hash.new { |h, k| h[k] = [] }
       end
 
@@ -68,6 +72,7 @@ module Solargraph
       def include_reference_pins
         # @param h [String]
         # @param k [Array<Pin::Reference::Include>]
+        # @sg-ignore https://github.com/castwide/solargraph/pull/1422
         @include_reference_pins ||= Hash.new { |h, k| h[k] = [] }
       end
 
@@ -75,6 +80,7 @@ module Solargraph
       def extend_references
         # @param h [String]
         # @param k [Array<String>]
+        # @sg-ignore https://github.com/castwide/solargraph/pull/1422
         @extend_references ||= Hash.new { |h, k| h[k] = [] }
       end
 
@@ -82,6 +88,7 @@ module Solargraph
       def prepend_references
         # @param h [String]
         # @param k [Array<String>]
+        # @sg-ignore https://github.com/castwide/solargraph/pull/1422
         @prepend_references ||= Hash.new { |h, k| h[k] = [] }
       end
 
@@ -89,6 +96,7 @@ module Solargraph
       def included_mixin_references
         # @param h [String]
         # @param k [Array<Pin::Reference::IncludedMixin>]
+        # @sg-ignore https://github.com/castwide/solargraph/pull/1422
         @included_mixin_references ||= Hash.new { |h, k| h[k] = [] }
       end
 
@@ -96,6 +104,7 @@ module Solargraph
       def superclass_references
         # @param h [String]
         # @param k [Array<String>]
+        # @sg-ignore https://github.com/castwide/solargraph/pull/1422
         @superclass_references ||= Hash.new { |h, k| h[k] = [] }
       end
 
