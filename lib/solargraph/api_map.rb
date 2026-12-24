@@ -739,7 +739,7 @@ module Solargraph
     def inner_get_methods_from_reference fq_reference_tag, namespace_pin, type, scope, visibility, deep, skip, no_core
       logger.debug { "ApiMap#add_methods_from_reference(type=#{type}) starting" }
 
-      parsed_reference_type = ComplexType.parse(fq_reference_tag).force_rooted
+      parsed_reference_type = ComplexType::UniqueType.parse_single(fq_reference_tag).force_rooted
       # A receiver without type parameters, e.g. a bare +Enumerable+, has
       # nothing to substitute for the reference's generics. Resolving in that
       # case collapses them to +undefined+ and destroys information that callers
