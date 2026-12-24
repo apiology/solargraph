@@ -378,8 +378,6 @@ describe Solargraph::Typedef::Dictionary do
       end
 
       it 'does not resolve Class#new on a bare Class member from a root singleton method' do
-        pending 'https://github.com/castwide/solargraph/pull/1514'
-
         code = %(
           class Beta; end
 
