@@ -99,8 +99,9 @@ module Solargraph
         @path ||= (namespace.empty? ? '' : "#{namespace}::") + name
       end
 
+      # @return [ComplexType::UniqueType]
       def return_type
-        @return_type ||= ComplexType.try_parse((type == :class ? '::Class' : '::Module') + "<::#{path}>")
+        @return_type ||= ComplexType::UniqueType.try_parse_single((type == :class ? '::Class' : '::Module') + "<::#{path}>")
       end
 
       def typify api_map
