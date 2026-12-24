@@ -155,7 +155,7 @@ module Solargraph
             # @sg-ignore Need to add nil check here
             blocktype = if block.links.map(&:class) == [BlockSymbol]
                           # like the bar in foo(&:bar)
-                          block_symbol_call_type(api_map, name_pin.context, block_atypes, locals)
+                          block_symbol_call_type(api_map, block_atypes)
                         else
                           block_call_type(api_map, name_pin, locals)
                         end
@@ -391,24 +391,18 @@ module Solargraph
         end
 
         # @param api_map [ApiMap]
-        # @param context [ComplexType, ComplexType::UniqueType]
-        # @param block_parameter_types [::Array<ComplexType>]
-        # @param locals [::Array<Pin::LocalVariable>]
-        # @return [ComplexType, nil]
-        def block_symbol_call_type api_map, context, block_parameter_types, locals
-          # Ruby's shorthand for sending the passed in method name
-          # to the first yield parameter with no arguments
+        # @param block_parameter_types [::Array<Type>]
+        # @return [Type] what calling the symbol's method on the first
+        #   block parameter returns
+        def block_symbol_call_type api_map, block_parameter_types
           # @sg-ignore Need to add nil check here
           block_symbol_name = block.links.first.word
-          block_symbol_call_path = "#{block_parameter_types.first}##{block_symbol_name}"
-          callee = api_map.get_path_pins(block_symbol_call_path).first
-          return_type = callee&.return_type
-          # @todo: Figure out why we get unresolved generics at
-          #   this point and need to assume method return types
-          #   based on the generic type
-          # @sg-ignore Need to add nil check here
-          return_type ||= api_map.get_path_pins("#{context.subtypes.first}##{block.links.first.word}").first&.return_type
-          return_type || ComplexType::UNDEFINED
+          # For &:name, Ruby calls Symbol#to_proc, which returns a Proc that
+          # calls name on its first parameter and passes the rest as arguments
+          receiver_type = block_parameter_types.first || ComplexType::UNDEFINED
+          receiver_type.call_type(block_symbol_name, api_map) do |self_type, method_pins|
+            ComplexType.union(*method_pins.map { |method_pin| method_pin.return_type.self_to_type(self_type) })
+          end
         end
 
         # @param api_map [ApiMap]
