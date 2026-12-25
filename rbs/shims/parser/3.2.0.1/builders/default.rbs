@@ -185,13 +185,11 @@ module Parser
       # @return [Boolean]
       attr_accessor emit_file_line_as_literals: bool
 
-      private
+      def value: (untyped token) -> untyped
 
-      def value: [T] ([T, Source::Range] token) -> T
+      def string_value: (untyped token) -> String
 
-      def string_value: ([String, Source::Range] token) -> String
-
-      def loc: ([top, Source::Range]? token) -> Source::Range?
+      def loc: (untyped token) -> untyped
     end
   end
 end

@@ -305,8 +305,8 @@ module Solargraph
           exit 1
         end
       end
-      # @sg-ignore Need to add nil check here
-      puts "Scanned #{directory} (#{api_map.pins.length} pins) in #{time.real} seconds."
+      loaded = Solargraph.must(api_map) { "No ApiMap loaded for #{directory}" }
+      puts "Scanned #{directory} (#{loaded.pins.length} pins) in #{time.real} seconds."
     end
 
     desc 'list', 'List the files in the workspace and the total count'

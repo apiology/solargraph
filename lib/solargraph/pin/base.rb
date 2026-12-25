@@ -252,7 +252,7 @@ module Solargraph
         # true and false are different classes and can't be sorted
 
         return true if results.any? { |r| [true, false].include?(r) }
-        return results.first if results.any? { |r| r.is_a? AST::Node }
+        return results.first if results.any?(AST::Node)
         results.min
       rescue StandardError
         warn("Problem handling #{attr} for \n#{inspect}\n and \n#{other.inspect}\n\n#{send(attr).inspect} vs #{other.send(attr).inspect}")
@@ -521,8 +521,7 @@ module Solargraph
       # @param other [Object]
       def == other
         return false unless nearly? other
-        # @sg-ignore Should add more explicit type check on other
-        comments == other.comments && location == other.location
+        other.is_a?(Pin::Base) && comments == other.comments && location == other.location
       end
 
       # The pin's return type.
@@ -808,7 +807,7 @@ module Solargraph
       def compare_docstring_tags docstring1, docstring2
         return false if docstring1.tags.length != docstring2.tags.length
         docstring1.tags.each_index do |i|
-          return false unless compare_tags(docstring1.tags[i], docstring2.tags[i])
+          return false unless compare_tags(docstring1.tags.fetch(i), docstring2.tags.fetch(i))
         end
         true
       end
@@ -819,7 +818,7 @@ module Solargraph
       def compare_directives dir1, dir2
         return false if dir1.length != dir2.length
         dir1.each_index do |i|
-          return false unless compare_tags(dir1[i].tag, dir2[i].tag)
+          return false unless compare_tags(dir1.fetch(i).tag, dir2.fetch(i).tag)
         end
         true
       end

@@ -139,10 +139,9 @@ module Solargraph
           atypes = []
           arguments.each_with_index do |arg, idx|
             param = overload.parameters[idx]
-            if param.nil?
-              match = overload.parameters.any?(&:restarg?)
-              break
-            end
+            match = overload.parameters.any?(&:restarg?) if param.nil?
+            break if param.nil?
+
             arg_name_pin = Pin::ProxyType.anonymous(name_pin.context,
                                                     closure: name_pin.closure,
                                                     gates: name_pin.gates,
@@ -275,9 +274,9 @@ module Solargraph
           factory_parameter = api_map.factory_parameters_for_method(method_pin).find do |factory_param|
             method_pin.parameters.each_with_index.find do |param, index|
               current_argument = arguments[index]
-              next unless current_argument&.literal?
-              # @type [Solargraph::Source::Chain::Literal]
+              next if current_argument.nil? || !current_argument.literal?
               last_link = current_argument.links.last
+              next unless last_link.is_a?(Chain::Literal)
               argument_value = last_link.value
 
               param.name == factory_param.param_name && argument_value == factory_param.value

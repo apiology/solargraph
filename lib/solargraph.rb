@@ -132,11 +132,12 @@ module Solargraph
   # @sg-ignore dynamic call, but both functions behave the same
   # @return [generic<T>]
   def self.with_clean_env(&)
-    if Bundler.respond_to?(:with_original_env)
-      Bundler.with_original_env(&)
-    else
-      Bundler.with_clean_env(&)
-    end
+    meth = if Bundler.respond_to?(:with_original_env)
+             :with_original_env
+           else
+             :with_clean_env
+           end
+    Bundler.send(meth, &)
   end
 end
 
