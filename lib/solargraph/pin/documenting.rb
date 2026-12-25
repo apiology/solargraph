@@ -30,6 +30,10 @@ module Solargraph
     # A module to add the Pin::Base#documentation method.
     #
     module Documenting
+      # @!method docstring
+      #   @abstract
+      #   @return [YARD::Docstring]
+
       # A documentation formatter that either performs Markdown conversion for
       # text, or applies backticks for code blocks.
       #
@@ -89,6 +93,14 @@ module Solargraph
             end
             sections.last.concat l
           end
+          note_tags = docstring.tags(:note)
+          unless note_tags.empty?
+            note_section = DocSection.new(false)
+            text = "Notes:\n"
+            text += note_tags.map { |tag| "* #{tag.text}" }.join("\n")
+            note_section.concat text
+            sections.push note_section
+          end
           sections.map(&:to_s).join.strip
         end
       end
@@ -104,9 +116,9 @@ module Solargraph
       def self.normalize_indentation text
         left = text.lines.map do |line|
           match = line.match(/^ +/)
-          next 0 unless match
-          # @sg-ignore Unresolved call to length on String, nil
-          match[0].length
+          indent = match[0] if match
+          next 0 unless indent
+          indent.length
         end.min
         return text if left.nil? || left.zero?
         text.lines.map { |line| line[left..] }.join

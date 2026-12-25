@@ -15,6 +15,12 @@ module Solargraph
         @gem_names = gem_names
         @pins = pins
       end
+
+      # @return [void]
+      def clear
+        gem_names.clear
+        pins.clear
+      end
     end
   end
 end

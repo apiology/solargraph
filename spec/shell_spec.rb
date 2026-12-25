@@ -65,6 +65,28 @@ describe Solargraph::Shell do
 
         expect(output).to include('Scanned ').and include(' seconds.')
       end
+
+      it 'typifies and probes each pin' do
+        pin = instance_double(Solargraph::Pin::Base, typify: nil, probe: nil)
+        allow(api_map).to receive(:pins).and_return([pin])
+        output = capture_stdout do
+          shell.options = { directory: 'spec/fixtures/workspace' }
+          shell.scan
+        end
+
+        expect(output).to include('(1 pins)')
+      end
+
+      it 'exits when a pin fails to probe' do
+        location = Solargraph::Location.new('foo.rb', Solargraph::Range.from_to(0, 0, 0, 1))
+        pin = Solargraph::Pin::Method.new(name: 'bar', closure: Solargraph::Pin::Namespace.new(name: 'Foo'),
+                                          location: location)
+        allow(pin).to receive(:typify).and_raise(StandardError, 'boom')
+        allow(api_map).to receive(:pins).and_return([pin])
+        shell.options = { directory: 'spec/fixtures/workspace' }
+
+        expect { capture_both { shell.scan } }.to raise_error(SystemExit)
+      end
     end
   end
 
@@ -86,6 +108,23 @@ describe Solargraph::Shell do
         end
 
         expect(output).to include('Typecheck finished in')
+      end
+
+      it 'prints problems in line order' do
+        later = Solargraph::Location.new('Gemfile', Solargraph::Range.from_to(4, 0, 4, 1))
+        earlier = Solargraph::Location.new('Gemfile', Solargraph::Range.from_to(2, 0, 2, 1))
+        allow(type_checker).to receive(:problems).and_return(
+          [Solargraph::TypeChecker::Problem.new(later, 'later'),
+           Solargraph::TypeChecker::Problem.new(earlier, 'earlier')]
+        )
+        output = capture_stdout do
+          shell.options = { level: 'normal', directory: '.' }
+          shell.typecheck('Gemfile')
+        rescue SystemExit
+          nil
+        end
+
+        expect(output).to include("Gemfile:3: earlier\nGemfile:5: later")
       end
     end
   end
@@ -140,7 +179,7 @@ describe Solargraph::Shell do
           shell.cache
         end
 
-        expect(Solargraph::Collection::Gem).to have_received(:load_all).with([metagem], out: anything, rebuild: false)
+        expect(Solargraph::Collection::Gem).to have_received(:load_all).with([metagem], out: anything, plugins: [], rebuild: false)
       end
 
       it 'falls back to every installed gem outside a bundle' do
@@ -156,7 +195,7 @@ describe Solargraph::Shell do
         end
 
         expect(output).to include('Caching abcd343kfk 1.0.0 (abcd343kfk-1.0.0)')
-        expect(Solargraph::Collection::Gem).to have_received(:load_all).with([metagem], out: anything, rebuild: false)
+        expect(Solargraph::Collection::Gem).to have_received(:load_all).with([metagem], out: anything, plugins: [], rebuild: false)
       end
 
       it 'rebuilds core when named alongside a rebuild' do
@@ -194,54 +233,8 @@ describe Solargraph::Shell do
           shell.cache('98765')
         end
 
-        expect(Solargraph::Collection::Gem).to have_received(:load_all).with([metagem], out: anything, rebuild: false)
+        expect(Solargraph::Collection::Gem).to have_received(:load_all).with([metagem], out: anything, plugins: [], rebuild: false)
       end
-    end
-  end
-
-  context 'with a plugin configured in the workspace' do
-    let(:temp_dir) { Dir.mktmpdir }
-    let(:plugin_dir) { Dir.mktmpdir }
-
-    before do
-      File.write(File.join(plugin_dir, 'cache_probe_plugin.rb'), '')
-      File.write(File.join(temp_dir, '.solargraph.yml'), "plugins:\n  - cache_probe_plugin\n")
-      $LOAD_PATH.unshift plugin_dir
-    end
-
-    after do
-      $LOAD_PATH.delete plugin_dir
-      $LOADED_FEATURES.delete_if { |path| path.end_with?('cache_probe_plugin.rb') }
-      Solargraph::CacheDir.plugins.delete 'cache_probe_plugin'
-      Solargraph::CacheDir.plugin_requires.delete 'cache_probe_plugin'
-      FileUtils.rm_rf plugin_dir
-      FileUtils.rm_rf temp_dir
-    end
-
-    it 'loads the plugin before caching' do
-      capture_both { described_class.new([], directory: temp_dir).cache('nonexistentgem8675309') }
-      expect($LOADED_FEATURES).to include(end_with('cache_probe_plugin.rb'))
-    end
-
-    it 'loads the plugin before uncaching' do
-      capture_both { described_class.new([], directory: temp_dir).uncache('nonexistentgem8675309') }
-      expect($LOADED_FEATURES).to include(end_with('cache_probe_plugin.rb'))
-    end
-
-    it 'loads the plugins it is given instead of the configured ones' do
-      capture_both { described_class.new([], directory: temp_dir, plugins: '').cache('nonexistentgem8675309') }
-      expect($LOADED_FEATURES).not_to include(end_with('cache_probe_plugin.rb'))
-    end
-
-    it 'loads and records the plugins it is given' do
-      capture_both { described_class.new([], directory: temp_dir, plugins: 'cache_probe_plugin').cache('nonexistentgem8675309') }
-      expect(Solargraph::CacheDir.plugin_requires).to include('cache_probe_plugin')
-    end
-
-    it 'warns about a plugin it cannot load' do
-      allow(Solargraph.logger).to receive(:warn)
-      capture_both { described_class.new([], directory: temp_dir, plugins: 'missing_probe_plugin').cache('nonexistentgem8675309') }
-      expect(Solargraph.logger).to have_received(:warn).with("Failed to load plugin 'missing_probe_plugin'")
     end
   end
 

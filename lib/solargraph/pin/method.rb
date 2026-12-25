@@ -235,11 +235,11 @@ module Solargraph
         # This property is not cached in an instance variable because it can
         # change when pins get proxied.
         detail = String.new
+        first_signature = signatures.first
         detail += if signatures.length > 1
                     '(*) '
-                  else
-                    # @sg-ignore https://github.com/castwide/solargraph/pull/1494
-                    "(#{signatures.first.parameters.map(&:full).join(', ')}) " unless signatures.first.parameters.empty?
+                  elsif first_signature && !first_signature.parameters.empty?
+                    "(#{first_signature.parameters.map(&:full).join(', ')}) "
                   end.to_s
         unless return_type.undefined?
           detail += "=#{if probed?
@@ -276,7 +276,7 @@ module Solargraph
         return nil if signatures.empty?
 
         # @sg-ignore https://github.com/castwide/solargraph/pull/1258
-        #   empty? guards need https://github.com/apiology/solargraph/tree/narrow-first-last-after-empty-guard on top
+        #   https://github.com/apiology/solargraph/pull/175
         rbs = "def #{name}: #{signatures.first.to_rbs}"
         # @sg-ignore https://github.com/castwide/solargraph/pull/1258
         #   empty? guards need https://github.com/apiology/solargraph/tree/narrow-first-last-after-empty-guard on top

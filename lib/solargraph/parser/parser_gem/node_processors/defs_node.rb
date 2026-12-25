@@ -25,6 +25,9 @@ module Solargraph
             pins.push Solargraph::Pin::Method.new(
               location: loc,
               closure: closure,
+              # self is the binder, which differs from the closure
+              # inside class_eval
+              context: closure.binder,
               name: method_name.to_s,
               comments: comments_for(node),
               scope: :class,

@@ -36,6 +36,8 @@ module Solargraph
       @stopped = false
       # @type [Thread, nil]
       @cache_thread = nil
+      @mutex = Mutex.new
+      @api_map_mutex = Mutex.new
     end
 
     def inspect
@@ -299,7 +301,7 @@ module Solargraph
         # HACK: for language clients that exclude special characters from the start of variable names
         if strip && (match = cursor.word.match(/^[^a-z0-9_]+/i))
           found.map! do |loc|
-            # @sg-ignore Wrong argument type for Solargraph::Range.from_to: c1 expected Integer, received BigDecimal; Unresolved call to []
+            # @sg-ignore https://github.com/castwide/solargraph/pull/1338
             Solargraph::Location.new(loc.filename, Solargraph::Range.from_to(loc.range.start.line, loc.range.start.column + match[0].length, loc.range.ending.line, loc.range.ending.column))
           end
         end
@@ -499,10 +501,14 @@ module Solargraph
     # @return [SourceMap, Boolean]
     def next_map
       return false if mapped?
-      src = workspace.sources.find { |s| !source_map_hash.key?(s.filename) }
-      return false if src.nil?
-      Logging.logger.debug "Mapping #{src.filename}"
-      mutex.synchronize { source_map_hash[src.filename!] = Solargraph::SourceMap.map(src) }
+      mutex.synchronize do
+        # maybe_map stores under this lock too, so a map of newer text for the
+        # same file is never overwritten with a map of the text picked here
+        src = workspace.sources.find { |s| !source_map_hash.key?(s.filename) }
+        return false if src.nil?
+        Logging.logger.debug "Mapping #{src.filename}"
+        source_map_hash[src.filename!] = Solargraph::SourceMap.map(src)
+      end
     end
 
     # @return [self]
@@ -547,13 +553,11 @@ module Solargraph
     end
 
     # @return [Thread::Mutex]
-    def mutex
-      @mutex ||= Mutex.new
-    end
+    attr_reader :mutex
 
     # @return [ApiMap]
     def api_map
-      @api_map ||= Solargraph::ApiMap.new
+      @api_map_mutex.synchronize { @api_map ||= Solargraph::ApiMap.new }
     end
 
     # Get the source for an open file or create a new source if the file
@@ -565,7 +569,6 @@ module Solargraph
     # @param filename [String]
     # @return [Solargraph::Source]
     # @sg-ignore https://github.com/castwide/solargraph/pull/1258
-    #   pure calls need https://github.com/apiology/solargraph/tree/narrow-pure-rbs-calls on top
     def read filename
       return @current if @current && @current.filename == filename
       raise FileNotFoundError, "File not found: #{filename}" unless workspace.has_file?(filename)
@@ -586,7 +589,8 @@ module Solargraph
     def maybe_map source
       return unless source
       return unless @current == source || workspace.has_file?(source.filename)
-      source_map_hash[source.filename!] = Solargraph::SourceMap.map(source)
+      map = Solargraph::SourceMap.map(source)
+      mutex.synchronize { source_map_hash[source.filename!] = map }
     end
 
     # @return [Set<Metagem>]
@@ -608,9 +612,6 @@ module Solargraph
         report_cache_progress spec.name, pending
 
         cmd = [workspace.command_path, 'cache', spec.name]
-        # Load the plugins this process has, not the workspace's
-        # configured ones, so the cache lands in the gem_dir read here.
-        cmd.push("--plugins=#{CacheDir.plugin_requires.join(File::PATH_SEPARATOR)}")
         cmd.push('--directory', workspace.directory) if workspace.directory
         begin
           _o, e, s = Open3.capture3(*cmd)
@@ -679,9 +680,8 @@ module Solargraph
 
     # @return [void]
     def sync_catalog
-      return if @sync_count.zero?
-
       mutex.synchronize do
+        return if @sync_count.zero?
         logger.info "Cataloging #{workspace.directory.empty? ? 'generic workspace' : workspace.directory}"
         source_map_hash.each_value { |map| find_external_requires(map) }
         api_map.catalog bench

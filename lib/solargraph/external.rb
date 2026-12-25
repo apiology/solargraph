@@ -21,6 +21,11 @@ module Solargraph
     # @param extra_gem_names [Array<String>]
     def initialize directory, requires, extra_gem_names = []
       @repo = Repo.new(directory)
+      @plugins = if directory
+                   Workspace::Config.new(directory).plugins
+                 else
+                   []
+                 end
       @directory = directory
       @requires = requires
       @extra_gem_names = extra_gem_names
@@ -96,7 +101,7 @@ module Solargraph
     end
 
     def cache_changed?
-      unloaded_gems.any? { |gem| Collection::Gem.cached?(gem) }
+      unloaded_gems.any? { |gem| Collection::Gem.cached?(gem, @plugins) }
     end
 
     # @return [void]
@@ -159,13 +164,15 @@ module Solargraph
     def process_gem metagem
       return if loaded_gems.include?(metagem) || unloaded_gems.include?(metagem)
 
-      if metagem.cacheable? && !Collection::Gem.cached?(metagem)
+      if metagem.cacheable? && !Collection::Gem.cached?(metagem, @plugins)
         unloaded_gems.add metagem
       else
         loaded_gems.add metagem
-        base_pins = Collection::Gem.load(metagem)
+        base_pins = Collection::Gem.load(metagem, @plugins)
         rbsc_pins = rbs_collection.load(metagem)
-        if rbsc_pins.empty?
+        if rbsc_pins.empty? && RbsMap::Stdlib.has?(metagem.name)
+          pins.concat stdlib_combined_pins(metagem, base_pins)
+        elsif rbsc_pins.empty?
           pins.concat base_pins
         else
           pins.concat RbsMap::Helpers.combine(base_pins, rbsc_pins)
@@ -178,6 +185,23 @@ module Solargraph
                  end
       end
       load_dependencies metagem
+    end
+
+    # A default gem (e.g., benchmark) is typed by stdlib RBS rather than by
+    # its own sig/ or the RBS collection, so combine its source pins with
+    # those signatures. Leave out the stdlib-only pins if a require already
+    # loaded them.
+    #
+    # @param metagem [Metagem]
+    # @param base_pins [Array<Pin::Base>]
+    # @return [Array<Pin::Base>]
+    def stdlib_combined_pins metagem, base_pins
+      stdlib_pins = Collection::Stdlib.load(metagem.name)
+      combined = RbsMap::Helpers.combine(base_pins, stdlib_pins)
+      return combined if loaded_stdlibs.add?(metagem.name)
+
+      # combine returns the base pins, combined, ahead of the stdlib-only ones
+      combined.first(base_pins.length)
     end
 
     # @param parent [Metagem]

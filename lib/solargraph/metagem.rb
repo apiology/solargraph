@@ -10,7 +10,7 @@ module Solargraph
     # @return [String]
     attr_reader :full_path
 
-    # @return [String]
+    # @return [String, nil]
     attr_reader :spec_file
 
     # @return [String]
@@ -25,23 +25,24 @@ module Solargraph
     # @return [Array<String>]
     attr_reader :dependencies
 
-    # @return [String]
+    # @todo strong typecheck misses nil from an ivar initialize does not always set
+    # @return [String, nil]
     attr_reader :cache_name
 
     # @param name [String]
     # @param full_path [String]
-    # @param spec_file [String]
+    # @param spec_file [String, nil]
     # @param source [String]
     # @param version [String]
-    # @param require_paths [Array<String>]
     # @param dependencies [Array<String>]
-    def initialize name:, full_path:, spec_file:, source:, version:, require_paths:, dependencies:
+    # @param require_paths [Array<String>, nil]
+    def initialize name:, full_path:, spec_file:, source:, version:, dependencies:, require_paths: nil
       @name = name
       @full_path = full_path
       @spec_file = spec_file
       @source = source
       @version = version
-      @require_paths = require_paths
+      @require_paths = require_paths || Metagem.parse_require_paths(spec_file)
       @dependencies = dependencies
       # @todo Possible change to cache names to make them more specific to sources
       # @cache_name = "#{File.basename(full_path)}__#{source.gsub(/[^a-z0-9\-_]/i, '_')}" unless source.end_with?('Path')
@@ -58,11 +59,6 @@ module Solargraph
       require_paths.any? do |req|
         File.file?(File.join(full_path, req, "#{path}.rb"))
       end
-    end
-
-    # @return [Gem::Specification, nil]
-    def to_specification
-      Gem::Specification.load(spec_file)
     end
 
     alias full_gem_path full_path
@@ -84,6 +80,31 @@ module Solargraph
                   version: gem.version.to_s,
                   require_paths: gem.require_paths,
                   dependencies: gem.runtime_dependencies.map(&:name))
+    end
+
+    # @param spec_file [String, nil]
+    # @return [Array<String>]
+    def self.parse_require_paths spec_file
+      return ['lib'] unless spec_file && File.file?(spec_file)
+
+      source = Solargraph::Source.load(spec_file)
+      node = Parser::NodeMethods.call_nodes_from(source.node)
+                                .flatten
+                                # @sg-ignore Array#flatten returns a bare Array
+                                .find { |node| node.children[1] == :require_paths= }
+      # @sg-ignore Array#flatten returns a bare Array
+      return ['lib'] unless node && node.children[2]&.type == :array
+
+      # Installed gemspecs write each path as `"lib".freeze`
+      # @sg-ignore Array#flatten returns a bare Array
+      elems = node.children[2].children.map do |elem|
+        elem.type == :send && elem.children[1] == :freeze ? elem.children[0] : elem
+      end
+      # @sg-ignore Array#flatten returns a bare Array
+      return ['lib'] unless elems.all? { |elem| elem&.type == :str }
+
+      # @sg-ignore Array#flatten returns a bare Array
+      elems.map { |elem| elem.children[0] }
     end
   end
 end

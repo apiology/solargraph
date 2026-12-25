@@ -26,7 +26,7 @@ describe Solargraph::Collection::Gem do
 
       described_class.load_all([metagem, metagem])
 
-      expect(described_class).to have_received(:load).with(metagem).twice
+      expect(described_class).to have_received(:load).with(metagem, []).twice
     end
 
     it 'rebuilds from scratch when asked' do
@@ -35,7 +35,7 @@ describe Solargraph::Collection::Gem do
 
       described_class.load_all([metagem], rebuild: true)
 
-      expect(described_class).to have_received(:uncache).with(metagem)
+      expect(described_class).to have_received(:uncache).with(metagem, [])
     end
 
     it 'reports how long a slow batch took' do
@@ -75,6 +75,14 @@ describe Solargraph::Collection::Gem do
       expect { described_class.load_all([metagem]) }.to raise_error(RuntimeError, 'boom')
 
       expect(pools.map(&:running?)).to eq([false])
+    end
+
+    it 'raises the first failing gem error, as a serial loop would' do
+      second = instance_double(Solargraph::Metagem, name: 'second', version: '1.0.0')
+      allow(described_class).to receive(:load).with(metagem, []).and_raise(ArgumentError, 'first')
+      allow(described_class).to receive(:load).with(second, []).and_raise(RuntimeError, 'second')
+
+      expect { described_class.load_all([metagem, second]) }.to raise_error(ArgumentError, 'first')
     end
   end
 

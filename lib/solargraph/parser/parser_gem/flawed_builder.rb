@@ -7,9 +7,8 @@ module Solargraph
       # issues in literal strings.
       #
       class FlawedBuilder < ::Parser::Builders::Default
-        # @param token [::Parser::AST::Node]
+        # @param token [Array(String, ::Parser::Source::Range)]
         # @return [String]
-        # @sg-ignore Solargraph::Parser::ParserGem::FlawedBuilder#string_value return type could not be inferred
         def string_value token
           value(token)
         end

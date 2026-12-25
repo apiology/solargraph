@@ -4,9 +4,7 @@ require 'tmpdir'
 require 'yard'
 require 'timeout'
 
-# run these in order so we don't uncache backport right when we
-# need it before
-describe Solargraph::Library, order: :defined do
+describe Solargraph::Library do
   let(:filename) { "file#{rand(1000)}.rb" }
 
   it 'does not open created files in the workspace' do
@@ -37,7 +35,7 @@ describe Solargraph::Library, order: :defined do
 
   context 'with a require from a not-yet-cached external gem' do
     before do
-      metagem = Solargraph::Metagem.from_specification(Gem::Specification.find_by_name('backport'))
+      metagem = Solargraph::Metagem.from_specification(Gem::Specification.find_by_name('hashdiff'))
       Solargraph::Collection::Gem.uncache(metagem)
     end
 
@@ -45,27 +43,24 @@ describe Solargraph::Library, order: :defined do
       library = described_class.new(Solargraph::Workspace.new(PROJECT_DIRECTORY,
                                                               Solargraph::Workspace::Config.new))
       library.attach Solargraph::Source.load_string(%(
-        require 'backport'
+        require 'hashdiff'
 
-        # @param adapter [Backport::Adapter]
-        def foo(adapter)
-          adapter.remo
-        end
+        Hashdiff.dif
       ), filename, 0)
       Timeout.timeout 60 do
         # give Solargraph time to cache the gem
-        while (completion = library.completions_at(filename, 5, 19)).pins.empty?
+        while (completion = library.completions_at(filename, 3, 20)).pins.empty?
           expect(library.send(:cache_errors)).to be_empty
           sleep 0.25
         end
         expect(completion).to be_a(Solargraph::SourceMap::Completion)
-        expect(completion.pins.map(&:name)).to include('remote')
+        expect(completion.pins.map(&:name)).to include('diff')
       end
     end
   end
 
   context 'with a require from a gem whose yardoc another process has locked' do
-    let(:metagem) { Solargraph::Metagem.from_specification(Gem::Specification.find_by_name('backport')) }
+    let(:metagem) { Solargraph::Metagem.from_specification(Gem::Specification.find_by_name('hashdiff')) }
     let(:lock_file) { File.join(Solargraph::Yardoc.path_for(metagem), 'processing') }
 
     before do
@@ -82,16 +77,13 @@ describe Solargraph::Library, order: :defined do
       library = described_class.new(Solargraph::Workspace.new(Dir.pwd,
                                                               Solargraph::Workspace::Config.new))
       library.attach Solargraph::Source.load_string(%(
-        require 'backport'
+        require 'hashdiff'
 
-        # @param adapter [Backport::Adapter]
-        def foo(adapter)
-          adapter.remo
-        end
+        Hashdiff.dif
       ), 'file.rb', 0)
       Timeout.timeout 60 do
-        sleep 0.25 while (completion = library.completions_at('file.rb', 5, 19)).pins.empty?
-        expect(completion.pins.map(&:name)).to include('remote')
+        sleep 0.25 while (completion = library.completions_at('file.rb', 3, 20)).pins.empty?
+        expect(completion.pins.map(&:name)).to include('diff')
       end
     end
   end
@@ -99,7 +91,8 @@ describe Solargraph::Library, order: :defined do
   context 'with a require from an already-cached external gem' do
     before do
       metagem = Solargraph::Metagem.from_specification(Gem::Specification.find_by_name('backport'))
-      Solargraph::Collection::Gem.load(metagem) unless Solargraph::Collection::Gem.cached?(metagem)
+      plugins = Solargraph::Workspace::Config.new(PROJECT_DIRECTORY).plugins
+      Solargraph::Collection::Gem.load(metagem, plugins) unless Solargraph::Collection::Gem.cached?(metagem, plugins)
     end
 
     it 'returns a Completion' do
@@ -188,6 +181,40 @@ describe Solargraph::Library, order: :defined do
     end
   end
 
+  it 'keeps the map create_from_disk makes while next_map maps the old text' do
+    Dir.mktmpdir do |dir|
+      file = File.join(dir, 'foo.rb')
+      File.write file, 'class Foo; end'
+      library = described_class.load(dir)
+      mapping_old_text = Queue.new
+      mapped_new_text = Queue.new
+      release = Queue.new
+      allow(Solargraph::SourceMap).to receive(:map).and_wrap_original do |original, source|
+        if source.code == 'class Foo; end'
+          mapping_old_text << true
+          release.pop
+        end
+        map = original.call(source)
+        mapped_new_text << true if source.code == 'class FooBar; end'
+        map
+      end
+
+      # Hold next_map in the middle of mapping the text it loaded, as
+      # Host#library_map's thread can be when the file changes on disk
+      mapper = Thread.new { library.next_map }
+      mapping_old_text.pop
+      File.write file, 'class FooBar; end'
+      creator = Thread.new { library.create_from_disk(file) }
+      mapped_new_text.pop
+      # Let create_from_disk store its map, or wait for next_map
+      Thread.pass until creator.stop?
+      release << true
+      [mapper, creator].each { |thread| Timeout.timeout(10) { thread.join } }
+
+      expect(library.source_map_hash.fetch(file).source.code).to eq('class FooBar; end')
+    end
+  end
+
   it 'ignores non-mergeable files in create_from_disk' do
     Dir.mktmpdir do |dir|
       library = described_class.load(dir)
@@ -214,7 +241,7 @@ describe Solargraph::Library, order: :defined do
   it 'diagnoses using all reporters' do
     directory = ''
     config = instance_double(Solargraph::Workspace::Config)
-    allow(config).to receive_messages(require_plugins: nil, required: [], reporters: ['all!'], type_checker_rules: {})
+    allow(config).to receive_messages(plugins: [], required: [], reporters: ['all!'], type_checker_rules: {})
     workspace = Solargraph::Workspace.new directory, config
     library = described_class.new workspace
     # keep this from syncing a bunch of bundle gems in background
@@ -229,7 +256,7 @@ describe Solargraph::Library, order: :defined do
 
   it 'rejects a diagnostics reporter entry with no name' do
     config = instance_double(Solargraph::Workspace::Config)
-    allow(config).to receive_messages(require_plugins: nil, required: [], reporters: [':'])
+    allow(config).to receive_messages(plugins: [], required: [], reporters: [':'])
     workspace = Solargraph::Workspace.new '', config
     library = described_class.new workspace
     library.attach Solargraph::Source.load_string('puts 1', 'file.rb', 0)
@@ -252,6 +279,19 @@ describe Solargraph::Library, order: :defined do
     expect(pins.length).to eq(2)
     expect(pins.map(&:path)).to include('Foo')
     expect(pins.map(&:path)).to include('Foo#bar')
+  end
+
+  it 'makes one ApiMap when two threads ask at once' do
+    library = described_class.new
+    # Slow construction so both threads are inside it together
+    allow(Solargraph::ApiMap).to receive(:new).and_wrap_original do |original, *args|
+      sleep 0.2
+      original.call(*args)
+    end
+
+    made = Array.new(2) { Thread.new { library.send(:api_map) } }.map(&:value)
+
+    expect(made.uniq(&:object_id).length).to eq(1)
   end
 
   describe '#references_from' do
@@ -429,6 +469,23 @@ describe Solargraph::Library, order: :defined do
       library.catalog
       locs = library.references_from('test.rb', 3, 15)
       expect(locs.map { |loc| loc.range.start.line }).to eq([1, 3])
+    end
+
+    it 'returns no references from a Class#new call with an implicit receiver' do
+      workspace = Solargraph::Workspace.new('*')
+      library = described_class.new(workspace)
+      source = Solargraph::Source.load_string(%(
+        class Class
+          def build
+            new
+          end
+        end
+        Class.new
+      ), 'test.rb')
+      library.merge source
+      library.catalog
+      locs = library.references_from('test.rb', 3, 13)
+      expect(locs).to be_empty
     end
 
     it 'searches the core for queries' do
@@ -835,6 +892,135 @@ describe Solargraph::Library, order: :defined do
       join_cache_threads
 
       expect(library.cache_progress).to be_nil
+    end
+  end
+
+  describe '#definitions_at on a variable' do
+    let(:library) { described_class.new }
+
+    # @param code [String]
+    # @param line [Integer]
+    # @param column [Integer]
+    # @return [Array<Array(Integer, Integer)>] the start line and column of each definition
+    def definition_starts code, line, column
+      library.attach Solargraph::Source.load_string(code, 'test.rb')
+      library.definitions_at('test.rb', line, column).map { |pin| [pin.location.range.start.line, pin.location.range.start.character] }
+    end
+
+    it 'lists every assignment of an instance variable in the class, by file and line' do
+      starts = definition_starts(<<~RUBY_CODE, 14, 4)
+        class Foo
+          def create
+            @post = 1
+          end
+
+          def set_post
+            @post = 2
+          end
+
+          def new
+            @post = 3
+          end
+
+          def show
+            @post
+          end
+        end
+      RUBY_CODE
+      expect(starts).to eq([[2, 4], [6, 4], [10, 4]])
+    end
+
+    it 'lists a local assigned in both branches of an if' do
+      starts = definition_starts(<<~RUBY_CODE, 6, 2)
+        def foo
+          if rand
+            x = 1
+          else
+            x = 'one'
+          end
+          x
+        end
+      RUBY_CODE
+      expect(starts).to eq([[2, 4], [4, 4]])
+    end
+
+    it 'jumps straight to a single assignment' do
+      starts = definition_starts(<<~RUBY_CODE, 2, 2)
+        def foo
+          x = 1
+          x
+        end
+      RUBY_CODE
+      expect(starts).to eq([[1, 2]])
+    end
+
+    it 'leaves out an assignment not visible at the cursor' do
+      starts = definition_starts(<<~RUBY_CODE, 6, 2)
+        def foo
+          x = 1
+        end
+
+        def bar
+          x = 2
+          x
+        end
+      RUBY_CODE
+      expect(starts).to eq([[5, 2]])
+    end
+
+    context 'with a pin that stands for several definitions' do
+      # The convention adds an `@origin` to Foo#show in test.rb whose definitions
+      # are assignments in other.rb, the way solargraph-rails copies a controller's
+      # ivars into its views:
+      #
+      #   # other.rb
+      #   line 3:   @origin = 'a'   (column 2)
+      #   line 9: @origin = 'b'     (column 0, listed twice to check it is deduplicated)
+      #
+      #   # test.rb
+      #   class Foo
+      #     def show
+      #       @origin   # go to definition lists other.rb:3 and other.rb:9
+      #     end
+      #   end
+      let(:convention) do
+        Class.new(Solargraph::Convention::Base) do
+          def local source_map
+            return Solargraph::Environ.new unless source_map.filename == 'test.rb'
+
+            origin = Class.new(Solargraph::Pin::InstanceVariable) do
+              def definition_locations
+                [[9, 0], [3, 2], [9, 0]].map do |line, column|
+                  Solargraph::Location.new('other.rb', Solargraph::Range.from_to(line, column, line, column + 6))
+                end
+              end
+            end
+            show = Solargraph::Pin::Method.new(name: 'show', closure: Solargraph::Pin::Namespace.new(name: 'Foo'),
+                                               scope: :instance, source: :spec)
+            Solargraph::Environ.new(pins: [
+                                      origin.new(name: '@origin', closure: show, source: :spec,
+                                                 location: Solargraph::Location.new('test.rb', Solargraph::Range.from_to(0, 0, 0, 3)),
+                                                 return_type: Solargraph::ComplexType.parse('String'))
+                                    ])
+          end
+        end
+      end
+
+      before { Solargraph::Convention.register convention }
+
+      after { Solargraph::Convention.unregister convention }
+
+      it 'lists each of its locations' do
+        library.attach Solargraph::Source.load_string(<<~RUBY_CODE, 'test.rb')
+          class Foo
+            def show
+              @origin
+            end
+          end
+        RUBY_CODE
+        locations = library.definitions_at('test.rb', 2, 4).map(&:location)
+        expect(locations.map { |loc| [loc.filename, loc.range.start.line] }).to eq([['other.rb', 3], ['other.rb', 9]])
+      end
     end
   end
 end
