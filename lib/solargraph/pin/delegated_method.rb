@@ -78,13 +78,14 @@ module Solargraph
       #   does not match inferred type nil, false for
       #   Solargraph::Pin::DelegatedMethod#resolve_method
       def resolve_method api_map
-        chain = @receiver_chain
-        return if @resolved_method || chain.nil?
+        return if @resolved_method
 
-        resolver = chain.define(api_map, self, []).first
+        # @sg-ignore Need to add nil check here
+        resolver = @receiver_chain.define(api_map, self, []).first
 
         unless resolver
-          Solargraph.logger.warn "Delegated receiver for #{path} was resolved to nil from `#{print_chain(chain)}'"
+          # @sg-ignore Need to add nil check here
+          Solargraph.logger.warn "Delegated receiver for #{path} was resolved to nil from `#{print_chain(@receiver_chain)}'"
           return
         end
 
@@ -95,7 +96,8 @@ module Solargraph
         return if receiver_type.undefined?
 
         receiver_path, method_scope =
-          if chain.constant?
+          # @sg-ignore Need to add nil check here
+          if @receiver_chain.constant?
             # HACK: the `return_type` of a constant is Class<Whatever>, but looking up a method expects
             # the arguments `"Whatever"` and `scope: :class`.
             # @sg-ignore Need to add nil check here

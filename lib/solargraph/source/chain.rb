@@ -334,7 +334,7 @@ module Solargraph
 
       protected
 
-      # @sg-ignore Fix "Not enough arguments to Module#protected"
+      # @sg-ignore https://github.com/castwide/solargraph/pull/1240
       def equality_fields
         [links, node]
       end
