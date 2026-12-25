@@ -364,11 +364,6 @@ Style/OptionalBooleanParameter:
   Enabled: false
 
 # This cop supports unsafe autocorrection (--autocorrect-all).
-Style/PredicateWithKind:
-  Exclude:
-    - 'lib/solargraph/pin/base.rb'
-
-# This cop supports unsafe autocorrection (--autocorrect-all).
 # Configuration parameters: Methods.
 Style/RedundantArgument:
   Exclude:

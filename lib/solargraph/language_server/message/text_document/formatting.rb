@@ -10,6 +10,11 @@ module Solargraph
         class Formatting < Base
           include Solargraph::Diagnostics::RubocopHelpers
 
+          # Defined at runtime by #formatter_class, once RuboCop is loaded.
+          #
+          # @!parse
+          #   class BlankRubocopFormatter < ::RuboCop::Formatter::BaseFormatter; end
+
           def process
             file_uri = params['textDocument']['uri']
             config = config_for(file_uri)

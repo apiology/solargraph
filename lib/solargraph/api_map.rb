@@ -254,8 +254,11 @@ module Solargraph
         return api_map
       end
 
+      workspace = api_map.workspace
+      raise 'ApiMap.load did not catalog a workspace' unless workspace
+
       metagems.each { |metagem| out&.puts "Caching gem #{metagem.name} (#{metagem.cache_name})" }
-      Collection::Gem.load_all metagems, out: out, plugins: api_map.workspace.config.plugins
+      Collection::Gem.load_all metagems, out: out, plugins: workspace.config.plugins
       load(directory, loose_unions: loose_unions)
     end
 
@@ -629,8 +632,9 @@ module Solargraph
                 else
                   get_methods(rooted_tag, scope: scope, visibility: visibility).select { |p| p.name == name }
                 end
-      methods = erase_generics(namespace_pin, rooted_type, methods) unless preserve_generics
-      methods
+      return methods if preserve_generics || !namespace_pin.is_a?(Pin::Namespace)
+
+      erase_generics(namespace_pin, rooted_type, methods)
     end
 
     # Get an array of all suggestions that match the specified path.

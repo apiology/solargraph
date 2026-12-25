@@ -65,6 +65,28 @@ describe Solargraph::Shell do
 
         expect(output).to include('Scanned ').and include(' seconds.')
       end
+
+      it 'typifies and probes each pin' do
+        pin = instance_double(Solargraph::Pin::Base, typify: nil, probe: nil)
+        allow(api_map).to receive(:pins).and_return([pin])
+        output = capture_stdout do
+          shell.options = { directory: 'spec/fixtures/workspace' }
+          shell.scan
+        end
+
+        expect(output).to include('(1 pins)')
+      end
+
+      it 'exits when a pin fails to probe' do
+        location = Solargraph::Location.new('foo.rb', Solargraph::Range.from_to(0, 0, 0, 1))
+        pin = Solargraph::Pin::Method.new(name: 'bar', closure: Solargraph::Pin::Namespace.new(name: 'Foo'),
+                                          location: location)
+        allow(pin).to receive(:typify).and_raise(StandardError, 'boom')
+        allow(api_map).to receive(:pins).and_return([pin])
+        shell.options = { directory: 'spec/fixtures/workspace' }
+
+        expect { capture_both { shell.scan } }.to raise_error(SystemExit)
+      end
     end
   end
 
@@ -86,6 +108,23 @@ describe Solargraph::Shell do
         end
 
         expect(output).to include('Typecheck finished in')
+      end
+
+      it 'prints problems in line order' do
+        later = Solargraph::Location.new('Gemfile', Solargraph::Range.from_to(4, 0, 4, 1))
+        earlier = Solargraph::Location.new('Gemfile', Solargraph::Range.from_to(2, 0, 2, 1))
+        allow(type_checker).to receive(:problems).and_return(
+          [Solargraph::TypeChecker::Problem.new(later, 'later'),
+           Solargraph::TypeChecker::Problem.new(earlier, 'earlier')]
+        )
+        output = capture_stdout do
+          shell.options = { level: 'normal', directory: '.' }
+          shell.typecheck('Gemfile')
+        rescue SystemExit
+          nil
+        end
+
+        expect(output).to include("Gemfile:3: earlier\nGemfile:5: later")
       end
     end
   end
