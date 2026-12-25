@@ -106,6 +106,7 @@ module Solargraph
       nil
     end
 
+    # @return [void]
     def build_from_bundler_definition
       @metagems = Bundler.definition.specs.map do |spec|
         Metagem.from_specification(spec)
@@ -113,6 +114,7 @@ module Solargraph
       groups = Bundler.definition.groups.to_h do |group|
         [group, Bundler.definition.specs_for([group]).map(&:name)]
       end
+      # @sg-ignore Need to resolve @generic T from a block's yieldreturn
       @bundled_group_map = groups.transform_values { |names| names.map { |name| bundled_metagem_name_map[name] } }
     end
 

@@ -25,7 +25,8 @@ module Solargraph
     # @return [Array<String>]
     attr_reader :dependencies
 
-    # @return [String]
+    # @todo strong typecheck misses nil from an ivar initialize does not always set
+    # @return [String, nil]
     attr_reader :cache_name
 
     # @param name [String]
@@ -81,7 +82,7 @@ module Solargraph
                   dependencies: gem.runtime_dependencies.map(&:name))
     end
 
-    # @parse [String, nil]
+    # @param spec_file [String, nil]
     # @return [Array<String>]
     def self.parse_require_paths spec_file
       return ['lib'] unless spec_file && File.file?(spec_file)
@@ -89,6 +90,7 @@ module Solargraph
       source = Solargraph::Source.load(spec_file)
       node = Parser::NodeMethods.call_nodes_from(source.node)
                                 .flatten
+                                # @sg-ignore Array#flatten returns a bare Array
                                 .find { |node| node.children[1] == :require_paths= }
       # @sg-ignore Array#flatten returns a bare Array
       return ['lib'] unless node && node.children[2]&.type == :array

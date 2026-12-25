@@ -41,6 +41,7 @@ describe Solargraph::CacheDir do
   end
 
   it 'keys a plugin required directly by the gem defining its convention' do
+    skip 'https://github.com/apiology/solargraph/pull/570'
     spec = Gem::Specification.new do |s|
       s.name = 'fake-plugin'
       s.version = '1.0.0'

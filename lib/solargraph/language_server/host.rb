@@ -105,7 +105,7 @@ module Solargraph
             message.process unless cancel?(request['id'])
           rescue StandardError => e
             logger.warn "Error processing request: [#{e.class}] #{e.message}"
-            # @sg-ignore Should better support meaning of '&' in RBS
+            # @sg-ignore https://github.com/apiology/solargraph/pull/176
             logger.warn e.backtrace.join("\n")
             message.set_error Solargraph::LanguageServer::ErrorCodes::INTERNAL_ERROR, "[#{e.class}] #{e.message}"
           end
@@ -113,7 +113,6 @@ module Solargraph
         elsif request['id']
           if requests[request['id']]
             # @sg-ignore https://github.com/castwide/solargraph/pull/1258
-            #   pure calls need https://github.com/apiology/solargraph/tree/narrow-pure-rbs-calls on top
             requests[request['id']].process(request['result'])
             requests.delete request['id']
           else
@@ -732,10 +731,8 @@ module Solargraph
 
       # @return [Boolean]
       # @sg-ignore https://github.com/castwide/solargraph/pull/1258
-      #   pure calls need https://github.com/apiology/solargraph/tree/narrow-pure-rbs-calls on top
       def client_supports_progress?
         # @sg-ignore https://github.com/castwide/solargraph/pull/1258
-        #   pure calls need https://github.com/apiology/solargraph/tree/narrow-pure-rbs-calls on top
         client_capabilities['window'] && client_capabilities['window']['workDoneProgress']
       end
 
@@ -837,7 +834,7 @@ module Solargraph
         # @sg-ignore Unresolved call to length on Array<Diff::LCS::Change>, nil
         return change if diffs.empty? || diffs.length > 1 || diffs.first.length > 1
         # @sg-ignore https://github.com/castwide/solargraph/pull/1258
-        #   empty? guards need https://github.com/apiology/solargraph/tree/narrow-first-last-after-empty-guard on top
+        #   https://github.com/apiology/solargraph/pull/175
         # @type [Diff::LCS::Change]
         diff = diffs.first.first
         return change unless diff.adding? && ['.', ':', '(', ',', ' '].include?(diff.element)
@@ -920,10 +917,8 @@ module Solargraph
 
       # @return [Boolean]
       # @sg-ignore https://github.com/castwide/solargraph/pull/1258
-      #   pure calls need https://github.com/apiology/solargraph/tree/narrow-pure-rbs-calls on top
       def prepare_rename?
         # @sg-ignore https://github.com/castwide/solargraph/pull/1258
-        #   pure calls need https://github.com/apiology/solargraph/tree/narrow-pure-rbs-calls on top
         client_capabilities['rename'] && client_capabilities['rename']['prepareSupport']
       end
 
