@@ -127,7 +127,6 @@ module Solargraph
   #
   # @generic T
   # @yieldreturn [generic<T>]
-  # @sg-ignore Solargraph.with_clean_env return type could not be inferred
   # @return [generic<T>]
   def self.with_clean_env(&)
     if Bundler.respond_to?(:with_original_env)
