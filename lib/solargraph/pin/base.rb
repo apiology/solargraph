@@ -252,7 +252,7 @@ module Solargraph
         # true and false are different classes and can't be sorted
 
         return true if results.any? { |r| [true, false].include?(r) }
-        return results.first if results.any?(AST::Node)
+        return results.first if results.any? { |r| r.is_a? AST::Node }
         results.min
       rescue StandardError
         warn("Problem handling #{attr} for \n#{inspect}\n and \n#{other.inspect}\n\n#{send(attr).inspect} vs #{other.send(attr).inspect}")
