@@ -94,6 +94,7 @@ module Solargraph
 
       private
 
+      # @return [Array<Metagem>]
       def plugin_metagems
         @plugin_metagems ||= plugins.map do |plugin|
           gem = ::Gem::Specification.find_by_name(plugin)
@@ -104,6 +105,7 @@ module Solargraph
         end.compact
       end
 
+      # @return [Array<String>]
       def plugin_directories
         plugin_metagems.select(&:cacheable?).map(&:cache_name)
       end

@@ -34,7 +34,7 @@ module Solargraph
         # @todo Fix this map
         @fqns_pins_map = nil
 
-        # @sg-ignore Need to add nil check here
+        # @sg-ignore Unresolved call to each_with_index on Array<Array<Solargraph::Pin::Base>>, nil
         pinsets[changed..].each_with_index do |pinset, idx|
           indexes[changed + idx] = if pinset.pins.empty?
                                      indexes[changed + idx - 1]
@@ -309,9 +309,11 @@ module Solargraph
         @indexes = []
         @current = pinsets
         pinsets.each do |pinset|
+          # @sg-ignore https://github.com/castwide/solargraph/pull/1338
           if @indexes.last && pinset.pins.empty?
             @indexes.push @indexes.last
           else
+            # @sg-ignore https://github.com/castwide/solargraph/pull/1338
             @indexes.push(@indexes.last&.merge(pinset.pins) || Solargraph::ApiMap::Index.new(pinset.pins))
           end
         end
@@ -414,6 +416,7 @@ module Solargraph
       end
 
       # @return [Array<Pinset>]
+      # @sg-ignore https://github.com/castwide/solargraph/pull/1338
       def current
         @current ||= []
       end

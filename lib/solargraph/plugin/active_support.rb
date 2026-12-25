@@ -14,9 +14,12 @@ module Solargraph
       private
 
       # @return [Array<Pin::Base>]
+      # @sg-ignore https://github.com/castwide/solargraph/pull/1476
       def classmethod_pins
         (pins_by_class(Pin::Namespace) + panel.external_pins.grep(Pin::Namespace)).flat_map do |pin|
+          # @sg-ignore https://github.com/apiology/solargraph/pull/437
           fqns = panel.api_map.qualify(pin.path, *pin.gates)
+          # @sg-ignore https://github.com/apiology/solargraph/pull/437
           next unless pin.path && !pin.path.empty?
           next unless fqns
           includes = ancestry(fqns)
