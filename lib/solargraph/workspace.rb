@@ -259,7 +259,6 @@ module Solargraph
           next
         end
         require plugin
-        CacheDir.add_plugin plugin
         loaded_plugins.push plugin
       rescue LoadError
         Solargraph.logger.warn "Failed to load plugin '#{plugin}'"
