@@ -36,6 +36,8 @@ module Solargraph
       @stopped = false
       # @type [Thread, nil]
       @cache_thread = nil
+      @mutex = Mutex.new
+      @api_map_mutex = Mutex.new
     end
 
     def inspect
@@ -499,10 +501,14 @@ module Solargraph
     # @return [SourceMap, Boolean]
     def next_map
       return false if mapped?
-      src = workspace.sources.find { |s| !source_map_hash.key?(s.filename) }
-      return false if src.nil?
-      Logging.logger.debug "Mapping #{src.filename}"
-      mutex.synchronize { source_map_hash[src.filename!] = Solargraph::SourceMap.map(src) }
+      mutex.synchronize do
+        # maybe_map stores under this lock too, so a map of newer text for the
+        # same file is never overwritten with a map of the text picked here
+        src = workspace.sources.find { |s| !source_map_hash.key?(s.filename) }
+        return false if src.nil?
+        Logging.logger.debug "Mapping #{src.filename}"
+        source_map_hash[src.filename!] = Solargraph::SourceMap.map(src)
+      end
     end
 
     # @return [self]
@@ -547,13 +553,11 @@ module Solargraph
     end
 
     # @return [Thread::Mutex]
-    def mutex
-      @mutex ||= Mutex.new
-    end
+    attr_reader :mutex
 
     # @return [ApiMap]
     def api_map
-      @api_map ||= Solargraph::ApiMap.new
+      @api_map_mutex.synchronize { @api_map ||= Solargraph::ApiMap.new }
     end
 
     # Get the source for an open file or create a new source if the file
@@ -585,7 +589,8 @@ module Solargraph
     def maybe_map source
       return unless source
       return unless @current == source || workspace.has_file?(source.filename)
-      source_map_hash[source.filename!] = Solargraph::SourceMap.map(source)
+      map = Solargraph::SourceMap.map(source)
+      mutex.synchronize { source_map_hash[source.filename!] = map }
     end
 
     # @return [Set<Metagem>]

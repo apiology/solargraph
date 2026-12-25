@@ -4,9 +4,7 @@ require 'tmpdir'
 require 'yard'
 require 'timeout'
 
-# run these in order so we don't uncache backport right when we
-# need it before
-describe Solargraph::Library, order: :defined do
+describe Solargraph::Library do
   let(:filename) { "file#{rand(1000)}.rb" }
 
   it 'does not open created files in the workspace' do
@@ -37,7 +35,7 @@ describe Solargraph::Library, order: :defined do
 
   context 'with a require from a not-yet-cached external gem' do
     before do
-      metagem = Solargraph::Metagem.from_specification(Gem::Specification.find_by_name('backport'))
+      metagem = Solargraph::Metagem.from_specification(Gem::Specification.find_by_name('hashdiff'))
       Solargraph::Collection::Gem.uncache(metagem)
     end
 
@@ -45,27 +43,24 @@ describe Solargraph::Library, order: :defined do
       library = described_class.new(Solargraph::Workspace.new(PROJECT_DIRECTORY,
                                                               Solargraph::Workspace::Config.new))
       library.attach Solargraph::Source.load_string(%(
-        require 'backport'
+        require 'hashdiff'
 
-        # @param adapter [Backport::Adapter]
-        def foo(adapter)
-          adapter.remo
-        end
+        Hashdiff.dif
       ), filename, 0)
       Timeout.timeout 60 do
         # give Solargraph time to cache the gem
-        while (completion = library.completions_at(filename, 5, 19)).pins.empty?
+        while (completion = library.completions_at(filename, 3, 20)).pins.empty?
           expect(library.send(:cache_errors)).to be_empty
           sleep 0.25
         end
         expect(completion).to be_a(Solargraph::SourceMap::Completion)
-        expect(completion.pins.map(&:name)).to include('remote')
+        expect(completion.pins.map(&:name)).to include('diff')
       end
     end
   end
 
   context 'with a require from a gem whose yardoc another process has locked' do
-    let(:metagem) { Solargraph::Metagem.from_specification(Gem::Specification.find_by_name('backport')) }
+    let(:metagem) { Solargraph::Metagem.from_specification(Gem::Specification.find_by_name('hashdiff')) }
     let(:lock_file) { File.join(Solargraph::Yardoc.path_for(metagem), 'processing') }
 
     before do
@@ -82,16 +77,13 @@ describe Solargraph::Library, order: :defined do
       library = described_class.new(Solargraph::Workspace.new(Dir.pwd,
                                                               Solargraph::Workspace::Config.new))
       library.attach Solargraph::Source.load_string(%(
-        require 'backport'
+        require 'hashdiff'
 
-        # @param adapter [Backport::Adapter]
-        def foo(adapter)
-          adapter.remo
-        end
+        Hashdiff.dif
       ), 'file.rb', 0)
       Timeout.timeout 60 do
-        sleep 0.25 while (completion = library.completions_at('file.rb', 5, 19)).pins.empty?
-        expect(completion.pins.map(&:name)).to include('remote')
+        sleep 0.25 while (completion = library.completions_at('file.rb', 3, 20)).pins.empty?
+        expect(completion.pins.map(&:name)).to include('diff')
       end
     end
   end
@@ -99,7 +91,8 @@ describe Solargraph::Library, order: :defined do
   context 'with a require from an already-cached external gem' do
     before do
       metagem = Solargraph::Metagem.from_specification(Gem::Specification.find_by_name('backport'))
-      Solargraph::Collection::Gem.load(metagem) unless Solargraph::Collection::Gem.cached?(metagem)
+      plugins = Solargraph::Workspace::Config.new(PROJECT_DIRECTORY).plugins
+      Solargraph::Collection::Gem.load(metagem, plugins) unless Solargraph::Collection::Gem.cached?(metagem, plugins)
     end
 
     it 'returns a Completion' do
@@ -188,6 +181,40 @@ describe Solargraph::Library, order: :defined do
     end
   end
 
+  it 'keeps the map create_from_disk makes while next_map maps the old text' do
+    Dir.mktmpdir do |dir|
+      file = File.join(dir, 'foo.rb')
+      File.write file, 'class Foo; end'
+      library = described_class.load(dir)
+      mapping_old_text = Queue.new
+      mapped_new_text = Queue.new
+      release = Queue.new
+      allow(Solargraph::SourceMap).to receive(:map).and_wrap_original do |original, source|
+        if source.code == 'class Foo; end'
+          mapping_old_text << true
+          release.pop
+        end
+        map = original.call(source)
+        mapped_new_text << true if source.code == 'class FooBar; end'
+        map
+      end
+
+      # Hold next_map in the middle of mapping the text it loaded, as
+      # Host#library_map's thread can be when the file changes on disk
+      mapper = Thread.new { library.next_map }
+      mapping_old_text.pop
+      File.write file, 'class FooBar; end'
+      creator = Thread.new { library.create_from_disk(file) }
+      mapped_new_text.pop
+      # Let create_from_disk store its map, or wait for next_map
+      Thread.pass until creator.stop?
+      release << true
+      [mapper, creator].each { |thread| Timeout.timeout(10) { thread.join } }
+
+      expect(library.source_map_hash.fetch(file).source.code).to eq('class FooBar; end')
+    end
+  end
+
   it 'ignores non-mergeable files in create_from_disk' do
     Dir.mktmpdir do |dir|
       library = described_class.load(dir)
@@ -252,6 +279,19 @@ describe Solargraph::Library, order: :defined do
     expect(pins.length).to eq(2)
     expect(pins.map(&:path)).to include('Foo')
     expect(pins.map(&:path)).to include('Foo#bar')
+  end
+
+  it 'makes one ApiMap when two threads ask at once' do
+    library = described_class.new
+    # Slow construction so both threads are inside it together
+    allow(Solargraph::ApiMap).to receive(:new).and_wrap_original do |original, *args|
+      sleep 0.2
+      original.call(*args)
+    end
+
+    made = Array.new(2) { Thread.new { library.send(:api_map) } }.map(&:value)
+
+    expect(made.uniq(&:object_id).length).to eq(1)
   end
 
   describe '#references_from' do
