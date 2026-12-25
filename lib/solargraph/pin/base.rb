@@ -172,14 +172,16 @@ module Solargraph
       end
 
       # @param other [self]
-      # @sg-ignore @type should override probed type
       # @return [String]
       def combine_name other
-        if needs_consistent_name? || other.needs_consistent_name?
-          assert_same(other, :name)
-        else
-          choose(other, :name)
-        end
+        result = if needs_consistent_name? || other.needs_consistent_name?
+                   assert_same(other, :name)
+                 else
+                   choose(other, :name)
+                 end
+        return result if result.is_a?(String)
+
+        raise TypeError, "name must be a String, got #{result.inspect}"
       end
 
       # @return [void]
@@ -251,8 +253,8 @@ module Solargraph
         results = [self, other].map(&attr).compact
         # true and false are different classes and can't be sorted
 
-        return true if results.any? { |r| [true, false].include?(r) }
-        return results.first if results.any? { |r| r.is_a? AST::Node }
+        return results.include?(true) if results.intersect?([true, false])
+        return results.first if results.any?(AST::Node)
         results.min
       rescue StandardError
         warn("Problem handling #{attr} for \n#{inspect}\n and \n#{other.inspect}\n\n#{send(attr).inspect} vs #{other.send(attr).inspect}")
@@ -538,11 +540,11 @@ module Solargraph
         @docstring ||= Solargraph::Source.parse_docstring('').to_docstring
       end
 
-      # @sg-ignore parse_comments will always set @directives
       # @return [::Array<YARD::Tags::Directive>]
       def directives
         parse_comments unless @directives
-        @directives
+        parsed = @directives
+        parsed.nil? ? raise("parse_comments did not set directives for #{path}") : parsed
       end
 
       # @return [::Array<Solargraph::YardMap::Macro>]

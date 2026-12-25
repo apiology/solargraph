@@ -7,6 +7,36 @@ describe Solargraph::ApiMap do
     @api_map = described_class.new
   end
 
+  describe '.load_with_cache' do
+    let(:metagem) { instance_double(Solargraph::Metagem, name: 'foo', cache_name: 'foo-1.0') }
+    let(:workspace) do
+      instance_double(Solargraph::Workspace, config: instance_double(Solargraph::Workspace::Config, plugins: []))
+    end
+    let(:external) { instance_double(Solargraph::External, unloaded_gems: [metagem]) }
+    let(:reloaded) { instance_double(described_class) }
+
+    before do
+      allow(Solargraph::Collection::Gem).to receive(:load)
+    end
+
+    it 'caches unloaded gems, then loads again' do
+      loaded = instance_double(described_class, external: external, workspace: workspace)
+      allow(described_class).to receive(:load).and_return(loaded, reloaded)
+      out = StringIO.new
+
+      expect(described_class.load_with_cache('.', out)).to be(reloaded)
+      expect(Solargraph::Collection::Gem).to have_received(:load).with(metagem, [])
+      expect(out.string).to include('Caching gem foo (foo-1.0)')
+    end
+
+    it 'raises when the loaded map has no workspace' do
+      loaded = instance_double(described_class, external: external, workspace: nil)
+      allow(described_class).to receive(:load).and_return(loaded)
+
+      expect { described_class.load_with_cache('.', nil) }.to raise_error(RuntimeError, /did not catalog a workspace/)
+    end
+  end
+
   it 'returns core methods' do
     pins = @api_map.get_methods('String')
     expect(pins.map(&:path)).to include('String#upcase')
@@ -45,6 +75,19 @@ describe Solargraph::ApiMap do
     @api_map.index map.pins
     pins = @api_map.get_methods('Foo')
     expect(pins.map(&:path)).to include('Mixin#mix_method')
+  end
+
+  it 'skips includes that do not resolve' do
+    map = Solargraph::SourceMap.load_string(%(
+      class UnresolvedIncluder
+        include NoSuchMod
+        def bar
+        end
+      end
+    ))
+    @api_map.index map.pins
+    pins = @api_map.get_methods('UnresolvedIncluder')
+    expect(pins.map(&:path)).to include('UnresolvedIncluder#bar')
   end
 
   it 'finds methods from superclasses' do
