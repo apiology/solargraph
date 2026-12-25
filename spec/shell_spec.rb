@@ -103,6 +103,23 @@ describe Solargraph::Shell do
 
         expect(output).to include('Typecheck finished in')
       end
+
+      it 'prints problems in line order' do
+        later = Solargraph::Location.new('Gemfile', Solargraph::Range.from_to(4, 0, 4, 1))
+        earlier = Solargraph::Location.new('Gemfile', Solargraph::Range.from_to(2, 0, 2, 1))
+        allow(type_checker).to receive(:problems).and_return(
+          [Solargraph::TypeChecker::Problem.new(later, 'later'),
+           Solargraph::TypeChecker::Problem.new(earlier, 'earlier')]
+        )
+        output = capture_stdout do
+          shell.options = { level: 'normal', directory: '.' }
+          shell.typecheck('Gemfile')
+        rescue SystemExit
+          nil
+        end
+
+        expect(output).to include("Gemfile:3: earlier\nGemfile:5: later")
+      end
     end
   end
 

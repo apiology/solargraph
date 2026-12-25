@@ -12,8 +12,9 @@ module Solargraph
         @api_map = api_map
         @cursor = cursor
         closure_pin = closure
-        # @sg-ignore Need to add nil check here
-        if closure_pin.is_a?(Pin::Block) && !Solargraph::Range.from_node(closure_pin.receiver)&.contain?(cursor.range.start)
+        if closure_pin.is_a?(Pin::Block) && closure_pin.receiver &&
+           # @sg-ignore https://github.com/castwide/solargraph/pull/1258
+           !Solargraph::Range.from_node(closure_pin.receiver)&.contain?(cursor.range.start)
           closure_pin.rebind(api_map)
         end
       end
