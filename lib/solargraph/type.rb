@@ -223,6 +223,11 @@ module Solargraph
     # @!method rooted_tags
     #   @return [String]
 
+    # @!method rooted_tags_array
+    #   One rooted tag per top-level union member, for a YARD tag's
+    #   types list; unions nested in a member stay inside its tag.
+    #   @return [Array<String>]
+
     # @!method selfy?
     #   @return [Boolean]
 

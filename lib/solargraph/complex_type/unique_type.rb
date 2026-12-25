@@ -679,6 +679,11 @@ module Solargraph
         rooted_tag
       end
 
+      # @return [Array<String>]
+      def rooted_tags_array
+        [rooted_tag]
+      end
+
       # @return [String]
       def tags
         tag

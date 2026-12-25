@@ -14,7 +14,7 @@ describe Solargraph::Type do
     == all_rooted? conforms_to? destructured_type downcast_to_literal_if_possible eql? erased_variance
     erased_version_of? hash nil_type? qualify reachable_instance_variables reduce_class_type
     resolve_generics
-    resolve_generics_from_context rooted_tags self_to_type selfy? tags to_rbs transform
+    resolve_generics_from_context rooted_tags rooted_tags_array self_to_type selfy? tags to_rbs transform
     void? without_nil
   ].freeze
 

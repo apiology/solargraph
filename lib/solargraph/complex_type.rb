@@ -352,6 +352,11 @@ module Solargraph
       map(&:rooted_tag).join(', ')
     end
 
+    # @return [Array<String>]
+    def rooted_tags_array
+      @items.map(&:rooted_tag)
+    end
+
     # @yieldparam [UniqueType]
     def all? &block
       @items.all?(&block)

@@ -527,7 +527,9 @@ module Solargraph
           next unless pin.return_type.undefined?
           type = pin.typify(api_map)
           type = pin.probe(api_map) if type.undefined?
-          pin.docstring.add_tag YARD::Tags::Tag.new('return', nil, type.items.map(&:to_s))
+          # @sg-ignore https://github.com/castwide/solargraph/pull/1451
+          #   Enumerable#each block parameter stays generic<Elem>
+          pin.docstring.add_tag YARD::Tags::Tag.new('return', nil, type.rooted_tags_array)
           pin.instance_variable_set(:@return_type, type)
         end
       end
