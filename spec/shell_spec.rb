@@ -338,6 +338,31 @@ describe Solargraph::Shell do
       end
     end
 
+    it 'profiles the given file' do
+      Dir.mktmpdir do |output_dir|
+        output = capture_both do
+          shell.options = { directory: 'spec/fixtures/workspace', output_dir: output_dir, line: 0, column: 0 }
+          shell.profile('lib/thing.rb')
+        end
+
+        expect(output).to match(%r{Profiling go-to-definition for .*/lib/thing\.rb})
+      end
+    end
+
+    it 'falls back to any Ruby file in the workspace' do
+      Dir.mktmpdir do |dir|
+        File.write(File.join(dir, 'app.rb'), "x = 1\n")
+        Dir.mktmpdir do |output_dir|
+          output = capture_both do
+            shell.options = { directory: dir, output_dir: output_dir, line: 0, column: 0 }
+            shell.profile
+          end
+
+          expect(output).to match(%r{Profiling go-to-definition for .*/app\.rb})
+        end
+      end
+    end
+
     it 'finishes and lists saved profiles after CTRL-C' do
       handler = nil
       allow(Signal).to receive(:trap) do |*_args, &block|
@@ -359,20 +384,6 @@ describe Solargraph::Shell do
         expect(output).to include('Profile run interrupted')
         expect(output).to include('Profiles saved to:')
         expect(Process).to have_received(:kill).with('INT', Process.pid)
-      end
-    end
-  end
-
-  describe 'profile_test_file' do
-    it 'uses the given file' do
-      expect(shell.send(:profile_test_file, '/ws', 'a.rb')).to eq('/ws/a.rb')
-    end
-
-    it 'falls back to any Ruby file in the workspace' do
-      Dir.mktmpdir do |dir|
-        File.write(File.join(dir, 'app.rb'), '')
-
-        expect(shell.send(:profile_test_file, dir, nil)).to end_with('app.rb')
       end
     end
   end
