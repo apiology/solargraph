@@ -217,10 +217,11 @@ module Solargraph
         # This property is not cached in an instance variable because it can
         # change when pins get proxied.
         detail = String.new
+        first_signature = signatures.first
         detail += if signatures.length > 1
                     '(*) '
-                  else
-                    "(#{signatures.first.parameters.map(&:full).join(', ')}) " unless signatures.first.parameters.empty?
+                  elsif first_signature && !first_signature.parameters.empty?
+                    "(#{first_signature.parameters.map(&:full).join(', ')}) "
                   end.to_s
         # @sg-ignore Need to add nil check here
         unless return_type.undefined?
@@ -285,7 +286,7 @@ module Solargraph
           types = macro_names.flat_map do |mac|
             directive = api_map.named_macro(mac)
             next unless directive
-            macro = Solargraph::YardMap::Macro.from_directive(directive, self)
+            macro = Solargraph::YardMap::Macro.from_directive(directive.directive, self)
             expanded = macro.macro_object.expand([name, *parameter_names])
             docstring = Solargraph::Source.parse_docstring(expanded).to_docstring
             docstring.tags(:return).flat_map(&:types)
