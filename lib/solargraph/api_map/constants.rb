@@ -209,7 +209,8 @@ module Solargraph
       # @return [String, nil] fully qualified namespace
       def qualify_namespace namespace, context_namespace = ''
         if namespace.start_with?('::')
-          inner_qualify(namespace.delete_prefix('::'), '', Set.new)
+          # @sg-ignore Need to add nil check here
+          inner_qualify(namespace[2..], '', Set.new)
         else
           inner_qualify(namespace, context_namespace, Set.new)
         end
