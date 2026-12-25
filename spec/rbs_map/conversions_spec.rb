@@ -377,6 +377,33 @@ describe Solargraph::RbsMap::Conversions do
         end
       end
     end
+
+    context 'with a module alias declared inside a class, with asserts on' do
+      around do |example|
+        old_asserts = ENV.fetch('SOLARGRAPH_ASSERTS', nil)
+        ENV['SOLARGRAPH_ASSERTS'] = 'on'
+        example.run
+      ensure
+        ENV['SOLARGRAPH_ASSERTS'] = old_asserts
+      end
+
+      let(:rbs) do
+        <<~RBS
+          module Outer
+            module Inner
+            end
+          end
+
+          class Outer::Host
+            module UP = Outer::Inner
+          end
+        RBS
+      end
+
+      it 'maps the alias under its enclosing class' do
+        expect(conversions.pins.map(&:path)).to include('Outer::Host::UP')
+      end
+    end
   end
 
   context 'with standard loads for solargraph project' do

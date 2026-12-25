@@ -154,7 +154,8 @@ module Solargraph
           end
           class_alias_decl_to_pin decl
         when RBS::AST::Declarations::ModuleAlias
-          unless closure.name == ''
+          # @sg-ignore https://github.com/castwide/solargraph/pull/1259
+          unless closure.name == '' || decl.new_name.absolute?
             Solargraph.assert_or_log(:rbs_closure,
                                      "Ignoring closure #{closure.inspect} on module alias #{decl.inspect}")
           end
