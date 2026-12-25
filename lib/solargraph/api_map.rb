@@ -228,14 +228,19 @@ module Solargraph
     # @param loose_unions [Boolean] See #initialize
     #
     # @return [ApiMap]
+    # @api Used by solargraph-rails at least
     def self.load_with_cache directory, out = $stderr, loose_unions: true
       api_map = load(directory, loose_unions: loose_unions)
-      return api_map if api_map.external.unloaded_gems.empty?
-
-      api_map.external.unloaded_gems.each do |metagem|
-        out&.puts "Caching gem #{metagem.name} (#{metagem.cache_name})"
-        Collection::Gem.load metagem, api_map.workspace.config.plugins
+      metagems = api_map.external.unloaded_gems
+      if metagems.empty?
+        logger.info { "All gems cached for #{directory}" }
+        return api_map
       end
+
+      metagems.each { |metagem| out&.puts "Caching gem #{metagem.name} (#{metagem.cache_name})" }
+      # @sg-ignore https://github.com/castwide/solargraph/pull/1494
+      #   https://github.com/castwide/solargraph/pull/1259
+      Collection::Gem.load_all metagems, out: out, plugins: api_map.workspace.config.plugins
       load(directory, loose_unions: loose_unions)
     end
 
