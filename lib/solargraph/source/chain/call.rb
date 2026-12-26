@@ -101,13 +101,13 @@ module Solargraph
           # @sg-ignore https://github.com/apiology/solargraph/pull/405
           binder = binder.without_nil if nullable?
 
-          binder.call_type(word, api_map) do |receiver, pins|
+          binder.call_return_type(word, api_map) do |candidate_receiver, method_pin|
             receiver_pin = Pin::ProxyType.anonymous(name_pin.context,
                                                     closure: name_pin.closure,
                                                     gates: name_pin.gates,
-                                                    binder: receiver,
+                                                    binder: candidate_receiver,
                                                     source: :chain)
-            yield inferred_pins(pins, api_map, receiver_pin, locals), receiver_pin
+            yield inferred_pins([method_pin], api_map, receiver_pin, locals), receiver_pin
           end
         end
 
@@ -122,9 +122,9 @@ module Solargraph
         # @param api_map [ApiMap]
         # @param name_pin [Pin::Base]
         # @param locals [::Array<Solargraph::Pin::LocalVariable, Solargraph::Pin::Parameter>]
-        # @param type [ComplexType]
+        # @param type [Type]
         # @param new_signature_pin [Pin::Signature, nil]
-        # @return [::Array(ComplexType, Pin::Signature)]
+        # @return [::Array(Type, Pin::Signature)]
         def match_overload_type overload, pin, api_map, name_pin, locals, type, new_signature_pin
           return [type, new_signature_pin] unless overload.arity_matches?(arguments, with_block?)
 
@@ -257,7 +257,7 @@ module Solargraph
 
         # @param api_map [ApiMap]
         # @param method_pin [Pin::Method]
-        # @return [ComplexType, nil]
+        # @return [Type, nil]
         def inferr_from_factory_parameters api_map, method_pin
           factory_parameter = api_map.factory_parameters_for_method(method_pin).find do |factory_param|
             method_pin.parameters.each_with_index.find do |param, index|
@@ -267,6 +267,7 @@ module Solargraph
               last_link = current_argument.links.last
               argument_value = last_link.value
 
+              # @sg-ignore https://github.com/castwide/solargraph/pull/1461
               param.name == factory_param.param_name && argument_value == factory_param.value
             end
           end
@@ -278,7 +279,7 @@ module Solargraph
 
         # @param pin [Pin::Base]
         # @param api_map [ApiMap]
-        # @param context [ComplexType, ComplexType::UniqueType]
+        # @param context [Type]
         # @param locals [::Array<Solargraph::Pin::LocalVariable, Solargraph::Pin::Parameter>]
         # @return [Pin::Base]
         def process_macro pin, api_map, context, locals
@@ -298,7 +299,7 @@ module Solargraph
 
         # @param pin [Pin::Method]
         # @param api_map [ApiMap]
-        # @param context [ComplexType, ComplexType::UniqueType]
+        # @param context [Type]
         # @param locals [::Array<Solargraph::Pin::LocalVariable, Solargraph::Pin::Parameter>]
         # @return [Pin::ProxyType]
         def process_directive pin, api_map, context, locals
@@ -315,7 +316,7 @@ module Solargraph
         # @param pin [Pin::Base]
         # @param macro [YARD::Tags::MacroDirective]
         # @param api_map [ApiMap]
-        # @param context [ComplexType, ComplexType::UniqueType]
+        # @param context [Type]
         # @param locals [::Array<Pin::LocalVariable, Pin::Parameter>]
         # @return [Pin::ProxyType]
         def inner_process_macro pin, macro, api_map, context, locals
@@ -397,8 +398,8 @@ module Solargraph
           # For &:name, Ruby calls Symbol#to_proc, which returns a Proc that
           # calls name on its first parameter and passes the rest as arguments
           receiver_type = block_parameter_types.first || ComplexType::UNDEFINED
-          receiver_type.call_type(block_symbol_name, api_map) do |self_type, method_pins|
-            ComplexType.union(*method_pins.map { |method_pin| method_pin.return_type.self_to_type(self_type) })
+          receiver_type.call_return_type(block_symbol_name, api_map) do |self_type, method_pin|
+            ComplexType.union(method_pin.return_type.self_to_type(self_type))
           end
         end
 
@@ -416,7 +417,7 @@ module Solargraph
         # @param api_map [ApiMap]
         # @param name_pin [Pin::Base]
         # @param locals [::Array<Pin::LocalVariable>]
-        # @return [ComplexType, nil]
+        # @return [Type, nil]
         def block_call_type api_map, name_pin, locals
           return nil unless with_block?
 

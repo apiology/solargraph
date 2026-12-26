@@ -13,7 +13,7 @@ module Solargraph
 
       # @param receiver [Parser::AST::Node, nil]
       # @param node [Parser::AST::Node, nil]
-      # @param context [ComplexType, nil]
+      # @param context [Type, nil]
       # @param args [::Array<Parameter>]
       # @param class_eval_namespace [String, nil] The class or module a
       #   class_eval block opens, as written
@@ -65,7 +65,7 @@ module Solargraph
       end
 
       # @param api_map [ApiMap]
-      # @return [::Array<ComplexType>]
+      # @return [::Array<Type>]
       def typify_parameters api_map
         chain = Parser.chain(receiver, filename, node)
         # @sg-ignore Need to add nil check here
@@ -85,13 +85,17 @@ module Solargraph
           argument_types = destructure_yield_types(api_map, yield_types, parameters)
           param_types = argument_types.each_with_index.map do |arg_type, idx|
             param = parameters[idx]
+            # @sg-ignore https://github.com/castwide/solargraph/pull/1461
             param_type = chain.base.infer(api_map, param, locals)
             unless arg_type.nil?
-              if arg_type.generic? && param_type.defined?
+              # @sg-ignore https://github.com/castwide/solargraph/pull/1461
+              if arg_type.any_generic? && param_type.defined?
                 # @sg-ignore Need to add nil check here
                 namespace_pin = api_map.get_namespace_pins(meth.namespace, closure.namespace).first
+                # @sg-ignore https://github.com/castwide/solargraph/pull/1461
                 arg_type.resolve_generics(namespace_pin, param_type)
               else
+                # @sg-ignore https://github.com/castwide/solargraph/pull/1461
                 arg_type.self_to_type(chain.base.infer(api_map, self, locals)).qualify(api_map, *meth.gates)
               end
             end
@@ -104,7 +108,7 @@ module Solargraph
       private
 
       # @param api_map [ApiMap]
-      # @return [ComplexType]
+      # @return [Type]
       def maybe_rebind api_map
         return ComplexType::UNDEFINED unless receiver
 

@@ -426,6 +426,7 @@ module Solargraph
         end
       end
       repargs.each_pair do |reporter, args|
+        # @sg-ignore https://github.com/castwide/solargraph/pull/1461
         result.concat reporter.new(*args.uniq).diagnose(source, api_map)
       end
       result

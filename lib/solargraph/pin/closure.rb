@@ -25,7 +25,7 @@ module Solargraph
 
       # @param scope [::Symbol] :class or :instance
       # @param generics [::Array<Pin::String>, nil]
-      # @param generic_defaults [Hash{String => ComplexType}]
+      # @param generic_defaults [Hash{String => Type}]
       # @param [Hash{Symbol => Object}] splat
       def initialize scope: :class, generics: nil, generic_defaults: {}, **splat
         super(**splat)
@@ -34,7 +34,7 @@ module Solargraph
         @generic_defaults = generic_defaults
       end
 
-      # @return [Hash{String => ComplexType}]
+      # @return [Hash{String => Type}]
       def generic_defaults
         @generic_defaults ||= {}
       end

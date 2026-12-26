@@ -16,6 +16,28 @@ describe Solargraph::SourceMap::Clip do
     expect(comp.pins.map(&:path)).to include('File::SEPARATOR')
   end
 
+  it 'completes constants of each type in a union receiver' do
+    orig = Solargraph::Source.load_string(%(
+      class Foo
+        X = 1
+      end
+      class Baz
+        Y = 1
+      end
+      # @param c [Boolean]
+      def pick c
+        (c ? Foo : Baz)
+      end
+    ), 'test.rb')
+    updater = Solargraph::Source::Updater.new('test.rb', 1, [
+                                                Solargraph::Source::Change.new(Solargraph::Range.from_to(9, 23, 9, 23), '::')
+                                              ])
+    source = orig.synchronize(updater)
+    api_map.map source
+    clip = api_map.clip_at('test.rb', Solargraph::Position.new(9, 25))
+    expect(clip.complete.pins.map(&:path)).to include('Foo::X', 'Baz::Y')
+  end
+
   it 'completes class variables' do
     source = Solargraph::Source.load_string('@@foo = 1; @@f', 'test.rb')
     api_map.map source

@@ -28,7 +28,7 @@ module Solargraph
       # @param attribute [Boolean]
       # @param signatures [::Array<Signature>, nil]
       # @param anon_splat [Boolean]
-      # @param context [ComplexType, ComplexType::UniqueType, nil]
+      # @param context [Type, nil]
       # @param overloading [Boolean] true for an RBS `def m: ... | ...` that adds to an earlier declaration's overloads
       # @param [Hash{Symbol => Object}] splat
       def initialize visibility: :public, explicit: true, block: :undefined, node: nil, attribute: false, signatures: nil, anon_splat: false,
@@ -164,13 +164,13 @@ module Solargraph
         attribute? ? Solargraph::LanguageServer::SymbolKinds::PROPERTY : LanguageServer::SymbolKinds::METHOD
       end
 
-      # @return [ComplexType]
+      # @return [Type]
       def return_type
         @return_type ||= return_type_from_inline_rbs || ComplexType.new(signatures.map(&:return_type))
       end
 
       # @param parameters [::Array<Parameter>]
-      # @param return_type [ComplexType, nil]
+      # @param return_type [Type, nil]
       # @param tag_docstring [YARD::Docstring] source of @yieldparam/@yieldreturn tags; pass an @overload tag's own docstring here
       # @return [Signature]
       def generate_signature parameters, return_type, tag_docstring = docstring
@@ -219,7 +219,7 @@ module Solargraph
                         end
       end
 
-      # @param return_type [ComplexType]
+      # @param return_type [Type]
       # @return [self]
       def proxy_with_signatures return_type
         out = proxy return_type
@@ -650,7 +650,7 @@ module Solargraph
       # @param tag [YARD::Tags::OverloadTag]
       # @param name [String]
       #
-      # @return [ComplexType]
+      # @return [Type]
       def param_type_from_name tag, name
         # @param t [YARD::Tags::Tag]
         param = tag.tags(:param).select { |t| t.name == name }.first
@@ -658,7 +658,7 @@ module Solargraph
         ComplexType.try_parse(*param.types)
       end
 
-      # @return [ComplexType]
+      # @return [Type]
       def generate_complex_type
         tags = docstring.tags(:return).map(&:types).flatten.compact
         return ComplexType::UNDEFINED if tags.empty?
@@ -689,7 +689,7 @@ module Solargraph
       end
 
       # @param api_map [ApiMap]
-      # @return [ComplexType, nil]
+      # @return [Type, nil]
       def typify_from_super api_map
         stack = rest_of_stack api_map
         return nil if stack.empty?
@@ -732,7 +732,7 @@ module Solargraph
       end
 
       # @param api_map [ApiMap]
-      # @return [ComplexType]
+      # @return [Type]
       def infer_from_return_nodes api_map
         return ComplexType::UNDEFINED if node.nil?
         result = []
@@ -761,7 +761,7 @@ module Solargraph
       end
 
       # @param [ApiMap] api_map
-      # @return [ComplexType]
+      # @return [Type]
       def infer_from_iv api_map
         types = []
         varname = "@#{name.gsub(/=$/, '')}"
@@ -803,7 +803,7 @@ module Solargraph
         .concat("```\n")
       end
 
-      # @return [ComplexType, nil]
+      # @return [Type, nil]
       def return_type_from_inline_rbs
         return nil if inline_rbs.empty?
         method_type = RBS::Parser.parse_method_type(inline_rbs)

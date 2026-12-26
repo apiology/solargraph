@@ -110,14 +110,18 @@ module Solargraph
         self
       end
 
-      # A concrete type is its own only part, so the block decides it
-      # directly.
+      # Yields the name of this type's base when it names a constant,
+      # and renames the base to what the block returns, rooted.
       #
-      # @yieldparam named_type [Concrete]
-      # @yieldreturn [Concrete, nil]
+      # @yieldparam name [String]
+      # @yieldreturn [String, nil]
       # @return [Concrete, nil]
       def qualify_parts
-        yield self
+        return nil if undefined?
+        return self if names_no_constant?
+
+        fqns = yield base.to_s_for_complex_type
+        Concrete.new(Path.new(fqns, rooted: true), *params) if fqns
       end
 
       # Every definition of +method_name+ on this type, of any visibility,
@@ -132,22 +136,22 @@ module Solargraph
                                  scope: receiver.equal?(self) ? :instance : :class)
       end
 
-      # Yields this type and its definitions of +word+, and returns what
+      # Yields this type and its definition of +method_name+, and returns what
       # the block gives; undefined, without yielding, when this type does
-      # not resolve +word+.
+      # not resolve +method_name+.
       #
-      # @param word [String]
+      # @param method_name [String]
       # @param api_map [ApiMap]
-      # @yieldparam receiver [Concrete]
-      # @yieldparam pins [Array<Pin::Base>]
+      # @yieldparam candidate_receiver [Concrete]
+      # @yieldparam method_pin [Pin::Method]
       # @yieldreturn [Type]
       # @return [Type]
-      def call_type word, api_map
+      def call_return_type method_name, api_map
         # A call dispatches to the highest-precedence definition only
-        pin = Pin::Method.with_overloaded_signatures(reachable_method_stack(api_map, word))
+        pin = Pin::Method.with_overloaded_signatures(reachable_method_stack(api_map, method_name))
         return Union::UNDEFINED if pin.nil?
 
-        yield self, [pin]
+        yield self, pin
       end
 
       # Every method reachable on a value of this type, of any visibility:
@@ -165,8 +169,40 @@ module Solargraph
                             visibility: %i[public protected private])
       end
 
+      # Foo's for Class[Foo] and for Foo alike; NilClass's for nil,
+      # Object's for a duck type and Array's for a tuple.
+      #
+      # @param api_map [ApiMap]
+      # @return [Array<Pin::Base>]
+      def definition_pins api_map
+        name = (class_object_of || self).base.to_s
+        name = 'NilClass' if name.casecmp('nil').zero?
+        name = 'Object' if name.start_with?('#')
+        name = 'Array' if name == 'Tuple'
+        api_map.get_path_pins(name)
+      end
+
+      # The constants under this type's namespace: Foo's for Class[Foo]
+      # and for Foo alike.
+      #
+      # @param api_map [ApiMap]
+      # @param context [String]
+      # @param gates [Array<String>]
+      # @return [Array<Pin::Constant, Pin::Namespace>]
+      def reachable_constants api_map, context, *gates
+        return [] if undefined? || to_s == 'void'
+
+        receiver = class_object_of || self
+        api_map.get_constants(receiver.base.to_s, context, *gates)
+      end
+
       def to_s
         "#{base}#{params_to_s}"
+      end
+
+      # @return [self]
+      def to_typedef_typeset
+        self
       end
 
       def to_complex_type
@@ -197,6 +233,20 @@ module Solargraph
       UNDEFINED = Concrete.new(Typedef.tokenize('undefined'))
 
       private
+
+      # Whether this type's base is known not to be a constant to look
+      # up: self, nil, a literal, void, a generic, Tuple, the root, an
+      # RBS interface, or Boolean.
+      #
+      # @return [Boolean]
+      def names_no_constant?
+        name = base.to_s
+        if base.is_a?(Token)
+          %w[self nil true false void Tuple].include?(name) || base.generic? || name.match?(/\A(:|"|'|-?\d)/)
+        else
+          name.empty? || name.start_with?('_') || name.include?('::_') || name == 'Boolean'
+        end
+      end
 
       # The type this one is the class object of: Foo for Class[Foo] or
       # Module[Foo]. A bare Class, or one over several types, names no one

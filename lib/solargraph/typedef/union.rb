@@ -56,26 +56,31 @@ module Solargraph
         stacks.flatten.uniq { |pin| [pin.path, pin.return_type.rooted_tags] }
       end
 
-      # The union of what a call to +word+ returns on each member that
+      # The union of what a call to +method_name+ returns on each member that
       # resolves it; undefined if the call is undefined on any of them.
-      # Undefined, without yielding, when no member resolves +word+, or
+      # Undefined, without yielding, when no member resolves +method_name+, or
       # when one does not and ApiMap#loose_unions is off.
       #
-      # @param word [String]
+      # @param method_name [String]
       # @param api_map [ApiMap]
-      # @yieldparam receiver [Concrete]
-      # @yieldparam pins [Array<Pin::Base>]
+      # @yieldparam candidate_receiver [Concrete]
+      # @yieldparam method_pin [Pin::Method]
       # @yieldreturn [Type]
       # @return [Type]
-      def call_type word, api_map, &block
-        resolving = types.reject { |type| type.reachable_method_stack(api_map, word).empty? }
+      def call_return_type method_name, api_map, &return_type_on
+        resolving = types.reject { |type| type.reachable_method_stack(api_map, method_name).empty? }
         return UNDEFINED if resolving.empty?
         return UNDEFINED if !api_map.loose_unions && resolving.length < types.length
 
-        results = resolving.map { |type| type.call_type(word, api_map, &block) }
+        results = resolving.map { |type| type.call_return_type(method_name, api_map, &return_type_on) }
         return UNDEFINED if results.any?(&:undefined?)
 
         Union.new(results).order_nil_last
+      end
+
+      # @return [self]
+      def to_typedef_typeset
+        self
       end
 
       # @return [ComplexType]

@@ -39,7 +39,6 @@ module Solargraph
         args = ['-f', 'j', '--force-exclusion', filename]
         base_options = RuboCop::Options.new
         options, paths = base_options.parse(args)
-        # @sg-ignore
         options[:stdin] = code
         [options, paths]
       end

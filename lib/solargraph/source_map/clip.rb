@@ -34,7 +34,7 @@ module Solargraph
 
       # @return [Array<Pin::Base>]
       def types
-        infer.namespaces.map { |namespace| api_map.get_path_pins(namespace) }.flatten
+        infer.definition_pins(api_map)
       end
 
       # @return [Completion]
@@ -64,7 +64,7 @@ module Solargraph
         chain.define(api_map, name_pin, locals).select { |pin| pin.is_a?(Pin::Method) }
       end
 
-      # @return [ComplexType]
+      # @return [Type]
       def infer
         result = cursor.chain.infer(api_map, closure, locals)
         if result.tags == 'Class'
@@ -183,7 +183,7 @@ module Solargraph
             end
           else
             # @sg-ignore Need to add nil check here
-            result.concat api_map.get_constants('', full.end_with?('::') ? '' : context_pin.full_context.namespace, *gates) # .select { |pin| pin.name.start_with?(full) }
+            result.concat api_map.get_constants('', full.end_with?('::') ? '' : context_pin.self_namespace, *gates) # .select { |pin| pin.name.start_with?(full) }
           end
         end
         package_completions(result)
@@ -197,20 +197,23 @@ module Solargraph
           full = cursor.chain.links.fetch(0).word
           if cursor.chain.undefined?
             type = cursor.chain.base.infer(api_map, context_pin, locals)
-            namespace = type.qualify(api_map, *gates).namespace unless type.undefined?
+            receiver = type.qualify(api_map, *gates) unless type.undefined?
           elsif full.include?('::') || cursor.chain.links.length > 1
             # @sg-ignore Need to add nil check here
             path = cursor.chain.links.length > 1 ? full : full.split('::')[0..-2].join('::')
             # an unresolvable path names no constants
             return package_completions(result) unless (namespace = api_map.qualify(path, *gates))
           end
-          if namespace
+          if receiver
+            result.concat receiver.reachable_constants(api_map,
+                                                       cursor.start_of_constant? ? '' : context_pin.self_namespace, *gates)
+          elsif namespace
             result.concat api_map.get_constants(namespace,
-                                                cursor.start_of_constant? ? '' : context_pin.full_context.namespace, *gates)
+                                                cursor.start_of_constant? ? '' : context_pin.self_namespace, *gates)
           elsif full.include?('::')
             result.concat api_map.get_constants(full, *gates)
           else
-            result.concat api_map.get_constants('', cursor.start_of_constant? ? '' : context_pin.full_context.namespace, *gates) # .select { |pin| pin.name.start_with?(full) }
+            result.concat api_map.get_constants('', cursor.start_of_constant? ? '' : context_pin.self_namespace, *gates) # .select { |pin| pin.name.start_with?(full) }
           end
         else
           type = cursor.chain.base.infer(api_map, closure, locals)
@@ -219,7 +222,7 @@ module Solargraph
           end)
           if cursor.chain.links.length == 1
             if cursor.word.start_with?('@@')
-              return package_completions(api_map.get_class_variable_pins(context_pin.full_context.namespace))
+              return package_completions(api_map.get_class_variable_pins(context_pin.self_namespace))
             elsif cursor.word.start_with?('@')
               return package_completions(closure.full_context.reachable_instance_variables(api_map))
             elsif cursor.word.start_with?('$')
@@ -227,7 +230,7 @@ module Solargraph
             end
             result.concat locals
             result.concat file_global_methods
-            result.concat api_map.get_constants(context_pin.context.namespace, *gates)
+            result.concat api_map.get_constants(context_pin.self_namespace, *gates)
             result.concat closure.binder.reachable_methods(api_map)
             result.concat api_map.get_methods('Kernel')
             result.concat api_map.keyword_pins.to_a

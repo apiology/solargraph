@@ -95,12 +95,12 @@ module Solargraph
         types.flat_map(&:flat_types)
       end
 
-      # Rebuilds this typeset with each named type replaced by what the
-      # block returns for it. A block returning nil makes the whole type
-      # unresolvable, since a typeset with a missing member is not one.
+      # Rebuilds this typeset from each member's #qualify_parts. A member
+      # that does not resolve makes the whole type unresolvable, since a
+      # typeset with a missing member is not one.
       #
-      # @yieldparam named_type [Concrete]
-      # @yieldreturn [Concrete, nil]
+      # @yieldparam name [String]
+      # @yieldreturn [String, nil]
       # @return [Typeset, nil]
       def qualify_parts &block
         parts = types.map { |type| type.qualify_parts(&block) }
@@ -135,6 +135,25 @@ module Solargraph
       # @return [Array<Pin::Method>]
       def reachable_methods api_map
         types.flat_map { |type| type.reachable_methods(api_map) }.uniq
+      end
+
+      # Each member's, in order, duplicates kept.
+      #
+      # @param api_map [ApiMap]
+      # @return [Array<Pin::Base>]
+      def definition_pins api_map
+        types.flat_map { |type| type.definition_pins(api_map) }
+      end
+
+      # The constants that might be reachable on a value of this typeset,
+      # pooled from its members like reachable_methods.
+      #
+      # @param api_map [ApiMap]
+      # @param context [String]
+      # @param gates [Array<String>]
+      # @return [Array<Pin::Constant, Pin::Namespace>]
+      def reachable_constants api_map, context, *gates
+        types.flat_map { |type| type.reachable_constants(api_map, context, *gates) }.uniq
       end
 
       def undefined?

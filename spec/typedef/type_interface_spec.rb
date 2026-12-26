@@ -96,19 +96,30 @@ describe Solargraph::Type do
   end
 
   describe '#qualify_parts' do
-    it 'hands a concrete type to the block as itself' do
-      type = concrete('Foo')
-      expect(type.qualify_parts { |part| [part] }).to eq([type])
+    it 'renames the base of a concrete type, rooted, keeping its params' do
+      result = concrete('Array', concrete('Foo')).qualify_parts { |name| "Outer::#{name}" }
+      expect(result.to_s_for_complex_type).to eq('::Outer::Array<Foo>')
     end
 
     it 'rebuilds a union from what the block returns for each member' do
-      result = union(concrete('Foo'), concrete('Bar')).qualify_parts { |part| concrete("::Outer::#{part}") }
-      expect(result.to_s).to eq('Outer::Foo | Outer::Bar')
+      result = union(concrete('Foo'), concrete('Bar')).qualify_parts { |name| "Outer::#{name}" }
+      expect(result.types.map(&:to_s_for_complex_type)).to eq(['::Outer::Foo', '::Outer::Bar'])
     end
 
     it 'is nil when the block cannot resolve any one member' do
-      result = union(concrete('Foo'), concrete('Bar')).qualify_parts { |part| part.to_s == 'Bar' ? nil : part }
+      result = union(concrete('Foo'), concrete('Bar')).qualify_parts { |name| name == 'Bar' ? nil : name }
       expect(result).to be_nil
+    end
+
+    it 'yields only members that name a constant' do
+      names = []
+      type = union(concrete('Foo'), concrete('nil'), concrete('_ToS'), concrete('Boolean'))
+      type.qualify_parts { |name| names.push(name) && name }
+      expect(names).to eq(['Foo'])
+    end
+
+    it 'is nil for an undefined member' do
+      expect(union(concrete('Foo'), Solargraph::Typedef::Concrete::UNDEFINED).qualify_parts { |name| name }).to be_nil
     end
   end
 
@@ -146,33 +157,33 @@ describe Solargraph::Type do
     end
   end
 
-  describe '#call_type' do
-    it 'yields a concrete type with its pins and answers with the block result' do
+  describe '#call_return_type' do
+    it 'yields a concrete type with its method pin and answers with the block result' do
       yielded = []
-      result = concrete('::String').call_type('upcase', api_map) do |receiver, pins|
-        yielded << [receiver.to_s, pins.map(&:path)]
+      result = concrete('::String').call_return_type('upcase', api_map) do |receiver, method_pin|
+        yielded << [receiver.to_s, method_pin.path]
         concrete('::Symbol')
       end
-      expect([yielded, result.to_s]).to eq([[['String', ['String#upcase']]], 'Symbol'])
+      expect([yielded, result.to_s]).to eq([[['String', 'String#upcase']], 'Symbol'])
     end
 
     it 'answers undefined without yielding when a concrete type does not resolve the method' do
-      expect(concrete('::String').call_type('frobnicate', api_map) { raise 'yielded' }).to be_undefined
+      expect(concrete('::String').call_return_type('frobnicate', api_map) { raise 'yielded' }).to be_undefined
     end
 
     it 'combines the result for each member of a union' do
-      result = union(concrete('::String'), concrete('::Integer')).call_type('to_s', api_map) { |receiver, _| receiver }
+      result = union(concrete('::String'), concrete('::Integer')).call_return_type('to_s', api_map) { |receiver, _| receiver }
       expect(result.to_s).to eq('String | Integer')
     end
 
     it 'skips a member that does not resolve the method under loose unions' do
-      result = union(concrete('::String'), concrete('::Integer')).call_type('upcase', api_map) { |receiver, _| receiver }
+      result = union(concrete('::String'), concrete('::Integer')).call_return_type('upcase', api_map) { |receiver, _| receiver }
       expect(result.to_s).to eq('String')
     end
 
     it 'answers undefined without yielding when a member does not resolve the method and unions are strict' do
       strict_map = Solargraph::ApiMap.new(loose_unions: false)
-      result = union(concrete('::String'), concrete('::Integer')).call_type('upcase', strict_map) { raise 'yielded' }
+      result = union(concrete('::String'), concrete('::Integer')).call_return_type('upcase', strict_map) { raise 'yielded' }
       expect(result).to be_undefined
     end
   end

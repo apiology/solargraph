@@ -19,7 +19,7 @@ module Solargraph
       # @return [String, nil]
       attr_reader :type_assertion
 
-      # @param return_type [ComplexType, nil]
+      # @param return_type [Type, nil]
       # @param assignment [Parser::AST::Node, nil] First assignment
       #   that was made to this variable
       # @param assignments [Array<Parser::AST::Node>] Possible
@@ -29,14 +29,14 @@ module Solargraph
       #   that was made to this variable
       # @param assignments [Array<Parser::AST::Node>] Possible
       #   assignments that may have been made to this variable
-      # @param exclude_return_type [ComplexType, nil] Ensure any
+      # @param exclude_return_type [Type, nil] Ensure any
       #   return type returned will never include any of these unique
       #   types in the unique types of its complex type.
       #
       #   Example: If a return type is 'Float | Integer | nil' and the
       #   exclude_return_type is 'Integer', the resulting return
       #   type will be 'Float | nil' because Integer is excluded.
-      # @param intersection_return_type [ComplexType, nil] Ensure each unique
+      # @param intersection_return_type [Type, nil] Ensure each unique
       #   return type is compatible with at least one element of this
       #   complex type.  If a ComplexType used as a return type is an
       #   union type - we can return any of these - these are
@@ -70,8 +70,8 @@ module Solargraph
       end
 
       # @param presence [Range]
-      # @param exclude_return_type [ComplexType, nil]
-      # @param intersection_return_type [ComplexType, nil]
+      # @param exclude_return_type [Type, nil]
+      # @param intersection_return_type [Type, nil]
       # @param source [::Symbol]
       #
       # @return [self]
@@ -158,7 +158,7 @@ module Solargraph
 
       # @param parent_node [Parser::AST::Node]
       # @param api_map [ApiMap]
-      # @return [::Array<ComplexType>]
+      # @return [::Array<Type>]
       def return_types_from_node parent_node, api_map
         types = []
         value_position_nodes_only(parent_node).each do |node|
@@ -218,7 +218,7 @@ module Solargraph
         "#{super} = #{assignment&.type.inspect}"
       end
 
-      # @return [ComplexType, nil]
+      # @return [Type, nil]
       def return_type
         generate_complex_type || @return_type || intersection_return_type || ComplexType::UNDEFINED
       end
@@ -302,13 +302,15 @@ module Solargraph
       private
 
       # @param api_map [ApiMap]
-      # @param raw_return_type [ComplexType, ComplexType::UniqueType]
+      # @param raw_return_type [Type]
       #
-      # @return [ComplexType, ComplexType::UniqueType]
+      # @return [Type]
       def adjust_type api_map, raw_return_type
         qualified_exclude = exclude_return_type&.qualify(api_map, *(closure&.gates || ['']))
+        # @sg-ignore https://github.com/apiology/solargraph/pull/471
         minus_exclusions = raw_return_type.exclude qualified_exclude, api_map
         qualified_intersection = intersection_return_type&.qualify(api_map, *(closure&.gates || ['']))
+        # @sg-ignore https://github.com/apiology/solargraph/pull/471
         minus_exclusions.intersect_with qualified_intersection, api_map
       end
 
@@ -343,7 +345,7 @@ module Solargraph
       end
 
       # @param other [self]
-      # @return [ComplexType, nil]
+      # @return [Type, nil]
       def combine_return_type other
         combine_types(other, :return_type)
       end
@@ -351,11 +353,11 @@ module Solargraph
       # @param other [self]
       # @param attr [::Symbol]
       #
-      # @return [ComplexType, nil]
+      # @return [Type, nil]
       def combine_types other, attr
-        # @type [ComplexType, nil]
+        # @type [Type, nil]
         type1 = send(attr)
-        # @type [ComplexType, nil]
+        # @type [Type, nil]
         type2 = other.send(attr)
         if type1 && type2
           ComplexType.new([type1, type2])
@@ -372,7 +374,7 @@ module Solargraph
       # An rbs-inline type assertion takes precedence over a @type tag,
       # as inline RBS method signatures do over YARD tags.
       #
-      # @return [ComplexType, nil]
+      # @return [Type, nil]
       def generate_complex_type
         asserted = type_from_assertion
         return asserted unless asserted.nil?
@@ -381,7 +383,7 @@ module Solargraph
         nil
       end
 
-      # @return [ComplexType, nil]
+      # @return [Type, nil]
       def type_from_assertion
         assertion = type_assertion
         return nil if assertion.nil? || assertion.empty?

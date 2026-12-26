@@ -243,7 +243,7 @@ module Solargraph
         adjust_type api_map, super.self_to_type(full_context)
       end
 
-      # @param atype [ComplexType]
+      # @param atype [Type]
       # @param api_map [ApiMap]
       def compatible_arg? atype, api_map
         # make sure we get types from up the method
@@ -282,7 +282,7 @@ module Solargraph
       end
 
       # @param api_map [ApiMap]
-      # @return [ComplexType]
+      # @return [Type]
       def typify_block_param api_map
         block_pin = closure
         return block_pin.typify_parameters(api_map).fetch(index) if block_pin.is_a?(Pin::Block) && block_pin.receiver && index
@@ -290,7 +290,7 @@ module Solargraph
       end
 
       # @param api_map [ApiMap]
-      # @return [ComplexType]
+      # @return [Type]
       def typify_method_param api_map
         meths = closure.full_context.reachable_method_stack(api_map, closure.name)
         # meths.shift # Ignore the first one

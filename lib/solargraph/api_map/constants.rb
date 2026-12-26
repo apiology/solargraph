@@ -74,18 +74,16 @@ module Solargraph
         qualify_type(type, *gates)&.tag
       end
 
-      # @param type [ComplexType, ComplexType::UniqueType, nil] The type to match
+      # @param type [Type, nil] The type to match
       # @param gates [Array<String>]
       #
-      # @return [ComplexType, ComplexType::UniqueType, nil] A new rooted type
+      # @return [Type, nil] A new rooted type
       def qualify_type type, *gates
         return nil if type.nil?
 
         gates.push '' unless gates.include?('')
-        type.qualify_parts do |named_type|
-          next named_type unless resolvable_name?(named_type)
-
-          fqns = resolve(named_type.rooted_namespace, *gates)
+        type.qualify_parts do |name|
+          fqns = resolve(name, *gates)
           next nil unless fqns
 
           pin = store.get_path_pins(fqns).first
@@ -94,9 +92,9 @@ module Solargraph
             const = Solargraph::Parser::NodeMethods.unpack_name(pin.assignment)
             next nil unless const
 
-            fqns = resolve(const, *pin.gates)
+            fqns = resolve(const, *pin.gates) || name.delete_prefix('::')
           end
-          named_type.recreate(new_name: fqns, make_rooted: true)
+          fqns
         end
       end
 
@@ -109,16 +107,6 @@ module Solargraph
 
       # @return [Store]
       attr_reader :store
-
-      # Whether this type's name is a constant to look up, rather than self, a
-      # literal, nil, an RBS interface, or Boolean.
-      #
-      # @param named_type [ComplexType::UniqueType]
-      # @return [Boolean]
-      def resolvable_name? named_type
-        !named_type.selfy? && !named_type.literal? && named_type.tag != 'nil' &&
-          !named_type.interface? && named_type.tag != 'Boolean'
-      end
 
       # @param name [String]
       # @param gates [Array<String>]

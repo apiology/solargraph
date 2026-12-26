@@ -261,12 +261,12 @@ module Solargraph
     end
     private :duck_type_provides?
 
-    # Rebuilds this union with each named type replaced by what the
-    # block returns for it. A block returning nil makes the whole type
-    # unresolvable, since a union with a missing member is not one.
+    # Rebuilds this union from each member's #qualify_parts. A member
+    # that does not resolve makes the whole type unresolvable, since a
+    # union with a missing member is not one.
     #
-    # @yieldparam named_type [ComplexType::UniqueType]
-    # @yieldreturn [ComplexType::UniqueType, nil]
+    # @yieldparam name [String]
+    # @yieldreturn [String, nil]
     # @return [ComplexType, nil]
     def qualify_parts &block
       parts = @items.map { |item| item.qualify_parts(&block) }
@@ -291,23 +291,23 @@ module Solargraph
       stacks.flatten.uniq { |p| [p.path, p.return_type.rooted_tags] }
     end
 
-    # The union of what a call to +word+ returns on each alternative that
+    # The union of what a call to +method_name+ returns on each alternative that
     # resolves it; undefined if the call is undefined on any of them.
-    # Undefined, without yielding, when no member resolves +word+, or
+    # Undefined, without yielding, when no member resolves +method_name+, or
     # when one does not and ApiMap#loose_unions is off.
     #
-    # @param word [String]
+    # @param method_name [String]
     # @param api_map [ApiMap]
-    # @yieldparam receiver [ComplexType::UniqueType]
-    # @yieldparam pins [Array<Pin::Base>]
+    # @yieldparam candidate_receiver [ComplexType::UniqueType]
+    # @yieldparam method_pin [Pin::Method]
     # @yieldreturn [ComplexType]
     # @return [ComplexType]
-    def call_type word, api_map, &block
-      resolving = @items.reject { |item| item.reachable_method_stack(api_map, word).empty? }
+    def call_return_type method_name, api_map, &return_type_on
+      resolving = @items.reject { |item| item.reachable_method_stack(api_map, method_name).empty? }
       return ComplexType::UNDEFINED if resolving.empty?
       return ComplexType::UNDEFINED if !api_map.loose_unions && resolving.length < @items.length
 
-      results = resolving.map { |item| item.call_type(word, api_map, &block) }
+      results = resolving.map { |item| item.call_return_type(method_name, api_map, &return_type_on) }
       return ComplexType::UNDEFINED if results.any?(&:undefined?)
 
       combined = ComplexType.new(results)
@@ -327,6 +327,24 @@ module Solargraph
     # @return [Array<Pin::Method>]
     def reachable_methods api_map
       @items.flat_map { |item| item.reachable_methods(api_map) }.uniq
+    end
+
+    # Each member's, in order, duplicates kept.
+    #
+    # @param api_map [ApiMap]
+    # @return [Array<Pin::Base>]
+    def definition_pins api_map
+      @items.flat_map { |item| item.definition_pins(api_map) }
+    end
+
+    # Pooled, like reachable_methods: a value is only one member.
+    #
+    # @param api_map [ApiMap]
+    # @param context [String]
+    # @param gates [Array<String>]
+    # @return [Array<Pin::Constant, Pin::Namespace>]
+    def reachable_constants api_map, context, *gates
+      @items.flat_map { |item| item.reachable_constants(api_map, context, *gates) }.uniq
     end
 
     # Pooled, like reachable_methods: self is one member at a time.
@@ -558,6 +576,7 @@ module Solargraph
       ComplexType.new(types)
     end
 
+    # @return [Typedef::Union]
     def to_typedef_typeset
       # @todo Quick and dirty hack
       return Typedef::Union.new([Typedef::Concrete::ROOT]) if to_s == 'Class<>'

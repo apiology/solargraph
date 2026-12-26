@@ -1,24 +1,37 @@
 # frozen_string_literal: true
 
-# #qualify_parts hands each named part of a type to the block and
-# rebuilds the type from the answers; ApiMap::Constants#qualify_type
-# uses it to resolve every member of a union, not only the first.
+# #qualify_parts hands the name of each constant a type names to the
+# block and rebuilds the type from the answers;
+# ApiMap::Constants#qualify_type uses it to resolve every member of a
+# union, not only the first.
 describe Solargraph::ComplexType do
   describe '#qualify_parts' do
-    it 'rebuilds a union from what the block returns for each member' do
+    it 'renames each member to what the block returns for its name, rooted' do
       type = described_class.parse('Foo', 'Bar')
-      result = type.qualify_parts { |part| part.recreate(make_rooted: true) }
-      expect(result.rooted_tags).to eq('::Foo, ::Bar')
+      result = type.qualify_parts { |name| "Outer::#{name}" }
+      expect(result.rooted_tags).to eq('::Outer::Foo, ::Outer::Bar')
     end
 
     it 'is nil when the block cannot resolve any one member' do
       type = described_class.parse('Foo', 'Bar')
-      expect(type.qualify_parts { |part| part.name == 'Bar' ? nil : part }).to be_nil
+      expect(type.qualify_parts { |name| name == 'Bar' ? nil : name }).to be_nil
     end
 
-    it 'hands a single type to the block as itself' do
-      type = described_class.parse('Foo').items.first
-      expect(type.qualify_parts { |part| [part] }).to eq([type])
+    it 'yields rooted names with their leading ::' do
+      names = []
+      described_class.parse('::Foo').qualify_parts { |name| names.push(name) && 'Foo' }
+      expect(names).to eq(['::Foo'])
+    end
+
+    it 'yields only members that name a constant' do
+      names = []
+      type = described_class.parse('Foo', 'nil', 'self', 'true', '_ToS', 'Boolean', 'void')
+      result = type.qualify_parts { |name| names.push(name) && name }
+      expect([names, result.rooted_tags]).to eq([['Foo'], '::Foo, nil, self, true, _ToS, Boolean, void'])
+    end
+
+    it 'is nil for an undefined member' do
+      expect(described_class.parse('Foo', 'undefined').qualify_parts { |name| name }).to be_nil
     end
   end
 
@@ -45,6 +58,19 @@ describe Solargraph::ComplexType do
 
     it 'is nil when a member does not resolve' do
       expect(constants.qualify_type(described_class.parse('Foo', 'Missing'), 'Outer')).to be_nil
+    end
+
+    it 'qualifies every member of a Typedef union' do
+      foo = Solargraph::Typedef::Concrete.new('Foo')
+      bar = Solargraph::Typedef::Concrete.new('Bar')
+      type = constants.qualify_type(Solargraph::Typedef::Union.new([foo, bar]), 'Outer')
+      expect(type.types.map(&:to_s_for_complex_type)).to eq(['::Outer::Foo', '::Outer::Bar'])
+    end
+
+    it 'is nil when a member of a Typedef union does not resolve' do
+      foo = Solargraph::Typedef::Concrete.new('Foo')
+      missing = Solargraph::Typedef::Concrete.new('Missing')
+      expect(constants.qualify_type(Solargraph::Typedef::Union.new([foo, missing]), 'Outer')).to be_nil
     end
   end
 end

@@ -202,11 +202,14 @@ module Solargraph
       # each named part must qualify on its own or name a constant
       # whose value resolves (probe covers a constant assigned a
       # class/module, i.e. an alias)
-      resolved = pin.return_type.qualify_parts do |part|
-        next part if part.qualify(api_map, *gates).defined?
+      resolved = pin.return_type.qualify_parts do |name|
+        qualified = api_map.qualify(name, *gates)
+        next qualified if qualified
 
-        constant_pins = constants.select { |p| p.name == part.namespace }
-        part if constant_pins.any? { |p| p.typify(api_map).defined? || p.probe(api_map).defined? }
+        constant = constants.find do |p|
+          p.name == name.delete_prefix('::') && (p.typify(api_map).defined? || p.probe(api_map).defined?)
+        end
+        constant&.path
       end
       !resolved.nil?
     end
@@ -242,7 +245,7 @@ module Solargraph
         # @param name [String]
         # @param data [Hash{Symbol => BasicObject}]
         params.each_pair do |name, data|
-          # @type [ComplexType]
+          # @type [Type]
           type = data[:qualified]
           if type.undefined?
             result.push Problem.new(pin.location, "Unresolved type #{data[:tagged]} for #{name} param on #{pin.path}",
@@ -545,7 +548,7 @@ module Solargraph
           ptype = data[:qualified]
           ptype = ptype.self_to_type(pin.context)
           unless ptype.undefined?
-            # @type [ComplexType]
+            # @type [Type]
             argtype = argchain.infer(api_map, closure_pin, locals).self_to_type(closure_pin.context)
             # @todo Unresolved call to defined?
             if argtype.defined? && ptype && !arg_conforms_to?(argtype, ptype)
@@ -573,9 +576,10 @@ module Solargraph
       kwargs.each_pair do |pname, argchain|
         next unless params.key?(pname.to_s)
         # @sg-ignore
-        # @type [ComplexType]
+        # @type [Type]
         raw_ptype = params[pname.to_s][:qualified]
         ptype = raw_ptype.self_to_type(pin.context)
+        # @sg-ignore https://github.com/castwide/solargraph/pull/1461
         argtype = argchain.infer(api_map, closure_pin, locals)
         argtype = argtype.self_to_type(closure_pin.context)
         if argtype.defined? && ptype && !arg_conforms_to?(argtype, ptype)
@@ -586,7 +590,7 @@ module Solargraph
       result
     end
 
-    # @param param_details [Hash{String => Hash{Symbol => String, ComplexType}}]
+    # @param param_details [Hash{String => Hash{Symbol => String, Type}}]
     # @param pin [Pin::Method, Pin::Signature]
     # @param relevant_pin [Pin::Method, Pin::Signature] the pin which is under inspection
     # @return [void]
@@ -610,9 +614,9 @@ module Solargraph
     end
 
     # @param pin [Pin::Signature]
-    # @return [Hash{String => Hash{Symbol => String, ComplexType}}]
+    # @return [Hash{String => Hash{Symbol => String, Type}}]
     def signature_param_details pin
-      # @type [Hash{String => Hash{Symbol => String, ComplexType}}]
+      # @type [Hash{String => Hash{Symbol => String, Type}}]
       result = {}
       pin.parameters.each do |param|
         type = param.typify(api_map)
@@ -640,9 +644,9 @@ module Solargraph
     # The original signature defines the parameters, but other
     # signatures and method pins can help by adding type information
     #
-    # @param param_details [Hash{String => Hash{Symbol => String, ComplexType}}]
+    # @param param_details [Hash{String => Hash{Symbol => String, Type}}]
     # @param param_names [Array<String>]
-    # @param new_param_details [Hash{String => Hash{Symbol => String, ComplexType}}]
+    # @param new_param_details [Hash{String => Hash{Symbol => String, Type}}]
     #
     # @return [void]
     def add_to_param_details param_details, param_names, new_param_details
@@ -657,7 +661,7 @@ module Solargraph
 
     # @param signature [Pin::Signature]
     # @param method_pin_stack [Array<Pin::Method>]
-    # @return [Hash{String => Hash{Symbol => String, ComplexType}}]
+    # @return [Hash{String => Hash{Symbol => String, Type}}]
     def param_details_from_stack signature, method_pin_stack
       signature_type = signature.typify(api_map)
       signature = signature.proxy signature_type

@@ -275,9 +275,11 @@ module Solargraph
         last = nil
         comments.each_pair do |num, snip|
           if !last || num == last + 1
+            # @sg-ignore https://github.com/castwide/solargraph/pull/1461
             buffer.push "#{snip.text}\n"
           else
             result[first_not_empty_from(last + 1)] = buffer.clone
+            # @sg-ignore https://github.com/castwide/solargraph/pull/1461
             buffer.replace ["#{snip.text}\n"]
           end
           last = num

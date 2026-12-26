@@ -7,7 +7,7 @@ module Solargraph
 
       # @param return_type [Type]
       # @param gates [Array<String>, nil] Namespaces to try while resolving non-rooted types
-      # @param binder [ComplexType, ComplexType::UniqueType, nil]
+      # @param binder [Type, nil]
       # @param gates [Array<String>, nil]
       # @param [Hash{Symbol => Object}] splat
       def initialize return_type: ComplexType::UNDEFINED, binder: nil, gates: nil, generics: [], **splat
@@ -22,10 +22,10 @@ module Solargraph
         @return_type
       end
 
-      # @param context [ComplexType, ComplexType::UniqueType] Used as context for this pin
+      # @param context [Type] Used as context for this pin
       # @param closure [Pin::Closure, nil] Used as the closure for this pin;
       #   the root namespace if nil
-      # @param binder [ComplexType, ComplexType::UniqueType, nil]
+      # @param binder [Type, nil]
       # @return [ProxyType]
       # @param [Hash{Symbol => Object}] kwargs
       def self.anonymous context, closure: nil, binder: nil, **kwargs

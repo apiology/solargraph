@@ -59,7 +59,7 @@ module Solargraph
         @docstring = docstring
         @directives = directives
         @combine_priority = combine_priority
-        # @type [ComplexType, ComplexType::UniqueType, nil]
+        # @type [Type, nil]
         @binder = nil
         @expansions = expansions
 
@@ -442,7 +442,7 @@ module Solargraph
 
       # @param generics_to_resolve [Enumerable<String>]
       # @param return_type_context [Type, nil]
-      # @param resolved_generic_values [Hash{String => ComplexType}]
+      # @param resolved_generic_values [Hash{String => Type}]
       # @return [self]
       def resolve_generics_from_context generics_to_resolve, return_type_context = nil, resolved_generic_values: {}
         proxy return_type.resolve_generics_from_context(generics_to_resolve,
@@ -450,8 +450,8 @@ module Solargraph
                                                         resolved_generic_values: resolved_generic_values)
       end
 
-      # @yieldparam [ComplexType]
-      # @yieldreturn [ComplexType]
+      # @yieldparam [ComplexType::UniqueType]
+      # @yieldreturn [ComplexType::UniqueType]
       # @return [self]
       def transform_types &transform
         proxy return_type.transform(&transform)
@@ -547,7 +547,7 @@ module Solargraph
 
       # The pin's return type.
       #
-      # @return [ComplexType]
+      # @return [Type]
       def return_type
         @return_type ||= ComplexType::UNDEFINED
       end
@@ -719,7 +719,7 @@ module Solargraph
       # @return [String]
       def inner_desc
         closure_info = closure&.name.inspect
-        binder_info = binder&.desc
+        binder_info = binder&.rooted_tags
         "name=#{name.inspect} return_type=#{type_desc}, context=#{context.rooted_tags}, closure=#{closure_info}, binder=#{binder_info}"
       end
 

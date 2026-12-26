@@ -102,7 +102,9 @@ module Solargraph
       end
 
       # @return [YARD::CodeObjects::RootObject]
+      # @sg-ignore https://github.com/castwide/solargraph/pull/1461
       def root_code_object
+        # @sg-ignore https://github.com/castwide/solargraph/pull/1461
         @root_code_object ||= YARD::CodeObjects::RootObject.new(nil, 'root')
       end
     end

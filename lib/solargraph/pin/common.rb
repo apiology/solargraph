@@ -10,7 +10,7 @@ module Solargraph
       #   @abstract
       #   @return [void]
       # @type @closure [Pin::Closure, nil]
-      # @type @binder [ComplexType, ComplexType::UniqueType, nil]
+      # @type @binder [Type, nil]
 
       # @todo Missed nil violation
       # @return [Location, nil]
@@ -39,12 +39,12 @@ module Solargraph
       end
 
       # @todo redundant with Base#return_type?
-      # @return [ComplexType]
+      # @return [Type]
       def return_type
         @return_type ||= ComplexType::UNDEFINED
       end
 
-      # @return [ComplexType, ComplexType::UniqueType]
+      # @return [Type]
       def context
         # Get the static context from the nearest namespace
         @context ||= find_context
@@ -53,7 +53,7 @@ module Solargraph
       # Dispatches to the receiver's own #context; an alias would bind
       # to this one and skip Closure#context's instance reduction.
       #
-      # @return [ComplexType, ComplexType::UniqueType]
+      # @return [Type]
       def full_context
         context
       end
@@ -91,7 +91,7 @@ module Solargraph
         here ? here.self_scope : :class
       end
 
-      # @return [ComplexType, ComplexType::UniqueType]
+      # @return [Type]
       # @sg-ignore https://github.com/castwide/solargraph/pull/1100
       def binder
         @binder || context
@@ -100,11 +100,6 @@ module Solargraph
       # @return [String]
       def comments
         @comments ||= ''
-      end
-
-      # @return [String]
-      def path
-        @path ||= name.empty? ? context.namespace : "#{context.namespace}::#{name}"
       end
 
       # @yieldparam [Pin::Base]
@@ -125,7 +120,7 @@ module Solargraph
 
       private
 
-      # @return [ComplexType]
+      # @return [Type]
       def find_context
         here = closure
         until here.nil?

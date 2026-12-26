@@ -267,7 +267,7 @@ module Solargraph
     end
 
     # @param name [String]
-    # @return [ComplexType, nil]
+    # @return [Type, nil]
     def unalias name
       store.unalias(name)
     end
@@ -538,7 +538,7 @@ module Solargraph
     # @return [Array<Solargraph::Pin::Method>]
     def get_method_stack rooted_tag, name, scope: :instance, visibility: %i[private protected public],
                          preserve_generics: false
-      rooted_type = ComplexType.parse(rooted_tag)
+      rooted_type = ComplexType::UniqueType.try_parse_single(rooted_tag)
       fqns = rooted_type.namespace
       namespace_pin = store.get_path_pins(fqns).first
       methods = if namespace_pin.is_a?(Pin::Constant)
@@ -728,7 +728,7 @@ module Solargraph
     # @param fq_reference_tag [String] A fully qualified whose method should be pulled in
     # @param namespace_pin [Pin::Base] Namespace pin for the rooted_type
     #   parameter - used to pull generics information
-    # @param type [ComplexType] The type which is having its
+    # @param type [ComplexType::UniqueType] The type which is having its
     #   methods supplemented from fq_reference_tag
     # @param scope [Symbol] :class or :instance
     # @param visibility [Array<Symbol>] :public, :protected, and/or :private
@@ -744,7 +744,7 @@ module Solargraph
       # nothing to substitute for the reference's generics. Resolving in that
       # case collapses them to +undefined+ and destroys information that callers
       # may still bind from context, so leave the reference unresolved.
-      resolved_reference_type = if type.nil? || type.all_params.empty?
+      resolved_reference_type = if type.all_params.empty?
                                   parsed_reference_type
                                 else
                                   parsed_reference_type.resolve_inner_generics(namespace_pin, type)
@@ -800,7 +800,7 @@ module Solargraph
     # @param no_core [Boolean] Skip core classes if true
     # @return [Array<Pin::Base>]
     def inner_get_methods rooted_tag, scope, visibility, deep, skip, no_core = false
-      rooted_type = ComplexType.parse(rooted_tag).force_rooted
+      rooted_type = ComplexType::UniqueType.try_parse_single(rooted_tag).force_rooted
       fqns = rooted_type.namespace
       rooted_type.all_params
       namespace_pin = store.get_path_pins(fqns).select { |p| p.is_a?(Pin::Namespace) }.first
@@ -995,7 +995,7 @@ module Solargraph
     end
 
     # @param namespace_pin [Pin::Namespace]
-    # @param rooted_type [ComplexType]
+    # @param rooted_type [ComplexType::UniqueType]
     # @param pins [Enumerable<Pin::Base>]
     # @return [Array<Pin::Base>]
     def erase_generics namespace_pin, rooted_type, pins
@@ -1008,7 +1008,7 @@ module Solargraph
     end
 
     # @param namespace_pin [Pin::Namespace]
-    # @param rooted_type [ComplexType]
+    # @param rooted_type [ComplexType::UniqueType]
     def should_erase_generics_when_done? namespace_pin, rooted_type
       has_generics?(namespace_pin) && !can_resolve_generics?(namespace_pin, rooted_type)
     end
@@ -1019,7 +1019,7 @@ module Solargraph
     end
 
     # @param namespace_pin [Pin::Namespace]
-    # @param rooted_type [ComplexType]
+    # @param rooted_type [ComplexType::UniqueType]
     def can_resolve_generics? namespace_pin, rooted_type
       has_generics?(namespace_pin) && !rooted_type.all_params.empty?
     end

@@ -376,6 +376,7 @@ module Solargraph
       end
       references.each do |key, refpin|
         puts "\n# #{key.to_s.capitalize}:\n\n"
+        # @sg-ignore https://github.com/castwide/solargraph/pull/1461
         print_pin(refpin)
       end
     end
@@ -561,7 +562,7 @@ module Solargraph
                  # @sg-ignore Need to add nil check here
                  "#{pin.closure.path} | #{pin.name}"
                else
-                 "#{pin.context.namespace} | #{pin.name}"
+                 "#{pin.namespace} | #{pin.name}"
                end
              else
                pin.path
@@ -571,7 +572,7 @@ module Solargraph
       desc
     end
 
-    # @param type [ComplexType, ComplexType::UniqueType]
+    # @param type [Type]
     # @return [void]
     def print_type type
       if options[:rbs]

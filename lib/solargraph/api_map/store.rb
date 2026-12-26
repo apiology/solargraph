@@ -268,7 +268,7 @@ module Solargraph
       end
 
       # @param name [String]
-      # @return [ComplexType, nil]
+      # @return [Type, nil]
       def unalias name
         index.alias_hash[name]
       end

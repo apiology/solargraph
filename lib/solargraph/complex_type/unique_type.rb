@@ -323,14 +323,18 @@ module Solargraph
         end
       end
 
-      # A named type is its own only part, so the block decides it
-      # directly.
+      # Yields this type's own name when it names a constant, and
+      # renames it to what the block returns, rooted.
       #
-      # @yieldparam named_type [ComplexType::UniqueType]
-      # @yieldreturn [ComplexType::UniqueType, nil]
+      # @yieldparam name [String]
+      # @yieldreturn [String, nil]
       # @return [ComplexType::UniqueType, nil]
       def qualify_parts
-        yield self
+        return nil if undefined?
+        return self if names_no_constant?
+
+        fqns = yield rooted_name
+        recreate(new_name: fqns, make_rooted: true) if fqns
       end
 
       # Every definition of +method_name+ on this type, of any visibility,
@@ -350,22 +354,22 @@ module Solargraph
         api_map.get_method_stack(ns_tag, method_name, scope: scope)
       end
 
-      # Yields this type and its definitions of +word+, and returns what
+      # Yields this type and its definition of +method_name+, and returns what
       # the block gives; undefined, without yielding, when this type does
-      # not resolve +word+.
+      # not resolve +method_name+.
       #
-      # @param word [String]
+      # @param method_name [String]
       # @param api_map [ApiMap]
-      # @yieldparam receiver [ComplexType::UniqueType]
-      # @yieldparam pins [::Array<Pin::Base>]
+      # @yieldparam candidate_receiver [ComplexType::UniqueType]
+      # @yieldparam method_pin [Pin::Method]
       # @yieldreturn [ComplexType]
       # @return [ComplexType]
-      def call_type word, api_map
+      def call_return_type method_name, api_map
         # A call dispatches to the highest-precedence definition only
-        pin = Pin::Method.with_overloaded_signatures(reachable_method_stack(api_map, word))
+        pin = Pin::Method.with_overloaded_signatures(reachable_method_stack(api_map, method_name))
         return ComplexType::UNDEFINED if pin.nil?
 
-        yield self, [pin]
+        yield self, pin
       end
 
       # @param api_map [ApiMap]
@@ -376,8 +380,8 @@ module Solargraph
         return ComplexType::UNDEFINED if undefined? || name == GENERIC_TAG_NAME
         return all_params.fetch(position, ComplexType::NIL) if tuple?
 
-        splatted = call_type('to_ary', api_map) do |self_type, method_pins|
-          ComplexType.union(*method_pins.map { |method_pin| method_pin.return_type.self_to_type(self_type) })
+        splatted = call_return_type('to_ary', api_map) do |self_type, method_pin|
+          ComplexType.union(method_pin.return_type.self_to_type(self_type))
         end
         return position.zero? ? self : ComplexType::NIL if splatted.undefined?
         # Array#to_ary returns self, so its elements are what a and b get
@@ -403,6 +407,20 @@ module Solargraph
         return [] if undefined? || void?
 
         api_map.get_methods(namespace == '' ? '' : tag, scope: scope, visibility: %i[public protected private])
+      end
+
+      # @param api_map [ApiMap]
+      # @return [Array<Pin::Base>]
+      def definition_pins api_map
+        api_map.get_path_pins(namespace)
+      end
+
+      # @param api_map [ApiMap]
+      # @param context [String]
+      # @param gates [Array<String>]
+      # @return [Array<Pin::Constant, Pin::Namespace>]
+      def reachable_constants api_map, context, *gates
+        api_map.get_constants(namespace, context, *gates)
       end
 
       # @param api_map [ApiMap]
@@ -568,6 +586,7 @@ module Solargraph
       def resolve_param_generics_from_context generics_to_resolve, context_type, resolved_generic_values
         types = yield self
         types.each_with_index.flat_map do |ct, i|
+          # @sg-ignore https://github.com/castwide/solargraph/pull/1461
           ct.items.flat_map do |ut|
             context_params = yield context_type if context_type
             if context_params && context_params[i]
@@ -628,7 +647,7 @@ module Solargraph
       # any type.
       #
       # @param definitions [Pin::Namespace, Pin::Method]
-      # @param context_type [ComplexType]
+      # @param context_type [Type]
       # @raise [ComplexTypeError] if this type is a generic placeholder
       # @return [self]
       def resolve_inner_generics definitions, context_type
@@ -788,6 +807,7 @@ module Solargraph
         self.class.can_root_name?(name_to_check)
       end
 
+      # @return [Typedef::Concrete, Typedef::Union]
       def to_typedef_typeset
         # @todo Quick and dirty hack
         return Typedef::Concrete.new(Typedef.tokenize(to_s)) if to_s.start_with?('generic<')
@@ -830,6 +850,18 @@ module Solargraph
 
       def equality_fields
         [@name, @all_params, @subtypes, @key_types]
+      end
+
+      private
+
+      # Whether this type's name is known not to be a constant to look
+      # up: self, nil, a literal, void, a generic, a duck type, an RBS
+      # interface, or Boolean.
+      #
+      # @return [Boolean]
+      def names_no_constant?
+        name == 'self' || non_literal_name != name || void? || name == GENERIC_TAG_NAME || duck_type? ||
+          interface? || name == 'Boolean'
       end
     end
   end

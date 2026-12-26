@@ -40,7 +40,7 @@ module Solargraph
                            ''
                          else
                            # @sg-ignore Need to add nil check here
-                           "#{closure.full_context.namespace}::"
+                           "#{closure.self_namespace}::"
                          end
           closure_name += parts.join('::')
           @closure = Pin::Namespace.new(name: closure_name, gates: [parts.join('::')], source: :namespace)
