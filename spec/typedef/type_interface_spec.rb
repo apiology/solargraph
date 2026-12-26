@@ -187,4 +187,57 @@ describe Solargraph::Type do
       expect(result).to be_undefined
     end
   end
+
+  describe '#definition_pins' do
+    it 'answers with the pins of the class a concrete type names' do
+      expect(concrete('::String').definition_pins(api_map).map(&:path)).to eq(['String'])
+    end
+
+    it 'answers with the pins of the class a Class type names' do
+      expect(concrete('Class', union(concrete('::String'))).definition_pins(api_map).map(&:path)).to eq(['String'])
+    end
+
+    it 'answers with NilClass for nil, Object for a duck type and Array for a tuple' do
+      paths = %w[nil #to_s Tuple].map { |name| concrete(name).definition_pins(api_map).map(&:path) }
+      expect(paths).to eq([['NilClass'], ['Object'], ['Array']])
+    end
+
+    it 'keeps the pins of each member of a union, duplicates included' do
+      type = union(concrete('::String'), concrete('Class', union(concrete('::String'))))
+      expect(type.definition_pins(api_map).map(&:path)).to eq(%w[String String])
+    end
+  end
+
+  describe '#reachable_constants' do
+    it 'offers the constants under the namespace of a concrete type' do
+      expect(concrete('::File').reachable_constants(api_map, '').map(&:path)).to include('File::SEPARATOR')
+    end
+
+    it 'offers the constants under the class a Class type names' do
+      pins = concrete('Class', union(concrete('::File'))).reachable_constants(api_map, '')
+      expect(pins.map(&:path)).to include('File::SEPARATOR')
+    end
+
+    it 'offers nothing for an undefined type or void' do
+      types = [Solargraph::Typedef::Concrete::UNDEFINED, concrete('void')]
+      expect(types.map { |type| type.reachable_constants(api_map, '') }).to eq([[], []])
+    end
+
+    it 'pools the constants of every member of a union without repeats' do
+      type = union(concrete('::File'), concrete('Class', union(concrete('::File'))))
+      expect(type.reachable_constants(api_map, '')).to eq(concrete('::File').reachable_constants(api_map, ''))
+    end
+  end
+
+  describe '#to_typedef_typeset' do
+    it 'answers a concrete type with itself' do
+      type = concrete('String')
+      expect(type.to_typedef_typeset).to be(type)
+    end
+
+    it 'answers a union with itself' do
+      type = union(concrete('String'), concrete('Integer'))
+      expect(type.to_typedef_typeset).to be(type)
+    end
+  end
 end

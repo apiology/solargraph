@@ -31,6 +31,12 @@ describe Solargraph::ComplexType::UniqueType do
     end
   end
 
+  describe '#rooted_tags_array' do
+    it 'answers with its rooted tag alone' do
+      expect(described_class.parse_single('::Array<::String>').rooted_tags_array).to eq(['::Array<::String>'])
+    end
+  end
+
   describe '#qualify' do
     it 'leaves nil unqualified' do
       api_map = Solargraph::ApiMap.new
