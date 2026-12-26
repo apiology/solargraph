@@ -305,6 +305,7 @@ module Solargraph
       # @param raw_return_type [Type]
       #
       # @return [Type]
+      # @sg-ignore https://github.com/apiology/solargraph/pull/471
       def adjust_type api_map, raw_return_type
         qualified_exclude = exclude_return_type&.qualify(api_map, *(closure&.gates || ['']))
         # @sg-ignore https://github.com/apiology/solargraph/pull/471

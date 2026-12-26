@@ -107,6 +107,7 @@ module Solargraph
       #   types of this method.
       def define api_map, name_pin, locals
         pins = []
+        # @sg-ignore https://github.com/castwide/solargraph/pull/1392
         on_last_link(api_map, name_pin, locals) { |pin| pins = links.last.resolve(api_map, pin, locals) }
         pins
       end
@@ -140,6 +141,7 @@ module Solargraph
       def infer_uncached api_map, name_pin, locals
         type = ComplexType::UNDEFINED
         on_last_link(api_map, name_pin, locals) do |pin|
+          # @sg-ignore https://github.com/castwide/solargraph/pull/1392
           type = links.last.infer_type(api_map, pin, locals, &definitions_type(api_map, locals))
         end
         out = maybe_nil(type, api_map)

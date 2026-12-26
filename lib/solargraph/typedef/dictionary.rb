@@ -84,6 +84,7 @@ module Solargraph
           break closure.binder.to_typedef_typeset if chain.links.one?
 
           _pins, receiver = define_from_chain
+          # @sg-ignore https://github.com/castwide/solargraph/pull/1461
           Filter.new(api_map, [receiver], receiver, infer: true).typeset
         end
       end
