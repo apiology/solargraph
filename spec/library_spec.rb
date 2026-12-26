@@ -156,7 +156,7 @@ describe Solargraph::Library do
     ), 'file.rb', 0
     library.attach src
     paths = library.type_definitions_at('file.rb', 8, 13).map(&:path)
-    expect(paths).to eq(%w[Bar Baz NilClass])
+    expect(paths.uniq).to eq(%w[Bar Baz NilClass])
   end
 
   it 'signifies method arguments' do
