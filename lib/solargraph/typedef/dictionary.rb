@@ -110,7 +110,7 @@ module Solargraph
               .resolve_rooted(api_map, receiver&.gates || [''])
       end
 
-      # @return [Array<Pin::Base>, Pin::Closure)]
+      # @return [Array(Array<Pin::Base>, Pin::Closure)]
       def define_from_chain
         return [[], nil] if closure.nil? && chain.undefined?
         return [[closure], closure.closure] if chain.links.first.undefined?

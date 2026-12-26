@@ -50,7 +50,7 @@ module Solargraph
       # @param pin [Pin::Reference]
       # @return [String, nil]
       def dereference pin
-        qualify_type(pin.type, *pin.reference_gates)&.tag
+        qualify_type(pin.type, *pin.reference_gates)&.tags
       end
 
       # Collect a list of all constants defined in the specified gates.
@@ -71,7 +71,7 @@ module Solargraph
       # @return [String, nil] fully qualified tag
       def qualify tag, *gates
         type = ComplexType.try_parse(tag)
-        qualify_type(type, *gates)&.tag
+        qualify_type(type, *gates)&.tags
       end
 
       # @param type [Type, nil] The type to match

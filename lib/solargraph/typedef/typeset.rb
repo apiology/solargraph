@@ -3,6 +3,7 @@
 module Solargraph
   module Typedef
     class Typeset < Type
+      # @return [Array<Type>]
       attr_reader :types
 
       # @param types [Array<Typeset, Concrete>]

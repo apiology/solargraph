@@ -9,6 +9,9 @@ module Solargraph
       # @!method reset_generated!
       #   @abstract
       #   @return [void]
+      # @!method path
+      #   @abstract
+      #   @return [String]
       # @type @closure [Pin::Closure, nil]
       # @type @binder [Type, nil]
 
