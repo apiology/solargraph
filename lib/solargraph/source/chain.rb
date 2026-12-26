@@ -208,7 +208,6 @@ module Solargraph
           next unless link.is_a?(Chain::Call)
 
           pin = api_map.get_method_stack('NilClass', link.word, scope: :instance).first
-          # @sg-ignore Need to add nil check here
           currently_nullable = pin.nil? || pin.return_type.self_to_type(ComplexType::NIL).nullable?
         end
         currently_nullable
@@ -307,7 +306,6 @@ module Solargraph
               # @todo even at strong, no typechecking complaint
               #   happens when a [Pin::Base,nil] is passed into a method
               #   that accepts only [Pin::Namespace] as an argument
-              # @sg-ignore Need to add nil check here
               type = type.resolve_generics(pin.closure, name_pin.binder)
             end
             types << type
