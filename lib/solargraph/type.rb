@@ -400,9 +400,10 @@ module Solargraph
     #   +definitions+ declares replaced by the type arguments of
     #   +context_type+: String for Array's generic<Elem> on Array<String>.
     #
-    #   @param definitions [Pin::Namespace, Pin::Method] the class or
+    #   @param definitions [Pin::Namespace, Pin::Method, nil] the class or
     #     module declaring the generics; for a method, whose generics bind
-    #     per call through #resolve_generics_from_context, nothing changes
+    #     per call through #resolve_generics_from_context, or for nil,
+    #     nothing changes
     #   @param context_type [Type] the receiver type, which supplies the
     #     type arguments
     #   @return [Type] each generic bound by its position in

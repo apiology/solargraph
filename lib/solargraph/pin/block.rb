@@ -84,8 +84,9 @@ module Solargraph
           # block; 'parameters' is what the block accepts
           argument_types = destructure_yield_types(api_map, yield_types, parameters)
           param_types = argument_types.each_with_index.map do |arg_type, idx|
-            param = parameters[idx]
-            # @sg-ignore https://github.com/castwide/solargraph/pull/1461
+            param = parameters.fetch(idx)
+            # @sg-ignore https://github.com/castwide/solargraph/pull/1415
+            #   https://github.com/castwide/solargraph/pull/1461
             param_type = chain.base.infer(api_map, param, locals)
             unless arg_type.nil?
               # @sg-ignore https://github.com/castwide/solargraph/pull/1461
