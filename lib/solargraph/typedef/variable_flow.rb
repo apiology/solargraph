@@ -6,16 +6,16 @@ module Solargraph
       # @todo Candidate for deprecation
       include Solargraph::Parser::NodeMethods
 
-      attr_reader :var_name, :position, :typeset, :tree
+      attr_reader :var_name, :position, :type, :tree
 
       # @param var_name [String]
       # @param position [Position]
-      # @param typeset [Typeset]
+      # @param type [Typeset]
       # @param tree [Array<Parser::AST::Node>]
-      def initialize var_name, position, typeset, tree
+      def initialize var_name, position, type, tree
         @var_name = var_name
         @position = position
-        @typeset = typeset
+        @type = type
         @tree = tree
       end
 
@@ -24,9 +24,9 @@ module Solargraph
       # +if a.is_a?(String)+, a reference to +a+ is narrowed to +String+.
       #
       def reduce
-        return typeset if typeset.undefined?
+        return type if type.undefined?
 
-        tree.reduce(typeset) do |set, node|
+        tree.reduce(type) do |set, node|
           narrow_at(set, node, position)
         end
       end
@@ -49,7 +49,7 @@ module Solargraph
         return typeset unless check
 
         name, negated = check
-        matches = ->(type) { type.to_s.delete_prefix('::') == name.delete_prefix('::') }
+        matches = ->(member) { member.to_s.delete_prefix('::') == name.delete_prefix('::') }
         satisfied = negated ? !polarity : polarity
         kept = satisfied ? typeset.types.select(&matches) : typeset.types.reject(&matches)
         result = Typeset.new(kept)
