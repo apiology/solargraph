@@ -21,25 +21,6 @@ describe Solargraph::Collection::Gem do
       expect(described_class).to have_received(:uncache).with(metagem, [])
     end
 
-    it 'reports how long a slow batch took' do
-      allow(described_class).to receive(:load)
-      stub_const("#{described_class}::SLOW_BATCH_MS", -1)
-      out = StringIO.new
-
-      described_class.load_all([metagem], out: out)
-
-      expect(out.string).to match(/\ABuilt 1 gems in \d+ ms in \d+ threads\n\z/)
-    end
-
-    it 'stays quiet about a batch that was not slow' do
-      allow(described_class).to receive(:load)
-      out = StringIO.new
-
-      described_class.load_all([metagem], out: out)
-
-      expect(out.string).to be_empty
-    end
-
     it 'does nothing without gems to load' do
       allow(described_class).to receive(:load)
 

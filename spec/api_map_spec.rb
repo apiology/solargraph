@@ -1029,7 +1029,7 @@ describe Solargraph::ApiMap do
       # it needed existed, so it is not the one the caller should get.
       expect(described_class.load_with_cache('.', out)).to be(complete)
       expect(out.string).to eq("Caching gem example (example-1.0.0)\n")
-      expect(Solargraph::Collection::Gem).to have_received(:load_all).with([metagem], out: out, plugins: ['example-plugin'])
+      expect(Solargraph::Collection::Gem).to have_received(:load_all).with([metagem], plugins: ['example-plugin'])
     end
 
     it 'skips the second load when every gem is already cached' do

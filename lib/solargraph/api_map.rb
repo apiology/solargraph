@@ -232,15 +232,12 @@ module Solargraph
     def self.load_with_cache directory, out = $stderr, loose_unions: true
       api_map = load(directory, loose_unions: loose_unions)
       metagems = api_map.external.unloaded_gems
-      if metagems.empty?
-        logger.info { "All gems cached for #{directory}" }
-        return api_map
-      end
+      return api_map if metagems.empty?
 
       metagems.each { |metagem| out&.puts "Caching gem #{metagem.name} (#{metagem.cache_name})" }
       # @sg-ignore https://github.com/castwide/solargraph/pull/1494
       #   https://github.com/castwide/solargraph/pull/1259
-      Collection::Gem.load_all metagems, out: out, plugins: api_map.workspace.config.plugins
+      Collection::Gem.load_all metagems, plugins: api_map.workspace.config.plugins
       load(directory, loose_unions: loose_unions)
     end
 
