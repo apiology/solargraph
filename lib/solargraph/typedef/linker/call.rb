@@ -155,7 +155,7 @@ module Solargraph
           typeset = pin.typedef_typeset
           return pin unless typeset.defined?
 
-          pin.proxy(typeset.expand({ 'self' => Union.new([type]) }).to_complex_type)
+          pin.proxy(typeset.expand({ 'self' => Typeset.new([type]) }).to_complex_type)
         end
 
         # The pins that define a method call for the specified types. Methods
@@ -316,7 +316,7 @@ module Solargraph
             arg = link.arguments[idx]
             next if arg.nil?
             token = Typedef.tokenize(Solargraph::Parser::ParserGem::NodeMethods.simple_convert(arg.node))
-            named_values[param.name] = Union.new([Concrete.new(token)])
+            named_values[param.name] = Typeset.new([Concrete.new(token)])
           end
           pin.proxy(pin.typedef_typeset.expand(named_values).to_complex_type)
         end
@@ -388,7 +388,7 @@ module Solargraph
           when Typedef::Concrete
             node.all.any? { |part| selfy?(part) }
           when Typedef::Token
-            node.name == 'self' || node.params.any? { |par| selfy?(Typedef.tokenize(par)) }
+            node.name == 'self'
           else
             false
           end
@@ -436,7 +436,7 @@ module Solargraph
         def method_visibility type
           return %i[public private protected] if link.head?
           # @todo Stop depending on complex types
-          return %i[public protected] if type.to_complex_type.to_s == dictionary.closure.context.to_s
+          return %i[public protected] if type.to_complex_type.to_s == dictionary.closure&.context.to_s
           [:public]
         end
 

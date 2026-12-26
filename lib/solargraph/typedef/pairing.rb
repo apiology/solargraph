@@ -2,7 +2,7 @@
 
 module Solargraph
   module Typedef
-    # Member pairing behind #combine_via, shared by Typedef::Union and
+    # Member pairing behind #combine_via, shared by Typedef::Typeset and
     # ComplexType: two types are paired up member by member, the block
     # decides each pair, and the caller reassembles the results.
     module Pairing

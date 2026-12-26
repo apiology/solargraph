@@ -2,69 +2,40 @@
 
 module Solargraph
   module Typedef
-    # Shared base for the composite kinds built out of multiple types
-    # combined together - a union (Typedef::Union, "any of these describes
-    # the value") or a future intersection (Typedef::Intersection, "all of
-    # these describe the value simultaneously" - not yet implemented).
-    #
-    # Well-formedness of each element (rootedness, resolution, expansion),
-    # completeness-of-information (any_generic?/all_generic?), and the
-    # structural recursions that walk `types` to build a same-kind result
-    # (expand, resolve_rooted, extract_generics, flat_types) all work the
-    # same way regardless of how the branches combine, so they live here.
-    #
-    # How the branches actually combine - nullability, string rendering,
-    # conversion to ComplexType (which has no representation for AND at
-    # all, only OR) - is exactly what differs between a union and an
-    # intersection, so those are abstract stubs a subclass must implement.
-    #
-    # @abstract nullable?, to_s, to_s_for_complex_type, and to_complex_type
-    #   have no shared implementation below; calling one directly on a
-    #   Typeset raises NoMethodError. Subclasses must implement all four.
     class Typeset < Type
-      # @!method nullable?
-      #   @return [Boolean]
-
-      # @!method to_s
-      #   @return [String]
-
-      # @!method to_s_for_complex_type
-      #   @return [String]
-
-      # @!method to_complex_type
-      #   @return [ComplexType]
-
-      # @return [Array<Type>]
       attr_reader :types
 
-      # @param types [Array<Type>]
+      # @param types [Array<Typeset, Concrete>]
       def initialize types
         super()
-        # @todo Slightly naive reduction of nested same-kind typesets to types
-        @types = types.flat_map { |type_or_set| flatten_member(type_or_set) }
+        # @todo Slightly naive reduction of nested typesets to types
+        @types = types.flat_map do |type_or_set|
+          if type_or_set.is_a?(Typeset)
+            type_or_set.types
+          elsif type_or_set.is_a?(Concrete) && type_or_set.base.is_a?(Typeset) && type_or_set.params.empty?
+            type_or_set.base.types
+          else
+            type_or_set
+          end
+        end
         reduce!
       end
 
       # @param named_values [Hash]
       def expand named_values
-        self.class.new(types.map { |type| type.expand(named_values) })
+        Typeset.new(types.map { |type| type.expand(named_values) })
       end
 
-      # Structurally match against another Typeset of the same kind,
-      # collecting generic parameter bindings pairwise across `types`.
       # @param typeset [Typeset, nil]
-      # @return [Hash]
       def extract_generics typeset
-        return {} unless any_generic? && typeset.instance_of?(self.class)
+        return {} unless any_generic? && typeset.is_a?(Typeset)
         extracted = {}
         types.each.with_index { |type, idx| extracted.merge! type.extract_generics(typeset.types[idx]) }
         extracted
       end
 
-      # @param api_map [ApiMap]
-      # @param gates [Array<String>]
       def resolve_rooted api_map, gates
-        self.class.new(types.map { |type| type.resolve_rooted(api_map, gates) })
+        Typeset.new(types.map { |type| type.resolve_rooted(api_map, gates) })
       end
 
       # @return [Boolean] true if any member contains a generic
@@ -91,8 +62,17 @@ module Solargraph
         types.all?(&:expanded?)
       end
 
+      # @return [ComplexType]
+      def to_complex_type
+        ComplexType.new(types.map(&:to_complex_type))
+      end
+
       def flat_types
         types.flat_map(&:flat_types)
+      end
+
+      def nullable?
+        types.any?(&:nullable?)
       end
 
       # Rebuilds this typeset from each member's #qualify_parts. A member
@@ -104,7 +84,7 @@ module Solargraph
       # @return [Typeset, nil]
       def qualify_parts &block
         parts = types.map { |type| type.qualify_parts(&block) }
-        self.class.new(parts) unless parts.any?(&:nil?)
+        Typeset.new(parts) unless parts.any?(&:nil?)
       end
 
       # True if this typeset contains both of the literal types, +true+ and
@@ -119,12 +99,20 @@ module Solargraph
 
       # True if the type is one of the literal types, +true+ or +false+.
       #
-      # @param type [Type, Path, Token]
+      # @param type [Concrete, Path, Token]
       # @return [Boolean]
       def boolean_literal? type
         return false unless type.respond_to?(:params)
 
         type.params.empty? && %w[true false].include?(type.to_s)
+      end
+
+      def to_s
+        types.join(' | ')
+      end
+
+      def to_s_for_complex_type
+        types.map(&:to_s_for_complex_type).join(', ')
       end
 
       # The methods that might be reachable on a value of this typeset,
@@ -156,6 +144,73 @@ module Solargraph
         types.flat_map { |type| type.reachable_constants(api_map, context, *gates) }.uniq
       end
 
+      # The method stacks for +method_name+ of each member, concatenated,
+      # so precedence orders each member's run; empty when a member does
+      # not resolve it and ApiMap#loose_unions is off.
+      #
+      # @param api_map [ApiMap]
+      # @param method_name [String]
+      # @return [Array<Pin::Method>]
+      def reachable_method_stack api_map, method_name
+        stacks = types.map { |type| type.reachable_method_stack(api_map, method_name) }
+        return [] if !api_map.loose_unions && stacks.any?(&:empty?)
+
+        # @param pin [Pin::Base]
+        stacks.flatten.uniq { |pin| [pin.path, pin.return_type.rooted_tags] }
+      end
+
+      # The union of what a call to +method_name+ returns on each member that
+      # resolves it; undefined if the call is undefined on any of them.
+      # Undefined, without yielding, when no member resolves +method_name+, or
+      # when one does not and ApiMap#loose_unions is off.
+      #
+      # @param method_name [String]
+      # @param api_map [ApiMap]
+      # @yieldparam candidate_receiver [Concrete]
+      # @yieldparam method_pin [Pin::Method]
+      # @yieldreturn [Type]
+      # @return [Type]
+      def call_return_type method_name, api_map, &return_type_on
+        resolving = types.reject { |type| type.reachable_method_stack(api_map, method_name).empty? }
+        return UNDEFINED if resolving.empty?
+        return UNDEFINED if !api_map.loose_unions && resolving.length < types.length
+
+        results = resolving.map { |type| type.call_return_type(method_name, api_map, &return_type_on) }
+        return UNDEFINED if results.any?(&:undefined?)
+
+        Typeset.new(results).order_nil_last
+      end
+
+      # Pairs this typeset up with another type member by member, yields
+      # each pair, and reassembles the results into one typeset.
+      #
+      # @param other [Type]
+      # @yieldparam mine [Type]
+      # @yieldparam theirs [Type]
+      # @yieldreturn [Type]
+      # @return [Typeset]
+      def combine_via(other, &)
+        theirs = other.is_a?(Typeset) ? other.types : [other]
+        # @param members [Array<Type>]
+        gather = ->(members) { members.length == 1 ? members.fetch(0) : Typeset.new(members) }
+        key = lambda(&:to_s)
+        Typeset.new(Pairing.combine_members(types, theirs, gather, key, &))
+      end
+
+      # Moves nil members to the end by convention; the other members keep
+      # their order.
+      #
+      # @return [Typeset]
+      def order_nil_last
+        nils, rest = types.partition(&:nullable?)
+        Typeset.new(rest + nils)
+      end
+
+      # @return [self]
+      def to_typedef_typeset
+        self
+      end
+
       def undefined?
         to_s == 'undefined'
       end
@@ -173,29 +228,10 @@ module Solargraph
         types.reject! { |type| boolean_literal?(type) }
         types.push BOOLEAN
       end
-
-      # A nested composite of the same concrete kind flattens into this
-      # one - a union nested in a union is still just a union - but a
-      # union nested in an intersection must NOT flatten, so the check is
-      # against self.class, not against Typeset itself. A same-kind
-      # Concrete wrapping (a params-less base) unwraps the same way.
-      # @param type_or_set [Type, Array]
-      # @return [Type, Array]
-      def flatten_member type_or_set
-        if type_or_set.instance_of?(self.class)
-          # @sg-ignore Unresolved call to types on Solargraph::Type, Array -
-          #   instance_of?(self.class) doesn't narrow like is_a?(LiteralClass)
-          #   does, since self.class isn't statically known
-          type_or_set.types
-        elsif type_or_set.is_a?(Concrete) && type_or_set.base.instance_of?(self.class) && type_or_set.params.empty?
-          type_or_set.base.types
-        else
-          type_or_set
-        end
-      end
     end
 
     # The type used to reduce literal +true+ and +false+ types.
     Typeset::BOOLEAN = Concrete.new('Boolean')
+    Typeset::UNDEFINED = Typeset.new([Concrete::UNDEFINED])
   end
 end

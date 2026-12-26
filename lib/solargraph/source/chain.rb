@@ -52,7 +52,7 @@ module Solargraph
       # @param node [Parser::AST::Node, nil]
       # @param links [::Array<Chain::Link>]
       # @param splat [Boolean]
-      def initialize links, node = nil, splat = false
+      def initialize links, node = nil, splat = false, position: nil
         @links = links.clone
         @links.push UNDEFINED_CALL if @links.empty?
         head = true
@@ -63,12 +63,17 @@ module Solargraph
         end
         @node = node
         @splat = splat
+        @position = position
+      end
+
+      def position
+        @position ||= Range.from_node(node)&.ending
       end
 
       # @return [Chain]
       def base
         # @sg-ignore Need to add nil check here
-        @base ||= Chain.new(links[0..-2])
+        @base ||= Chain.new(links[0..-2], position: position)
       end
 
       # Determine potential Pins returned by this chain of words
@@ -102,7 +107,7 @@ module Solargraph
       #   types of this method.
       def define api_map, name_pin, locals
         pins = []
-        on_last_link(api_map, name_pin, locals) { |pin| pins = links.fetch(-1).resolve(api_map, pin, locals) }
+        on_last_link(api_map, name_pin, locals) { |pin| pins = links.last.resolve(api_map, pin, locals) }
         pins
       end
 
@@ -135,7 +140,7 @@ module Solargraph
       def infer_uncached api_map, name_pin, locals
         type = ComplexType::UNDEFINED
         on_last_link(api_map, name_pin, locals) do |pin|
-          type = links.fetch(-1).infer_type(api_map, pin, locals, &definitions_type(api_map, locals))
+          type = links.last.infer_type(api_map, pin, locals, &definitions_type(api_map, locals))
         end
         out = maybe_nil(type, api_map)
         logger.debug do
@@ -263,7 +268,7 @@ module Solargraph
             "Chain#define(links=#{links.map(&:desc)}, name_pin=#{name_pin.inspect}, locals=#{locals}) - after processing #{link.desc}, new working_pin=#{working_pin} with binder #{working_pin.binder}"
           end
         end
-        links.fetch(-1).last_context = working_pin
+        links.last.last_context = working_pin
         yield working_pin
       end
 

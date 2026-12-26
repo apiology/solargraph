@@ -31,14 +31,21 @@ describe Solargraph::Type do
                          .map { |pin| pin.name.to_sym }
   end
 
-  # Listed rather than found through ObjectSpace, which would also find
-  # test doubles depending on load order. Type and Typedef::Typeset are
-  # abstract.
+  # Every subclass defined under lib/, so a new type class is checked
+  # without being listed. Spec doubles load in an order that varies by
+  # run, so classes defined elsewhere are left out.
   let(:implementations) do
-    [
-      Solargraph::ComplexType, Solargraph::ComplexType::UniqueType,
-      Solargraph::Typedef::Concrete, Solargraph::Typedef::Union
-    ]
+    # Class#subclasses sees only loaded classes, and Solargraph autoloads.
+    modules = [Solargraph]
+    modules.each do |mod|
+      mod.constants.map { |name| mod.const_get(name) }
+         .select { |value| value.is_a?(Module) && value.name&.start_with?('Solargraph') }
+         .each { |value| modules.push(value) unless modules.include?(value) }
+    end
+    lib = File.expand_path('../lib/', __dir__)
+    found = described_class.subclasses
+    found.each { |klass| found.concat(klass.subclasses - found) }
+    found.select { |klass| klass.name && Object.const_source_location(klass.name)&.first&.start_with?(lib) }
   end
 
   # What each implementation does not define yet
@@ -47,7 +54,7 @@ describe Solargraph::Type do
       Solargraph::ComplexType => typedef_protocol + delegated_to_first_member,
       Solargraph::ComplexType::UniqueType => typedef_protocol,
       Solargraph::Typedef::Concrete => not_yet_on_typedef,
-      Solargraph::Typedef::Union => not_yet_on_typedef
+      Solargraph::Typedef::Typeset => not_yet_on_typedef
     }
   end
 
@@ -60,6 +67,7 @@ describe Solargraph::Type do
   end
 
   it 'is implemented by every type class' do
+    expect(implementations).to include(Solargraph::Typedef::Concrete, Solargraph::Typedef::Typeset)
     expect(implementations).to all(be < described_class)
   end
 

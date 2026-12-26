@@ -6,14 +6,7 @@ module Solargraph
       class InstanceVariable < Base
         # @return [Array<Pin::Base>]
         def resolve
-          ivars = receiver.context.reachable_instance_variables(api_map, link.word)
-          nearby = dictionary.source_map
-                             .pins_by_class(Pin::InstanceVariable)
-                             .select { |p| p.name == link.word }
-                             .select { |p| dictionary.closure.location.contain?(p.location) }
-                             .select { |p| p.location.range.start.line <= dictionary.location.range.start.line }
-                             .last
-          [nearby || ivars.first].compact
+          receiver.context.reachable_instance_variables(api_map, link.word)
         end
       end
     end

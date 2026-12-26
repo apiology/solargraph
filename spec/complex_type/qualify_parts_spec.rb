@@ -63,14 +63,14 @@ describe Solargraph::ComplexType do
     it 'qualifies every member of a Typedef union' do
       foo = Solargraph::Typedef::Concrete.new('Foo')
       bar = Solargraph::Typedef::Concrete.new('Bar')
-      type = constants.qualify_type(Solargraph::Typedef::Union.new([foo, bar]), 'Outer')
+      type = constants.qualify_type(Solargraph::Typedef::Typeset.new([foo, bar]), 'Outer')
       expect(type.types.map(&:to_s_for_complex_type)).to eq(['::Outer::Foo', '::Outer::Bar'])
     end
 
     it 'is nil when a member of a Typedef union does not resolve' do
       foo = Solargraph::Typedef::Concrete.new('Foo')
       missing = Solargraph::Typedef::Concrete.new('Missing')
-      expect(constants.qualify_type(Solargraph::Typedef::Union.new([foo, missing]), 'Outer')).to be_nil
+      expect(constants.qualify_type(Solargraph::Typedef::Typeset.new([foo, missing]), 'Outer')).to be_nil
     end
   end
 end

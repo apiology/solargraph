@@ -2,8 +2,8 @@
 
 # A minimal test double for a hypothetical third Type kind. Not a real
 # feature - just enough to prove a new kind can subclass Solargraph::Type
-# and work at an existing call site (Union's own construction and
-# predicates) without any change to Typeset, Union, or Concrete.
+# and work at an existing call site (Typeset's own construction and
+# predicates) without any change to Typeset or Concrete.
 #
 # Represents an intersection-equivalent: "every one of these conjuncts
 # must hold at once".
@@ -68,14 +68,16 @@ class TypeSpecConjunction < Solargraph::Type
   def all_generic?
     conjuncts.all?(&:any_generic?)
   end
+
+  def undefined?
+    conjuncts.all?(&:undefined?)
+  end
+
+  def defined?
+    !undefined?
+  end
 end
 
-# Every method Type stubs, minus the ones RSpec already exercises via
-# a predicate matcher (any_generic?/all_generic?/rooted?/resolved?/
-# expanded?/nullable? are covered per-kind by their own describe blocks
-# elsewhere in this directory) - this just proves each kind answers the
-# full protocol at all, which is what lets a caller hold "some Type"
-# without knowing the concrete class.
 shared_examples 'a Type' do
   it 'is a Type' do
     expect(subject).to be_a(Solargraph::Type)
@@ -118,7 +120,7 @@ describe Solargraph::Type do
     it_behaves_like 'a Type'
   end
 
-  describe Solargraph::Typedef::Union do
+  describe Solargraph::Typedef::Typeset do
     subject { described_class.new([Solargraph::Typedef::Concrete.new(Solargraph::Typedef.tokenize('String'))]) }
 
     it_behaves_like 'a Type'
@@ -139,8 +141,8 @@ describe Solargraph::Type do
     let(:comparable_type) { Solargraph::Typedef::Concrete.new(Solargraph::Typedef.tokenize('Comparable')) }
     let(:conjunction) { TypeSpecConjunction.new([string_type, comparable_type]) }
 
-    it 'passes through Union.new unmodified and participates in its predicates' do
-      typeset = Solargraph::Typedef::Union.new([conjunction, Solargraph::Typedef::Concrete.new(Solargraph::Typedef.tokenize('Integer'))])
+    it 'passes through Typeset.new unmodified and participates in its predicates' do
+      typeset = Solargraph::Typedef::Typeset.new([conjunction, Solargraph::Typedef::Concrete.new(Solargraph::Typedef.tokenize('Integer'))])
 
       expect(typeset.types).to include(conjunction)
       expect(typeset.to_s).to eq('String & Comparable | Integer')

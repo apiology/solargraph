@@ -2,8 +2,8 @@
 
 module Solargraph
   # The interface every type value in Solargraph implements: a single
-  # type (Typedef::Concrete) or a set of types combined (Typedef::Typeset,
-  # e.g. Typedef::Union). Code that accepts or returns a type of any kind
+  # type (Typedef::Concrete) or a set of types combined
+  # (Typedef::Typeset). Code that accepts or returns a type of any kind
   # writes [Type].
   #
   # ComplexType (a union) and ComplexType::UniqueType (one member of it)
@@ -17,11 +17,11 @@ module Solargraph
   #
   # @abstract Type implements none of the methods below.
   # rubocop:disable Lint/EmptyClass
-  # Documentation-only on purpose: every method below is an abstract
-  # stub, not a shared implementation - see the class comment above.
+  # Only @!method declarations, which define no methods.
   class Type
     # rubocop:enable Lint/EmptyClass
     # @!method expand(named_values)
+    #   @abstract
     #   The type you call this method on, with each placeholder named in
     #   +named_values+ replaced by its value.
     #
@@ -35,6 +35,7 @@ module Solargraph
     #   @return [Type]
 
     # @!method resolve_rooted(api_map, gates)
+    #   @abstract
     #   The type you call this method on, with each unrooted constant name,
     #   type parameters included, qualified from +gates+.
     #
@@ -48,6 +49,7 @@ module Solargraph
     #   @return [Type]
 
     # @!method extract_generics(other)
+    #   @abstract
     #   The values of the generic placeholders in the type you call this
     #   method on, found by matching it position by position against
     #   +other+: {'generic<T>' => String} for Array<generic<T>> against
@@ -60,18 +62,21 @@ module Solargraph
     #     kind of type
 
     # @!method flat_types
+    #   @abstract
     #   Every Typedef::Concrete member of the type, with nested typesets
     #   flattened; a Concrete gives itself, not its parameters.
     #
     #   @return [Array<Typedef::Concrete>]
 
     # @!method to_complex_type
+    #   @abstract
     #   The type converted to a ComplexType; a Concrete ComplexType cannot
     #   parse becomes undefined.
     #
     #   @return [ComplexType]
 
     # @!method to_s
+    #   @abstract
     #   The type for display: YARD tag text for ComplexType, the same as
     #   #tags; RBS-like text for the Typedef classes, e.g.
     #   Array[String] | nil.
@@ -79,12 +84,14 @@ module Solargraph
     #   @return [String]
 
     # @!method to_s_for_complex_type
+    #   @abstract
     #   The type as YARD tag text that ComplexType.parse reads, with a
     #   leading :: on rooted names.
     #
     #   @return [String]
 
     # @!method rooted?
+    #   @abstract
     #   Whether each constant name in the type is rooted (::Foo).
     #
     #   ComplexType checks top-level members only (see #all_rooted?);
@@ -94,6 +101,7 @@ module Solargraph
     #   @return [Boolean]
 
     # @!method resolved?
+    #   @abstract
     #   Whether every name in the type, type parameters included, is
     #   resolved: each constant name rooted, and each other name nil,
     #   undefined or Tuple. self, generics and literals count as
@@ -102,6 +110,7 @@ module Solargraph
     #   @return [Boolean]
 
     # @!method expanded?
+    #   @abstract
     #   Whether no placeholder is left for #expand to replace: every
     #   non-constant name in the type, type parameters included, is nil,
     #   undefined or Tuple. self, generics and literals count as
@@ -110,6 +119,7 @@ module Solargraph
     #   @return [Boolean]
 
     # @!method nullable?
+    #   @abstract
     #   Whether a value of the type could be nil: whether any member is
     #   nil. See #nil_type? for nil alone.
     #
@@ -118,6 +128,7 @@ module Solargraph
     #   @return [Boolean]
 
     # @!method any_generic?
+    #   @abstract
     #   Whether any immediate member of the type contains a generic
     #   placeholder (generic<T>) anywhere inside it.
     #
@@ -127,6 +138,7 @@ module Solargraph
     #   @return [Boolean]
 
     # @!method all_generic?
+    #   @abstract
     #   Whether every immediate member of the type contains a generic
     #   placeholder (generic<T>) anywhere inside it.
     #
@@ -137,17 +149,20 @@ module Solargraph
     #   @return [Boolean]
 
     # @!method undefined?
+    #   @abstract
     #   Whether the type is unknown: the undefined type. A ComplexType
     #   with any undefined member is undefined as a whole.
     #
     #   @return [Boolean]
 
     # @!method defined?
+    #   @abstract
     #   The opposite of #undefined?.
     #
     #   @return [Boolean]
 
     # @!method reachable_methods(api_map)
+    #   @abstract
     #   Every method that might be callable on a value of the type you
     #   call this method on, of any visibility; for a union, every
     #   member's methods, pooled.
@@ -157,6 +172,7 @@ module Solargraph
     #     empty for undefined and void
 
     # @!method definition_pins(api_map)
+    #   @abstract
     #   The pins of the namespace that go-to-type-definition jumps to from
     #   a value of the type you call this method on: Foo's for Foo and
     #   Class<Foo> alike.
@@ -166,6 +182,7 @@ module Solargraph
     #     order, duplicates kept
 
     # @!method reachable_constants(api_map, context, *gates)
+    #   @abstract
     #   Every constant reachable as `Foo::NAME`, where Foo is the
     #   namespace of the type you call this method on: Foo's constants for
     #   Foo and Class<Foo> alike; for a union, every member's, pooled.
@@ -176,6 +193,7 @@ module Solargraph
     #   @return [Array<Pin::Constant, Pin::Namespace>]
 
     # @!method reachable_instance_variables(api_map, name = nil)
+    #   @abstract
     #   Every instance variable visible from code whose self is a value
     #   of the type you call this method on: Foo's instance-level ones for
     #   Foo, its class-level ones for Class<Foo>.
@@ -185,6 +203,7 @@ module Solargraph
     #   @return [Array<Pin::InstanceVariable>]
 
     # @!method destructured_type(api_map, position)
+    #   @abstract
     #   In `a, b = value`, with value of the type you call this method on,
     #   the type of the variable at +position+: 0 for a, 1 for b.
     #
@@ -197,6 +216,7 @@ module Solargraph
     #     generic
 
     # @!method reachable_method_stack(api_map, method_name)
+    #   @abstract
     #   Every definition of +method_name+ reachable on a value of the type
     #   you call this method on, of any visibility, highest precedence
     #   first.
@@ -208,6 +228,7 @@ module Solargraph
     #     union with ApiMap#loose_unions off, when any member lacks one.
 
     # @!method call_return_type(method_name, api_map, &return_type_on)
+    #   @abstract
     #   The return type of calling +method_name+ on an object (the
     #   receiver) of the type you call this method on.
     #
@@ -230,6 +251,7 @@ module Solargraph
     #     if any member lacks it.
 
     # @!method qualify_parts(&block)
+    #   @abstract
     #   The type you call this method on, with each member's constant name
     #   replaced by the fully qualified name the block gives for it,
     #   rooted.
@@ -246,6 +268,7 @@ module Solargraph
     #     for any name or any member is undefined
 
     # @!method combine_via(other, &block)
+    #   @abstract
     #   Merges the type you call this method on with +other+, with the
     #   block deciding each pair of members.
     #
@@ -262,6 +285,7 @@ module Solargraph
     #     left unpaired
 
     # @!method order_nil_last
+    #   @abstract
     #   The type with any nil members moved to the end, the others kept in
     #   order.
     #
@@ -271,6 +295,7 @@ module Solargraph
     #   @return [Type]
 
     # @!method ==(other)
+    #   @abstract
     #   Whether +other+ is the same class of type with equal members in
     #   the same order. Rooting counts: ::Foo is not Foo.
     #
@@ -278,17 +303,20 @@ module Solargraph
     #   @return [Boolean]
 
     # @!method eql?(other)
+    #   @abstract
     #   The same as #==.
     #
     #   @param other [Object]
     #   @return [Boolean]
 
     # @!method hash
+    #   @abstract
     #   A hash code consistent with #eql?.
     #
     #   @return [Integer]
 
     # @!method all_rooted?
+    #   @abstract
     #   Whether each member's name and the names of its type parameters
     #   are rooted (::Foo); parameters nested deeper are not checked. See
     #   #rooted? for top-level names alone.
@@ -296,6 +324,7 @@ module Solargraph
     #   @return [Boolean]
 
     # @!method conforms_to?(api_map, expected, situation, rules = [], variance: erased_variance(situation))
+    #   @abstract
     #   Whether a value of the type you call this method on (the inferred
     #   type) can be used where +expected+ is required.
     #
@@ -321,12 +350,14 @@ module Solargraph
     #   @return [Boolean]
 
     # @!method erased_variance(situation = :method_call)
+    #   @abstract
     #   Variance of the type ignoring any type parameters.
     #
     #   @param situation [:method_call, :return_type, :assignment]
     #   @return [Symbol] :covariant, whatever the situation
 
     # @!method erased_version_of?(other)
+    #   @abstract
     #   Whether the type you call this method on is +other+ with its type
     #   parameters left off or undefined: Array for Array<String>.
     #
@@ -336,12 +367,14 @@ module Solargraph
     #   @return [Boolean]
 
     # @!method nil_type?
+    #   @abstract
     #   Whether the type is nil and nothing else; see #nullable? for a
     #   type that merely allows nil.
     #
     #   @return [Boolean]
 
     # @!method qualify(api_map, *gates)
+    #   @abstract
     #   The type you call this method on, with every constant name, type
     #   parameters included, fully qualified and rooted.
     #
@@ -354,6 +387,7 @@ module Solargraph
     #   @return [Type]
 
     # @!method reduce_class_type
+    #   @abstract
     #   The instance type a class-object type stands for: Foo for
     #   Class<Foo> or Module<Foo>. Other members, and a bare Class, are
     #   kept.
@@ -361,6 +395,7 @@ module Solargraph
     #   @return [Type]
 
     # @!method resolve_generics(definitions, context_type)
+    #   @abstract
     #   The type you call this method on, with the generic placeholders
     #   +definitions+ declares replaced by the type arguments of
     #   +context_type+: String for Array's generic<Elem> on Array<String>.
@@ -377,6 +412,7 @@ module Solargraph
     #     bind to, becomes undefined. Undeclared placeholders are kept.
 
     # @!method resolve_generics_from_context(generics_to_resolve, context_type, resolved_generic_values: {})
+    #   @abstract
     #   The type you call this method on, with the generics named in
     #   +generics_to_resolve+ bound by matching it, position by position,
     #   against +context_type+, and replaced.
@@ -390,40 +426,47 @@ module Solargraph
     #   @return [Type] an unbound generic is kept
 
     # @!method rooted_tags
+    #   @abstract
     #   Like #tags, with a leading :: on each rooted name, type parameters
     #   included.
     #
     #   @return [String]
 
     # @!method rooted_tags_array
+    #   @abstract
     #   One rooted tag per top-level union member, for a YARD tag's
     #   types list; unions nested in a member stay inside its tag.
     #
     #   @return [Array<String>]
 
     # @!method selfy?
+    #   @abstract
     #   Whether self appears anywhere in the type, type parameters
     #   included.
     #
     #   @return [Boolean]
 
     # @!method tags
+    #   @abstract
     #   The type as YARD tag text, members joined by ', ', with no leading
     #   :: even on rooted names; see #rooted_tags.
     #
     #   @return [String]
 
     # @!method to_rbs
+    #   @abstract
     #   The type in RBS syntax; undefined and duck types become untyped.
     #
     #   @return [String]
 
     # @!method to_typedef_typeset
+    #   @abstract
     #   The type in the Typedef engine's form.
     #
-    #   @return [Typedef::Concrete, Typedef::Union]
+    #   @return [Typedef::Concrete, Typedef::Typeset]
 
     # @!method transform(new_name = nil, &transform_type)
+    #   @abstract
     #   The type you call this method on, rebuilt bottom-up: the block
     #   replaces each member, type parameters before the type holding
     #   them.
@@ -439,12 +482,14 @@ module Solargraph
     #   @return [Type]
 
     # @!method void?
+    #   @abstract
     #   Whether a value of the type may be void, leaving nothing usable to
     #   say about it: whether any member is void.
     #
     #   @return [Boolean]
 
     # @!method self_to_type(dst)
+    #   @abstract
     #   The type with each self, type parameters included, replaced by the
     #   instance type of +dst+.
     #
@@ -453,11 +498,13 @@ module Solargraph
     #   @return [Type]
 
     # @!method without_nil
+    #   @abstract
     #   The type with its nil members removed.
     #
     #   @return [Type] the undefined type when only nil was there
 
     # @!method downcast_to_literal_if_possible
+    #   @abstract
     #   Meant to turn ::TrueClass, ::FalseClass and ::NilClass into the
     #   literals true, false and nil; ComplexType and UniqueType return
     #   the type unchanged, since that downcast is disabled.

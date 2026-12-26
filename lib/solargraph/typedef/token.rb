@@ -5,22 +5,22 @@ module Solargraph
     class Token
       RESERVED_NAMES = %w[nil undefined Tuple].freeze
 
-      attr_reader :name, :params
+      attr_reader :name
 
-      def initialize name, *params
+      # @param name [String]
+      def initialize name
         @name = name
-        @params = params
       end
 
       def expand named_values
         return self unless named_values[name]
         if name == 'self' && named_values[name].is_a?(Typedef::Typeset)
-          Typedef::Union.new(named_values[name].types.map do |type|
+          Typedef::Typeset.new(named_values[name].types.map do |type|
             if %w[Class Module].include?(type.base.name)
               if type.params.empty?
-                Union::UNDEFINED
+                Typeset::UNDEFINED
               else
-                Typedef::Union.new(type.params)
+                Typedef::Typeset.new(type.params)
               end
             else
               Typedef.tokenize(type)
@@ -69,7 +69,7 @@ module Solargraph
       end
 
       def to_s
-        ([name] + params).join(', ')
+        name
       end
 
       def to_s_for_complex_type

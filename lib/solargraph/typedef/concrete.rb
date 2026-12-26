@@ -6,13 +6,14 @@ module Solargraph
       attr_reader :base, :params
 
       # @param base [Path, Token]
-      # @param params [Array<Path, Token, Type>]
+      # @param params [Array<Path, Token, Typeset>]
       def initialize base, *params
         super()
         @base = Typedef.tokenize(base)
         @params = params.map { |par| Typedef.tokenize(par) }
       end
 
+      # @return [Concrete]
       def expand named_values
         new_base = base.expand(named_values)
         new_params = params.map { |par| par.expand(named_values) }
@@ -24,7 +25,7 @@ module Solargraph
       def extract_generics type
         return {} unless any_generic? && type.is_a?(Concrete)
 
-        extracted = base.extract_generics(type.base)
+        extracted = base.extract_generics(type.base) || {}
         params.map.with_index { |par, idx| extracted.merge!(par.extract_generics(type.params[idx])) }
         extracted
       end
@@ -149,7 +150,7 @@ module Solargraph
       def call_return_type method_name, api_map
         # A call dispatches to the highest-precedence definition only
         pin = Pin::Method.with_overloaded_signatures(reachable_method_stack(api_map, method_name))
-        return Union::UNDEFINED if pin.nil?
+        return Typeset::UNDEFINED if pin.nil?
 
         yield self, pin
       end

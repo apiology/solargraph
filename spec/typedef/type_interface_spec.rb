@@ -13,7 +13,7 @@ describe Solargraph::Type do
 
   # @param types [Array<Solargraph::Type>]
   def union *types
-    Solargraph::Typedef::Union.new(types)
+    Solargraph::Typedef::Typeset.new(types)
   end
 
   describe '#reachable_methods' do

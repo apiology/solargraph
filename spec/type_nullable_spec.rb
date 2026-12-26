@@ -17,7 +17,7 @@ describe Solargraph::Type do
           expect(complex_type.nullable?).to be(nullable)
         end
 
-        it 'answers the same as a Typedef::Union' do
+        it 'answers the same as a Typedef::Typeset' do
           expect(complex_type.to_typedef_typeset.nullable?).to be(nullable)
         end
 

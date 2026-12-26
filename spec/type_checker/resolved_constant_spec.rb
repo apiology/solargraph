@@ -21,7 +21,7 @@ describe Solargraph::TypeChecker do
   # @param types [Array<String>]
   # @return [Boolean]
   def resolved? *types
-    union = Solargraph::Typedef::Union.new(types.map { |t| Solargraph::Typedef::Concrete.new(t) })
+    union = Solargraph::Typedef::Typeset.new(types.map { |t| Solargraph::Typedef::Concrete.new(t) })
     host = api_map.get_path_pins('Outer::Host#m').first
     pin = Solargraph::Pin::Method.new(name: 'm', closure: host.closure)
     pin.instance_variable_set(:@return_type, union)
