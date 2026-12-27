@@ -238,14 +238,17 @@ module Solargraph
           return_type
         else
           self_tags = context.reduce_class_type.rooted_tags
+          # @param type [Type]
+          # @return [Array<Type>] the members of +type+ other than the enclosing class
+          others = ->(type) { (type.rooted_tags_array - [self_tags]).map { |tag| ComplexType.parse(tag) } }
           return_type.combine_via(other.return_type) do |mine, theirs|
             # a declaration naming both self and the enclosing class meant self
             if mine.rooted_tags == theirs.rooted_tags
               mine
-            elsif mine.selfy? && theirs.rooted_tags == self_tags
-              mine
-            elsif theirs.selfy? && mine.rooted_tags == self_tags
-              theirs
+            elsif mine.selfy? && theirs.rooted_tags_array.include?(self_tags)
+              ComplexType.union(mine, *others.call(theirs))
+            elsif theirs.selfy? && mine.rooted_tags_array.include?(self_tags)
+              ComplexType.union(*others.call(mine), theirs)
             else
               ComplexType.union(mine, theirs)
             end
