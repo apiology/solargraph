@@ -75,7 +75,7 @@ task full_spec: :fixture_bundles do
       repo.find_by_name(name) || warn("Gem #{name} not found")
     end
     metagems.each { |metagem| puts "Caching #{metagem.name} #{metagem.version}" }
-    Solargraph::Collection::Gem.load_all metagems, out: $stdout
+    Solargraph::Collection::Gem.load_all metagems
   end
   # rubocop_helpers needs rubocop unloaded, and RSpec requires every
   # file in a group before running any example, so protocol_spec's

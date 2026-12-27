@@ -1,6 +1,5 @@
 # frozen_string_literal: true
 
-require 'benchmark'
 require 'concurrent-ruby'
 
 module Solargraph
@@ -9,9 +8,6 @@ module Solargraph
     #
     class Gem < Base
       include Logging
-
-      # Only report timing for batches slow enough to be worth noticing.
-      SLOW_BATCH_MS = 500
 
       attr_reader :metagem, :plugins
 
@@ -57,17 +53,15 @@ module Solargraph
       # the dominant cost of a first run.
       #
       # @param gems [Enumerable<Metagem>]
-      # @param out [IO, StringIO, nil] stream for the timing summary
       # @param plugins [Array<String>] workspace plugin names
       # @param rebuild [Boolean] discard existing caches and generate them again
       # @return [void]
-      def self.load_all gems, out: nil, plugins: [], rebuild: false
+      def self.load_all gems, plugins: [], rebuild: false
         metagems = gems.to_a
         return if metagems.empty?
 
-        pool_size = Concurrent.processor_count
-        pool = Concurrent::FixedThreadPool.new(pool_size)
-        time = Benchmark.measure do
+        pool = Concurrent::FixedThreadPool.new(Concurrent.processor_count)
+        begin
           futures = metagems.map do |metagem|
             Concurrent::Promises.future_on(pool, metagem) do |mg|
               uncache mg, plugins if rebuild
@@ -84,11 +78,6 @@ module Solargraph
           # workers rather than leave them mapping gems in the background.
           pool.kill
         end
-
-        milliseconds = (time.real * 1000).round
-        return unless out && milliseconds > SLOW_BATCH_MS
-
-        out.puts "Built #{metagems.length} gems in #{milliseconds} ms in #{pool_size} threads"
       end
 
       private

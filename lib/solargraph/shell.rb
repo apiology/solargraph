@@ -191,7 +191,7 @@ module Solargraph
                    end
                  end
       metagems.each { |metagem| puts "Caching #{metagem.name} #{metagem.version} (#{metagem.cache_name})" }
-      Collection::Gem.load_all metagems, out: $stdout, plugins: plugins, rebuild: options[:rebuild]
+      Collection::Gem.load_all metagems, plugins: plugins, rebuild: options[:rebuild]
       puts "Documentation cached for #{metagems.count} gems."
     end
     map 'gems' => :cache

@@ -254,16 +254,13 @@ module Solargraph
     def self.load_with_cache directory, out = $stderr, loose_unions: true
       api_map = load(directory, loose_unions: loose_unions)
       metagems = api_map.external.unloaded_gems
-      if metagems.empty?
-        logger.info { "All gems cached for #{directory}" }
-        return api_map
-      end
+      return api_map if metagems.empty?
 
       workspace = api_map.workspace
       raise 'ApiMap.load did not catalog a workspace' unless workspace
 
       metagems.each { |metagem| out&.puts "Caching gem #{metagem.name} (#{metagem.cache_name})" }
-      Collection::Gem.load_all metagems, out: out, plugins: workspace.config.plugins
+      Collection::Gem.load_all metagems, plugins: workspace.config.plugins
       load(directory, loose_unions: loose_unions)
     end
 

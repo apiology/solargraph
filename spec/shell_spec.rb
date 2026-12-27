@@ -179,7 +179,7 @@ describe Solargraph::Shell do
           shell.cache
         end
 
-        expect(Solargraph::Collection::Gem).to have_received(:load_all).with([metagem], out: anything, plugins: [], rebuild: false)
+        expect(Solargraph::Collection::Gem).to have_received(:load_all).with([metagem], plugins: [], rebuild: false)
       end
 
       it 'falls back to every installed gem outside a bundle' do
@@ -195,7 +195,7 @@ describe Solargraph::Shell do
         end
 
         expect(output).to include('Caching abcd343kfk 1.0.0 (abcd343kfk-1.0.0)')
-        expect(Solargraph::Collection::Gem).to have_received(:load_all).with([metagem], out: anything, plugins: [], rebuild: false)
+        expect(Solargraph::Collection::Gem).to have_received(:load_all).with([metagem], plugins: [], rebuild: false)
       end
 
       it 'rebuilds core when named alongside a rebuild' do
@@ -233,7 +233,7 @@ describe Solargraph::Shell do
           shell.cache('98765')
         end
 
-        expect(Solargraph::Collection::Gem).to have_received(:load_all).with([metagem], out: anything, plugins: [], rebuild: false)
+        expect(Solargraph::Collection::Gem).to have_received(:load_all).with([metagem], plugins: [], rebuild: false)
       end
     end
   end
