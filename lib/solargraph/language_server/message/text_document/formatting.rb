@@ -10,6 +10,11 @@ module Solargraph
         class Formatting < Base
           include Solargraph::Diagnostics::RubocopHelpers
 
+          # Defined at runtime by #formatter_class, once RuboCop is loaded.
+          #
+          # @!parse
+          #   class BlankRubocopFormatter < ::RuboCop::Formatter::BaseFormatter; end
+
           def process
             file_uri = params['textDocument']['uri']
             config = config_for(file_uri)
@@ -120,7 +125,7 @@ module Solargraph
                        {
                          line: original.lines.length - 1,
                          # @sg-ignore https://github.com/castwide/solargraph/pull/1258
-                         #   empty? guards need https://github.com/apiology/solargraph/tree/narrow-first-last-after-empty-guard on top
+                         #   https://github.com/apiology/solargraph/pull/175
                          character: original.lines.last.length
                        }
                      end

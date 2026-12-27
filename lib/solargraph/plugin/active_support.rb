@@ -14,14 +14,38 @@ module Solargraph
       private
 
       # @return [Array<Pin::Base>]
+      # @sg-ignore https://github.com/castwide/solargraph/pull/1476
       def classmethod_pins
-        include_pins.flat_map do |inc|
-          paths = [resolve_reference(inc), *nested_include_paths(inc)].compact.uniq
-          extends = paths.select { |path| namespace_paths.include?("#{path}::ClassMethods") }
-                         .map { |path| Pin::Reference::Extend.new(name: "::#{path}::ClassMethods", closure: inc.closure) }
-          concerns = paths.select { |path| concern?(path) }
-          extends + concerns.flat_map { |path| concern_class_pins(path, inc.closure) }
+        (pins_by_class(Pin::Namespace) + panel.external_pins.grep(Pin::Namespace)).flat_map do |pin|
+          # @sg-ignore https://github.com/apiology/solargraph/pull/437
+          fqns = panel.api_map.qualify(pin.path, *pin.gates)
+          # @sg-ignore https://github.com/apiology/solargraph/pull/437
+          next unless pin.path && !pin.path.empty?
+          next unless fqns
+          includes = ancestry(fqns)
+          extends = includes.filter_map do |inc|
+            next if panel.api_map.get_path_pins("#{inc}::ClassMethods").empty?
+            Pin::Reference::Extend.new(name: "#{inc}::ClassMethods", closure: pin)
+          end
+          extends + includes.select { |inc| concern?(inc) }.flat_map { |inc| concern_class_pins(inc, pin) }
         end
+        .compact
+      end
+
+      # @param fqns [String]
+      # @param result [Array<String>]
+      # @return [Array<String>]
+      def ancestry fqns, result = []
+        panel.api_map
+             .get_includes(fqns)
+             .filter_map { |inc| panel.api_map.qualify(inc.name, *inc.gates) }
+             .each do |inc|
+               next if result.include?(inc)
+
+               result.push inc
+               ancestry(inc, result)
+             end
+        result
       end
 
       # The class side of a concern applies to its includer: methods
@@ -69,41 +93,9 @@ module Solargraph
                                             .group_by(&:namespace)
       end
 
-      # @return [Array<Pin::Reference::Include>]
-      def include_pins
-        @include_pins ||= (panel.pins + panel.external_pins).grep(Pin::Reference::Include)
-      end
-
-      # @return [Hash{String => Array<Pin::Reference::Include>}]
-      def include_pins_by_namespace
-        @include_pins_by_namespace ||= include_pins.group_by { |inc| inc.closure&.path.to_s }
-      end
-
       # @return [Set<String>]
       def namespace_paths
         @namespace_paths ||= (panel.pins + panel.external_pins).grep(Pin::Namespace).to_set(&:path)
-      end
-
-      # Paths of the modules that an included module includes, at any
-      # depth. A concern's dependencies extend the includer with their
-      # ClassMethods too.
-      #
-      # @param inc [Pin::Reference::Include]
-      # @param visited [Set<String>]
-      # @param result [Array<String>] paths found so far
-      # @return [Array<String>]
-      def nested_include_paths inc, visited = Set.new, result = []
-        path = resolve_reference(inc)
-        return result if path.nil? || !visited.add?(path)
-
-        (include_pins_by_namespace[path] || []).each do |nested|
-          nested_path = resolve_reference(nested)
-          next if nested_path.nil?
-
-          result.push nested_path
-          nested_include_paths(nested, visited, result)
-        end
-        result
       end
 
       # Resolve a mixin's module name lexically from its namespace.

@@ -2,6 +2,7 @@
 
 require 'parallel_tests'
 require 'bundler/setup'
+require 'tmpdir'
 require 'webmock/rspec'
 require 'rspec_time_guard'
 WebMock.disable_net_connect!(allow_localhost: true)
@@ -57,6 +58,17 @@ RspecTimeGuard.configure do |config|
 end
 require 'solargraph'
 
+# Under parallel_tests every worker loads this file, so rake
+# fixture_bundles installs these before the workers start.
+unless ENV.key?('PARALLEL_TEST_GROUPS')
+  %w[external_bundled_gem external_gemspec].each do |dir|
+    Solargraph.with_clean_env do
+      fixture = File.join('spec', 'fixtures', dir)
+      Dir.chdir(fixture) { `bundle install` }
+    end
+  end
+end
+
 # Suppress logger output in specs (if possible)
 def set_logging
   # execute any logging blocks to make sure they don't blow up
@@ -88,7 +100,8 @@ end
 # @param bench [Solargraph::Bench]
 # @return [Solargraph::ApiMap]
 def cache_unloaded_gems api_map, bench
-  api_map.unloaded_gems.each { |metagem| Solargraph::Collection::Gem.load(metagem) }
+  plugins = api_map.workspace.config.plugins
+  api_map.unloaded_gems.each { |metagem| Solargraph::Collection::Gem.load(metagem, plugins) }
   api_map.catalog bench
 end
 

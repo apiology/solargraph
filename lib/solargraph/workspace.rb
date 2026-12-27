@@ -147,6 +147,7 @@ module Solargraph
       @rbs_collection_path ||= read_rbs_collection_path
     end
 
+    # @rbs %a{pure}
     # @return [String, nil]
     def rbs_collection_config_path
       @rbs_collection_config_path ||=
@@ -216,6 +217,11 @@ module Solargraph
       end
     end
 
+    # @return [Array<String>]
+    def loaded_plugins
+      @loaded_plugins ||= []
+    end
+
     private
 
     # The language server configuration (or an empty hash if the workspace was
@@ -244,14 +250,27 @@ module Solargraph
 
     # @return [void]
     def require_plugins
-      config.require_plugins
+      separators = [File::SEPARATOR, File::ALT_SEPARATOR].compact
+      prefixes = ['./', '../', '~/', '.\\', '..\\']
+      config.plugins.each do |plugin|
+        if Pathname.new(plugin).absolute? || plugin.start_with?(*prefixes) ||
+           separators.any? { |sep| plugin.include?(sep) }
+          Solargraph.logger.warn "Refusing to load workspace plugin path '#{plugin}'"
+          next
+        end
+        require plugin
+        loaded_plugins.push plugin
+      rescue LoadError
+        Solargraph.logger.warn "Failed to load plugin '#{plugin}'"
+      end
+      loaded_plugins.freeze
     end
 
     # @return [String, nil]
     def read_rbs_collection_path
       return unless rbs_collection_config_path
 
-      # @sg-ignore Translate to something flow sensitive typing understands
+      # @sg-ignore https://github.com/castwide/solargraph/pull/1258
       path = YAML.load_file(rbs_collection_config_path)&.fetch('path')
       # make fully qualified
       File.expand_path(path, directory)

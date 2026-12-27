@@ -75,12 +75,15 @@ describe Solargraph::LanguageServer::Progress do
     progress = described_class.new('Testing')
     progress.begin 'Started', 0
     progress.send host
-    sleep 0.2
-    alive_count = host.progress_values.length
+    # Wait for a refresh instead of sleeping a fixed time: other runnable
+    # Ruby threads can hold the GVL long enough to delay the keep-alive
+    # thread past a short window.
+    deadline = Time.now + 5
+    sleep 0.01 until host.progress_values.length > 1 || Time.now > deadline
+    expect(host.progress_values.length).to be > 1
     progress.finish 'done'
     progress.send host
     sleep 0.2
-    expect(alive_count).to be > 1
     expect(host.progress_values.last[:kind]).to eq 'end'
     expect(host.progress_values.count { |v| v[:kind] == 'end' }).to eq 1
   end
