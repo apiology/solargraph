@@ -112,7 +112,7 @@ module Solargraph
         [generics, blockless_parameters.map(&:arity_decl), block&.arity]
       end
 
-      # e.g., [["T"], [["", String], ["?", Integer]], nil] - parameter
+      # e.g., [["T"], [["", "String"], ["?", "Integer"]], nil] - parameter
       #   arity declarations with each parameter's type.  Used to
       #   determine whether combining two signatures has lost useful
       #   information mapping specific parameter types to specific

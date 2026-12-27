@@ -166,6 +166,17 @@ describe Solargraph::Pin::Method do
       expect(combined([signature_taking('Array', 'String'), signature_taking('Array<String>', 'Symbol')]).length)
         .to eq(2)
     end
+
+    it 'merges signatures whose types differ only in rooting' do
+      namespace = Solargraph::Pin::Namespace.new(name: 'Foo')
+      pins = [%w[String Integer], %w[::String ::Integer]].map do |param_type, return_type|
+        comments = "@param a [#{param_type}]\n@return [#{return_type}]"
+        owner = described_class.new(name: 'foo', closure: namespace, comments: comments)
+        param = Solargraph::Pin::Parameter.new(name: 'a', closure: owner)
+        described_class.new(name: 'foo', closure: namespace, comments: comments, parameters: [param])
+      end
+      expect(pins.fetch(0).combine_with(pins.fetch(1)).signatures.length).to eq(1)
+    end
   end
 
   it 'does not merge with changes in parameters' do
