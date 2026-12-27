@@ -106,7 +106,6 @@ module Solargraph
           # @sg-ignore Unresolved call to is_a? on generic<D>
           next false unless type.is_a?(RBS::Types::Alias)
 
-          # @sg-ignore Unresolved call to to_s on generic<D>
           type.name.to_s == name.to_s || !decls.key?(type.name)
         end
       end
@@ -833,9 +832,10 @@ module Solargraph
       # @return [ComplexType]
       # @param [Object] implicit_nil
       def extract_method_type_return_type type, implicit_nil
-        tag = RbsTranslator.to_complex_type(type.type.return_type, type_alias_decls: type_alias_decls)
-        return ComplexType.parse("#{tag}, nil") if tag && implicit_nil
-        tag
+        return_type = RbsTranslator.to_complex_type(type.type.return_type, type_alias_decls: type_alias_decls)
+        return ComplexType.new([return_type, ComplexType::NIL]) if return_type && implicit_nil
+
+        return_type
       end
 
       # @param type_name [RBS::TypeName]

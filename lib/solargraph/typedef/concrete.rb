@@ -84,6 +84,60 @@ module Solargraph
         [self]
       end
 
+      # A lone type has one member, so there is one pair to make.
+      #
+      # @param other [Type]
+      # @yieldparam mine [self]
+      # @yieldparam theirs [Type]
+      # @yieldreturn [Type]
+      # @return [Type]
+      def combine_via other
+        yield self, other
+      end
+
+      # A lone type has no members to reorder.
+      #
+      # @return [self]
+      def order_nil_last
+        self
+      end
+
+      # @param enclosing [String]
+      # @return [Concrete]
+      def self_for enclosing
+        to_s_for_complex_type == enclosing ? SELF : self
+      end
+
+      # Every definition of +method_name+ on this type, of any visibility,
+      # highest precedence first; empty when the method does not resolve.
+      #
+      # @param api_map [ApiMap]
+      # @param method_name [String]
+      # @return [Array<Pin::Method>]
+      def reachable_method_stack api_map, method_name
+        receiver = class_object_of || self
+        api_map.get_method_stack(receiver.base.to_s, method_name,
+                                 scope: receiver.equal?(self) ? :instance : :class)
+      end
+
+      # Yields this type and its definition of +method_name+, and returns what
+      # the block gives; undefined, without yielding, when this type does
+      # not resolve +method_name+.
+      #
+      # @param method_name [String]
+      # @param api_map [ApiMap]
+      # @yieldparam candidate_receiver [Concrete]
+      # @yieldparam method_pin [Pin::Method]
+      # @yieldreturn [Type]
+      # @return [Type]
+      def call_return_type method_name, api_map
+        # A call dispatches to the highest-precedence definition only
+        pin = Pin::Method.with_overloaded_signatures(reachable_method_stack(api_map, method_name))
+        return Typeset::UNDEFINED if pin.nil?
+
+        yield self, pin
+      end
+
       def to_s
         "#{base}#{params_to_s}"
       end
@@ -113,9 +167,26 @@ module Solargraph
       end
 
       ROOT = Concrete.new(Path::ROOT)
+      SELF = Concrete.new(Token.new('self'))
       UNDEFINED = Concrete.new(Typedef.tokenize('undefined'))
 
       private
+
+      # The type this one is the class object of: Foo for Class[Foo] or
+      # Module[Foo]. A bare Class, or one over several types, names no one
+      # type.
+      #
+      # @return [Concrete, nil]
+      def class_object_of
+        return nil unless class? && params.length == 1
+
+        param = params.first
+        return Concrete.new(param) if param.is_a?(Path)
+        return nil unless param.is_a?(Type)
+
+        members = param.flat_types
+        members.first if members.length == 1
+      end
 
       # @return [String]
       def params_to_s

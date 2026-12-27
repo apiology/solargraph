@@ -79,6 +79,12 @@ module Solargraph
       end
     end
 
+    # @param enclosing [String]
+    # @return [ComplexType, ComplexType::UniqueType]
+    def self_for enclosing
+      ComplexType.union(*@items.map { |item| item.self_for(enclosing) })
+    end
+
     # @yieldparam [UniqueType]
     # @yieldreturn [UniqueType]
     # @return [Array<UniqueType>]
@@ -93,18 +99,6 @@ module Solargraph
     # @return [Enumerable<UniqueType>]
     def each &block
       @items.each(&block)
-    end
-
-    # @yieldparam [UniqueType]
-    # @return [void]
-    # @overload each_unique_type()
-    #   @return [Enumerator<UniqueType>]
-    def each_unique_type &block
-      return enum_for(__method__) unless block_given?
-
-      @items.each do |item|
-        item.each_unique_type(&block)
-      end
     end
 
     # @param new_name [String, nil]
@@ -271,6 +265,66 @@ module Solargraph
     end
     private :duck_type_provides?
 
+    # The method stacks for +method_name+ of each alternative of this
+    # union, concatenated, so precedence orders each alternative's run;
+    # empty when a member does not resolve it and ApiMap#loose_unions is
+    # off.
+    #
+    # @param api_map [ApiMap]
+    # @param method_name [String]
+    # @return [Array<Pin::Method>]
+    def reachable_method_stack api_map, method_name
+      stacks = @items.map { |item| item.reachable_method_stack(api_map, method_name) }
+      return [] if !api_map.loose_unions && stacks.any?(&:empty?)
+
+      # Dedup on path *and* return type: alternatives can share a
+      # path (e.g. same generic method on different instantiations).
+      # @param p [Pin::Base]
+      stacks.flatten.uniq { |p| [p.path, p.return_type.rooted_tags] }
+    end
+
+    # The union of what a call to +method_name+ returns on each alternative that
+    # resolves it; undefined if the call is undefined on any of them.
+    # Undefined, without yielding, when no member resolves +method_name+, or
+    # when one does not and ApiMap#loose_unions is off.
+    #
+    # @param method_name [String]
+    # @param api_map [ApiMap]
+    # @yieldparam candidate_receiver [ComplexType::UniqueType]
+    # @yieldparam method_pin [Pin::Method]
+    # @yieldreturn [ComplexType]
+    # @return [ComplexType]
+    def call_return_type method_name, api_map, &return_type_on
+      # each member yields only if it resolves the method; hold the block
+      # until every member has been asked
+      calls = @items.filter_map do |item|
+        call = nil
+        item.call_return_type(method_name, api_map) do |receiver, method_pin|
+          call = -> { return_type_on.call(receiver, method_pin) }
+          ComplexType::UNDEFINED
+        end
+        call
+      end
+      return ComplexType::UNDEFINED if calls.empty?
+      return ComplexType::UNDEFINED if !api_map.loose_unions && calls.length < @items.length
+
+      results = calls.map(&:call)
+      return ComplexType::UNDEFINED if results.any?(&:undefined?)
+
+      combined = ComplexType.new(results)
+      # Move nil to the end by convention when combining several results
+      results.length > 1 ? combined.order_nil_last : combined
+    end
+
+    # Each member destructures on its own.
+    #
+    # @param api_map [ApiMap]
+    # @param position [Integer]
+    # @return [ComplexType, ComplexType::UniqueType]
+    def destructured_type api_map, position
+      ComplexType.union(*@items.map { |item| item.destructured_type(api_map, position) })
+    end
+
     # @return [String]
     def rooted_tags
       map(&:rooted_tag).join(', ')
@@ -335,11 +389,68 @@ module Solargraph
       @items.any?(&:nil_type?)
     end
 
+    # Only a union of nothing but nil is the nil type; one that merely
+    # allows nil is #nullable?.
+    #
+    # @return [Boolean]
+    def nil_type?
+      !@items.empty? && @items.all?(&:nil_type?)
+    end
+
+    # A value of the union may be the void member, so one void member
+    # leaves the whole union with nothing usable to say.
+    #
+    # @return [Boolean]
+    def void?
+      @items.any?(&:void?)
+    end
+
+    # A value of the union may be the member we failed to resolve, so one
+    # undefined member makes the whole union undefined.
+    #
+    # @return [Boolean]
+    def undefined?
+      @items.any?(&:undefined?)
+    end
+
+    # The empty union is the bottom type, which is determined, so it is
+    # defined.
+    #
+    # @return [Boolean]
+    def defined?
+      !undefined?
+    end
+
+    # Pairs this union up with another type member by member, yields
+    # each pair, and reassembles the results into one union.
+    #
+    # @param other [ComplexType, ComplexType::UniqueType]
+    # @yieldparam mine [ComplexType, ComplexType::UniqueType]
+    # @yieldparam theirs [ComplexType, ComplexType::UniqueType]
+    # @yieldreturn [ComplexType, ComplexType::UniqueType]
+    # @return [ComplexType, ComplexType::UniqueType]
+    def combine_via other, &block
+      # @param members [Array<ComplexType::UniqueType>]
+      gather = ->(members) { ComplexType.union(*members) }
+      key = lambda(&:rooted_tags)
+      ComplexType.union(*Typedef::Pairing.combine_members(items, other.items, gather, key, &block))
+    end
+
     # @return [ComplexType]
     def without_nil
       new_items = @items.reject(&:nil_type?)
       return ComplexType::UNDEFINED if new_items.empty?
       ComplexType.new(new_items)
+    end
+
+    # Moves nil members to the end by convention. A union describes the
+    # same type in any order, so this changes only rendering and
+    # first-member delegation; the other members keep their order.
+    #
+    # @return [ComplexType]
+    def order_nil_last
+      nils, rest = @items.partition(&:nil_type?)
+      ComplexType.new(rest + nils)
     end
 
     # @return [Array<ComplexType>]
@@ -555,6 +666,19 @@ module Solargraph
         result = partial ? types : ComplexType.new(types)
         @cache[strings] = result unless partial
         result
+      end
+
+      # Builds a union of the given types, dropping duplicates. A lone
+      # type comes back as itself rather than as a union of one, so
+      # union(A, A) is A.
+      #
+      # @param types [Array<ComplexType, ComplexType::UniqueType>]
+      # @return [ComplexType, ComplexType::UniqueType]
+      def union *types
+        members = types.flat_map(&:items).uniq(&:rooted_tags)
+        return members.fetch(0) if members.length == 1
+
+        ComplexType.new(members)
       end
 
       # @param strings [Array<String>]

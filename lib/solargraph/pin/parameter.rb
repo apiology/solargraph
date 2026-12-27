@@ -22,6 +22,16 @@ module Solargraph
         @decl = decl
       end
 
+      # Every parameter belongs to a method or block
+      #
+      # @return [Pin::Callable]
+      def closure
+        callable = super
+        return callable if callable.is_a?(Pin::Callable)
+
+        raise "Parameter #{name} has no method or block"
+      end
+
       def type_location
         super || closure&.type_location
       end
@@ -48,6 +58,7 @@ module Solargraph
         super(other, new_attrs.merge(attrs))
       end
 
+      # @return [ComplexType, ComplexType::UniqueType, nil]
       def combine_return_type other
         out = super
         if out&.undefined?
@@ -217,7 +228,6 @@ module Solargraph
       # @return [Integer]
       def index
         method_pin = closure
-        # @sg-ignore Need to add nil check here
         method_pin.parameter_names.index(name)
       end
 
@@ -264,9 +274,7 @@ module Solargraph
 
       # @return [YARD::Tags::Tag, nil]
       def param_tag
-        # @sg-ignore Need to add nil check here
         params = closure.docstring.tags(:param)
-        # @sg-ignore Need to add nil check here
         params.each do |p|
           return p if p.name == name
         end
@@ -285,8 +293,7 @@ module Solargraph
       # @param api_map [ApiMap]
       # @return [ComplexType]
       def typify_method_param api_map
-        # @sg-ignore Need to add nil check here
-        meths = api_map.get_method_stack(closure.full_context.tag, closure.name, scope: closure.scope)
+        meths = closure.full_context.reachable_method_stack(api_map, closure.name)
         # meths.shift # Ignore the first one
         meths.each do |meth|
           found = nil

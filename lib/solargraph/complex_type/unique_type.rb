@@ -166,10 +166,28 @@ module Solargraph
         @non_literal_name ||= determine_non_literal_name
       end
 
+      # A lone type has one member, so there is one pair to make.
+      #
+      # @param other [ComplexType, ComplexType::UniqueType]
+      # @yieldparam mine [self]
+      # @yieldparam theirs [ComplexType, ComplexType::UniqueType]
+      # @yieldreturn [ComplexType, ComplexType::UniqueType]
+      # @return [ComplexType, ComplexType::UniqueType]
+      def combine_via other
+        yield self, other
+      end
+
       # @return [self]
       def without_nil
         return UniqueType::UNDEFINED if nil_type?
 
+        self
+      end
+
+      # A lone type has no members to reorder.
+      #
+      # @return [self]
+      def order_nil_last
         self
       end
 
@@ -280,6 +298,59 @@ module Solargraph
                                         rules, variance: variance)
           conformance.conforms_to_unique_type?
         end
+      end
+
+      # Every definition of +method_name+ on this type, of any visibility,
+      # highest precedence first; empty when the method does not resolve.
+      #
+      # @param api_map [ApiMap]
+      # @param method_name [String]
+      # @return [::Array<Pin::Method>]
+      def reachable_method_stack api_map, method_name
+        # explicit: false skips arity checking; the duck type
+        # only tells us the method exists, not its signature
+        if duck_type? && name[1..] == method_name
+          return [Pin::DuckMethod.new(name: method_name, source: :chain, explicit: false)]
+        end
+
+        ns_tag = namespace == '' ? '' : namespace_type.tag
+        api_map.get_method_stack(ns_tag, method_name, scope: scope)
+      end
+
+      # Yields this type and its definition of +method_name+, and returns what
+      # the block gives; undefined, without yielding, when this type does
+      # not resolve +method_name+.
+      #
+      # @param method_name [String]
+      # @param api_map [ApiMap]
+      # @yieldparam candidate_receiver [ComplexType::UniqueType]
+      # @yieldparam method_pin [Pin::Method]
+      # @yieldreturn [ComplexType]
+      # @return [ComplexType]
+      def call_return_type method_name, api_map
+        # A call dispatches to the highest-precedence definition only
+        pin = Pin::Method.with_overloaded_signatures(reachable_method_stack(api_map, method_name))
+        return ComplexType::UNDEFINED if pin.nil?
+
+        yield self, pin
+      end
+
+      # @param api_map [ApiMap]
+      # @param position [Integer]
+      # @return [ComplexType, ComplexType::UniqueType]
+      def destructured_type api_map, position
+        # what a value of unknown type destructures to is unknown too
+        return ComplexType::UNDEFINED if undefined? || name == GENERIC_TAG_NAME
+        return all_params.fetch(position, ComplexType::NIL) if tuple?
+
+        splatted = call_return_type('to_ary', api_map) do |self_type, method_pin|
+          ComplexType.union(method_pin.return_type.self_to_type(self_type))
+        end
+        return position.zero? ? self : ComplexType::NIL if splatted.undefined?
+        # Array#to_ary returns self, so its elements are what a and b get
+        return subtypes.empty? ? ComplexType::UNDEFINED : ComplexType.union(*subtypes) if splatted == self
+
+        splatted.destructured_type(api_map, position)
       end
 
       def hash
@@ -572,7 +643,7 @@ module Solargraph
       def qualify api_map, *gates
         transform do |t|
           next t if t.name == GENERIC_TAG_NAME
-          next t if t.duck_type? || t.void? || t.undefined? || t.literal?
+          next t if t.duck_type? || t.nil_type? || t.void? || t.undefined? || t.literal?
           open = t.rooted? ? [''] : gates
           fqns = api_map.qualify(t.non_literal_name, *open)
           if fqns.nil?
@@ -595,6 +666,12 @@ module Solargraph
           next t if t.name != 'self'
           object_type_dst
         end
+      end
+
+      # @param enclosing [String]
+      # @return [ComplexType, ComplexType::UniqueType]
+      def self_for enclosing
+        rooted_tag == enclosing ? ComplexType::SELF : self
       end
 
       # @yieldreturn [Boolean]

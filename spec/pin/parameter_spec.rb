@@ -30,6 +30,21 @@ describe Solargraph::Pin::Parameter do
     expect(clip.infer.tag).to eq('String')
   end
 
+  it 'splats a yielded value only across positional block parameters' do
+    api_map = Solargraph::ApiMap.new
+    source = Solargraph::Source.load_string(%(
+      # @yieldparam [Array<String>]
+      def yielder; end
+      yielder { |a, &b| a }
+      yielder { |a, k: 1| a }
+      yielder { |a, *rest| a }
+    ), 'file.rb')
+    api_map.map source
+    expect(api_map.clip_at('file.rb', [3, 24]).infer.rooted_tags).to eq('::Array<::String>')
+    expect(api_map.clip_at('file.rb', [4, 26]).infer.rooted_tags).to eq('::Array<::String>')
+    expect(api_map.clip_at('file.rb', [5, 27]).infer.rooted_tags).to eq('::String')
+  end
+
   it 'infers generic types' do
     source = Solargraph::Source.load_string(%(
       # @generic GenericTypeParam

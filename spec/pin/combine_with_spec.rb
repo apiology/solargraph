@@ -63,5 +63,11 @@ describe Solargraph::Pin::Base, '#combine_with' do
       combined = selfy_pin.combine_with(likely_selfy_pin)
       expect(combined.return_type.to_s).to eq('self')
     end
+
+    it 'drops the enclosing class from a union combined with self' do
+      nilable_pin = Solargraph::Pin::Method.new(name: 'foo', closure: closure, parameters: [],
+                                                comments: '@return [::Foo, nil]')
+      expect(selfy_pin.combine_with(nilable_pin).return_type.to_s).to eq('self, nil')
+    end
   end
 end

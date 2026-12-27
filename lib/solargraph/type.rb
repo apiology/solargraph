@@ -83,5 +83,75 @@ module Solargraph
     # @!method defined?
     #   @abstract
     #   @return [Boolean]
+
+    # @!method reachable_method_stack(api_map, method_name)
+    #   @abstract
+    #   Every definition of +method_name+ reachable on a value of the type
+    #   you call this method on, of any visibility, highest precedence
+    #   first.
+    #
+    #   @param api_map [ApiMap]
+    #   @param method_name [String]
+    #   @return [Array<Pin::Method>] for a union, each member's
+    #     definitions in member order. Empty when none is found, or, for a
+    #     union with ApiMap#loose_unions off, when any member lacks one.
+
+    # @!method call_return_type(method_name, api_map, &return_type_on)
+    #   @abstract
+    #   The return type of calling +method_name+ on an object (the
+    #   receiver) of the type you call this method on.
+    #
+    #   That receiver type may be built from several candidate receiver
+    #   types, e.g. a union's members. This method yields each candidate
+    #   that defines +method_name+ to the block, which knows the call's
+    #   arguments and resolves the candidate's return type.
+    #
+    #   @param method_name [String]
+    #   @param api_map [ApiMap]
+    #   @yieldparam candidate_receiver [Type] one candidate receiver
+    #     type; the type of +self+ inside +method_pin+
+    #   @yieldparam method_pin [Pin::Method] the definition of
+    #     +method_name+ the call runs on that candidate. It covers every
+    #     overload; pick the signature the arguments match.
+    #   @yieldreturn [Type] what +method_name+ returns on that candidate
+    #   @return [Type] what +method_name+ returns on the receiver. The
+    #     undefined type, without yielding, if no candidate defines
+    #     +method_name+, or, for a union with ApiMap#loose_unions off,
+    #     if any member lacks it.
+
+    # @!method combine_via(other, &block)
+    #   @abstract
+    #   Merges the type you call this method on with +other+, with the
+    #   block deciding each pair of members.
+    #
+    #   If either side is a single type, the two whole types make the one
+    #   pair. Otherwise members both sides have pair up first, and the
+    #   rest pair in order.
+    #
+    #   @param other [Type]
+    #   @yieldparam mine [Type] a member, or several gathered into one
+    #     type, from the type you call this method on
+    #   @yieldparam theirs [Type] its counterpart from +other+
+    #   @yieldreturn [Type] the merged type for that pair
+    #   @return [Type] the union of the block's results and any members
+    #     left unpaired
+
+    # @!method order_nil_last
+    #   @abstract
+    #   The type with any nil members moved to the end, the others kept in
+    #   order.
+    #
+    #   A union means the same in any order, so this method changes only
+    #   how it renders and which member ComplexType delegates to.
+    #
+    #   @return [Type]
+
+    # @!method self_for(enclosing)
+    #   The type with each member naming +enclosing+ replaced by self:
+    #   the inverse of #self_to_type. Type parameters are not visited.
+    #
+    #   @param enclosing [String] the rooted tag of the class self stands
+    #     for, e.g. '::Foo'
+    #   @return [Type]
   end
 end
