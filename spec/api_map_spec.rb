@@ -530,6 +530,23 @@ describe Solargraph::ApiMap do
     expect(api_map.clip_at('test.rb', [10, 10]).infer.rooted_tags).to eq('::String')
   end
 
+  it 'skips conformance checks on binders unrelated to self' do
+    source = Solargraph::Source.load_string(%(
+      class Foo
+        @a = 1
+      end
+      class Bar
+        @b = 1
+      end
+    ), 'test.rb')
+    api_map = described_class.new.map(source)
+    self_type = api_map.get_path_pins('Foo').first.full_context
+    allow(self_type).to receive(:conforms_to?).and_call_original
+    expect(api_map.get_instance_variable_pins('Foo', :class).map(&:name)).to include('@a')
+    expect(self_type).not_to have_received(:conforms_to?).with(anything, satisfy { |binder| binder.to_s.include?('Bar') },
+                                                               any_args)
+  end
+
   it 'gets methods from extended modules' do
     source = Solargraph::Source.load_string(%(
       module Mixin

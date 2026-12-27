@@ -370,8 +370,20 @@ module Solargraph
       class_type = store.fqns_pins(namespace).first&.full_context || ComplexType.parse("Class<#{namespace}>")
       self_type = scope == :class ? class_type : class_type.reduce_class_type
       rules = loose_unions ? [] : [:require_all_expected_members]
+      ancestors = store.get_ancestors(namespace).map { |fqns| ComplexType.parse(fqns) }
+      # Most instance variables share their class's binder, so each binder
+      # is checked once. A single type admits self only if it names one of
+      # self's ancestors, which is cheaper to rule out than conformance;
+      # top-level code has no ancestors to name.
+      admitted = {}
       store.all_instance_variables.select do |pin|
-        self_type.conforms_to?(self, pin.binder, :method_call, rules)
+        binder = pin.binder
+        admitted.fetch(binder.rooted_tags) do |key|
+          named = binder.reduce_class_type
+          admitted[key] = (ancestors.empty? || binder.rooted_tags_array.length > 1 ||
+                           ancestors.any? { |ancestor| ancestor.erased_version_of?(named) }) &&
+                          self_type.conforms_to?(self, binder, :method_call, rules)
+        end
       end
     end
 
