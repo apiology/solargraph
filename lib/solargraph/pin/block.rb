@@ -56,10 +56,20 @@ module Solargraph
       # @return [::Array<Type>]
       # @sg-ignore https://github.com/castwide/solargraph/pull/1415
       def destructure_yield_types api_map, yield_types, parameters
-        # a block with several parameters destructures a single yielded value
-        if yield_types.length == 1 && parameters.length > 1
-          # @sg-ignore https://github.com/castwide/solargraph/pull/1415
-          return parameters.each_index.map { |idx| yield_types.fetch(0).destructured_type(api_map, idx) }
+        # Ruby splats a single yielded value across several positional
+        # parameters, or across one and a *rest
+        positional = parameters.count { |param| param.arg? || param.optarg? }
+        rest_index = parameters.index(&:restarg?)
+        if yield_types.length == 1 && (positional > 1 || (positional == 1 && rest_index))
+          return parameters.each_with_index.map do |param, idx|
+            # keyword and block parameters take no element, and a
+            # *rest's elements, or one after it, are not tracked here
+            # @sg-ignore https://github.com/castwide/solargraph/pull/1461
+            next ComplexType::UNDEFINED unless (param.arg? || param.optarg?) && (rest_index.nil? || idx < rest_index)
+
+            # @sg-ignore https://github.com/castwide/solargraph/pull/1415
+            yield_types.fetch(0).destructured_type(api_map, idx)
+          end
         end
         parameters.map.with_index { |_, idx| yield_types[idx] || ComplexType::UNDEFINED }
       end
@@ -101,7 +111,13 @@ module Solargraph
               end
             end
           end
-          return param_types if param_types.all?(&:defined?)
+          # keyword, *rest, **rest and &block parameters fall back to
+          # their own types
+          return param_types if param_types.each_with_index.all? do |param_type, idx|
+            param = parameters.fetch(idx)
+            # @sg-ignore https://github.com/castwide/solargraph/pull/1461
+            param_type.defined? || !(param.arg? || param.optarg?)
+          end
         end
         parameters.map { ComplexType::UNDEFINED }
       end
