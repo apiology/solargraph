@@ -128,6 +128,20 @@ describe Solargraph::TypeChecker do
       expect(checker.problems.map(&:message)).to be_empty
     end
 
+    it 'infers nil, not NilClass, from an unless with no else' do
+      checker = type_checker(%(
+        class Foo
+          # @return [String, nil]
+          def path
+            @path ||= unless rand > 0.5
+                        'y'
+                      end
+          end
+        end
+      ))
+      expect(checker.problems.map(&:message)).to be_empty
+    end
+
     it 'does not leak nil from an earlier &. into an unrelated later call in the same chain' do
       checker = type_checker(%(
         class Repro

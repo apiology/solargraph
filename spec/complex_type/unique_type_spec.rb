@@ -21,6 +21,14 @@ describe Solargraph::ComplexType::UniqueType do
     end
   end
 
+  describe '#qualify' do
+    it 'leaves nil as ComplexType#qualify does' do
+      api_map = Solargraph::ApiMap.new
+      expect(described_class.parse_single('nil').qualify(api_map).to_s)
+        .to eq(Solargraph::ComplexType.parse('nil').qualify(api_map).to_s)
+    end
+  end
+
   describe '.try_parse_single' do
     it 'returns undefined for a tag naming more than one type' do
       expect(described_class.try_parse_single('String, Integer')).to be_undefined
