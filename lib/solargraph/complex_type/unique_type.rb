@@ -777,6 +777,12 @@ module Solargraph
         end
       end
 
+      # @param enclosing [String]
+      # @return [Type]
+      def self_for enclosing
+        rooted_tag == enclosing ? ComplexType::SELF : self
+      end
+
       # @yieldreturn [Boolean]
       def any? &block
         block.yield self

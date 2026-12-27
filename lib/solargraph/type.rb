@@ -498,6 +498,14 @@ module Solargraph
     #     Class<Foo> puts Foo in place of self
     #   @return [Type]
 
+    # @!method self_for(enclosing)
+    #   The type with each member naming +enclosing+ replaced by self:
+    #   the inverse of #self_to_type. Type parameters are not visited.
+    #
+    #   @param enclosing [String] the rooted tag of the class self stands
+    #     for, e.g. '::Foo'
+    #   @return [Type]
+
     # @!method without_nil
     #   @abstract
     #   The type with its nil members removed.

@@ -157,6 +157,26 @@ describe Solargraph::Type do
     end
   end
 
+  describe '#self_for' do
+    it 'gives self for a concrete type naming the enclosing class' do
+      expect(concrete('::Foo').self_for('::Foo').to_s).to eq('self')
+    end
+
+    it 'leaves a concrete type naming another class as it is' do
+      type = concrete('::Bar')
+      expect(type.self_for('::Foo')).to be(type)
+    end
+
+    it 'replaces members of a union naming the enclosing class, keeping order' do
+      expect(union(concrete('::Foo'), concrete('nil')).self_for('::Foo').to_s).to eq('self | nil')
+    end
+
+    it 'leaves the enclosing class in type parameters' do
+      type = union(concrete('::Array', concrete('::Foo')), concrete('nil'))
+      expect(type.self_for('::Foo').to_s).to eq('Array[Foo] | nil')
+    end
+  end
+
   describe '#call_return_type' do
     it 'yields a concrete type with its method pin and answers with the block result' do
       yielded = []

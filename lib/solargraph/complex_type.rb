@@ -81,6 +81,12 @@ module Solargraph
       end
     end
 
+    # @param enclosing [String]
+    # @return [Type]
+    def self_for enclosing
+      ComplexType.union(*@items.map { |item| item.self_for(enclosing) })
+    end
+
     # @yieldparam [UniqueType]
     # @yieldreturn [UniqueType]
     # @return [Array<UniqueType>]

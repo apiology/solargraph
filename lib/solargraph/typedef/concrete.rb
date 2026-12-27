@@ -111,6 +111,12 @@ module Solargraph
         self
       end
 
+      # @param enclosing [String]
+      # @return [Concrete]
+      def self_for enclosing
+        to_s_for_complex_type == enclosing ? SELF : self
+      end
+
       # Yields the name of this type's base when it names a constant,
       # and renames the base to what the block returns, rooted.
       #
@@ -231,6 +237,7 @@ module Solargraph
       end
 
       ROOT = Concrete.new(Path::ROOT)
+      SELF = Concrete.new(Token.new('self'))
       UNDEFINED = Concrete.new(Typedef.tokenize('undefined'))
 
       private

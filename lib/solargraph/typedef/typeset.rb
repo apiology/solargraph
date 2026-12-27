@@ -216,6 +216,12 @@ module Solargraph
         Typeset.new(rest + nils)
       end
 
+      # @param enclosing [String]
+      # @return [Typeset]
+      def self_for enclosing
+        Typeset.new(types.map { |type| type.self_for(enclosing) })
+      end
+
       # @return [self]
       def to_typedef_typeset
         self

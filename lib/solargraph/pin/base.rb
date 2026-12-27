@@ -238,22 +238,14 @@ module Solargraph
           return_type
         else
           self_tags = context.reduce_class_type.rooted_tags
-          # +type+ with the enclosing class read as +selfy+ wherever it is a
-          # member; combining +type+ with itself pairs each member with itself
-          # @param type [Type]
-          # @param selfy [Type]
-          # @return [Type]
-          as_self = lambda do |type, selfy|
-            type.combine_via(type) { |member, _| member.rooted_tags == self_tags ? selfy : member }
-          end
           return_type.combine_via(other.return_type) do |mine, theirs|
             # a declaration naming both self and the enclosing class meant self
             if mine.rooted_tags == theirs.rooted_tags
               mine
             elsif mine.selfy?
-              ComplexType.union(mine, as_self.call(theirs, mine))
+              ComplexType.union(mine, theirs.self_for(self_tags))
             elsif theirs.selfy?
-              ComplexType.union(as_self.call(mine, theirs), theirs)
+              ComplexType.union(mine.self_for(self_tags), theirs)
             else
               ComplexType.union(mine, theirs)
             end
