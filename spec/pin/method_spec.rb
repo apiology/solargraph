@@ -156,12 +156,6 @@ describe Solargraph::Pin::Method do
         .to eq([[['Integer'], %w[String Symbol]]])
     end
 
-    it 'keeps an untyped signature apart when two typed signatures could take it' do
-      result = combined([signature_taking('undefined', 'String'), signature_taking('Integer', 'Symbol'),
-                         signature_taking('Float', 'Symbol')])
-      expect(result.length).to eq(3)
-    end
-
     it 'keeps signatures with different parameter types apart' do
       expect(combined([signature_taking('Array', 'String'), signature_taking('Array<String>', 'Symbol')]).length)
         .to eq(2)

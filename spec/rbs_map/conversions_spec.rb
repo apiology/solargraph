@@ -176,6 +176,33 @@ describe Solargraph::RbsMap::Conversions do
       end
     end
 
+    context 'with overloads for a method its Ruby source documents with a union' do
+      let(:rbs) do
+        <<~RBS
+          class Foo
+            def bar: (Integer a) -> Integer
+                   | (String a) -> String
+          end
+        RBS
+      end
+
+      it 'infers a call from the overload its argument picks' do
+        source = Solargraph::SourceMap.load_string(%(
+          class Foo
+            # @return [Integer, String]
+            def bar a
+              a
+            end
+          end
+        ), 'foo.rb')
+        api_map.index Solargraph::RbsMap::Helpers.combine(source.pins, conversions.pins)
+        call = Solargraph::Source.load_string('Foo.new.bar(1)', 'test.rb')
+        chain = Solargraph::Source::SourceChainer.chain(call, Solargraph::Position.new(0, 9))
+
+        expect(chain.infer(api_map, Solargraph::Pin::ROOT_PIN, []).to_s).to eq('Integer')
+      end
+    end
+
     # https://github.com/castwide/solargraph/issues/1255
     context 'with a type alias used as a parameter type' do
       subject(:parameter) { method_pin.signatures.first.parameters.first }

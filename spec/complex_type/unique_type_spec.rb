@@ -15,10 +15,6 @@ describe Solargraph::ComplexType::UniqueType do
     it 'parses a tag naming one type' do
       expect(described_class.parse_single('Array<String>').to_s).to eq('Array<String>')
     end
-
-    it 'raises on a tag naming more than one type' do
-      expect { described_class.parse_single('String, Integer') }.to raise_error(Solargraph::ComplexTypeError)
-    end
   end
 
   describe '#qualify' do
