@@ -18,6 +18,27 @@ module Solargraph
         '<' => 'Array'
       }.freeze
 
+      # Parse a tag that names exactly one type, e.g. `Array<String>`.
+      #
+      # @param tag [String]
+      # @raise [ComplexTypeError] on a syntax error or more than one type
+      # @return [UniqueType]
+      def self.parse_single tag
+        items = ComplexType.parse(tag).items
+        return items.fetch(0) if items.length == 1
+
+        raise ComplexTypeError, "Expected one type, got #{tag.inspect}"
+      end
+
+      # @param tag [String]
+      # @return [UniqueType] UNDEFINED where parse_single raises
+      def self.try_parse_single tag
+        parse_single(tag)
+      rescue ComplexTypeError => e
+        Solargraph.logger.info "Error parsing unique type `#{tag}`: #{e.message}"
+        UNDEFINED
+      end
+
       # Create a UniqueType with the specified name and an optional substring.
       # The substring is the parameter section of a parametrized type, e.g.,
       # for the type `Array<String>`, the name is `Array` and the substring is
@@ -450,7 +471,7 @@ module Solargraph
       # possible.
       #
       # @param definitions [Pin::Namespace, Pin::Method] The module/class/method which uses generic types
-      # @param context_type [ComplexType] The receiver type
+      # @param context_type [ComplexType, ComplexType::UniqueType] The receiver type
       # @return [UniqueType, ComplexType]
       def resolve_generics definitions, context_type
         # Method-scoped generics bind per call site via
@@ -482,6 +503,21 @@ module Solargraph
             t
           end
         end
+      end
+
+      # This type with the generics at every level below it resolved;
+      # use resolve_generics for a bare placeholder, which can resolve to
+      # any type.
+      #
+      # @param definitions [Pin::Namespace, Pin::Method]
+      # @param context_type [ComplexType, ComplexType::UniqueType]
+      # @raise [ComplexTypeError] if this type is a generic placeholder
+      # @return [self]
+      def resolve_inner_generics definitions, context_type
+        raise ComplexTypeError, "#{self} is a generic placeholder" if name == GENERIC_TAG_NAME
+
+        recreate(new_key_types: @key_types.map { |ct| ct.resolve_generics(definitions, context_type) },
+                 new_subtypes: @subtypes.map { |ct| ct.resolve_generics(definitions, context_type) })
       end
 
       # @yieldparam t [self]

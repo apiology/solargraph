@@ -125,7 +125,7 @@ module Solargraph
         if core_pin
           location = Helpers.object_location(code_object, @spec)
           Solargraph.logger.warn "Adjusting YARD pin that conflicts with RBS core (#{code_object.inspect} #{location.inspect})"
-          Pin::Namespace.new(name: core_pin.return_type.namespace, location: location, source: :yard_map_hack)
+          Pin::Namespace.new(name: core_pin.return_type.reduce_class_type.to_s, location: location, source: :yard_map_hack)
         else
           ToNamespace.make(code_object, @spec, @namespace_pins[code_object.namespace.to_s])
         end

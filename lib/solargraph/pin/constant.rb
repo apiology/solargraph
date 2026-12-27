@@ -26,7 +26,7 @@ module Solargraph
       end
 
       def path
-        @path ||= context.namespace.to_s.empty? ? name : "#{context.namespace}::#{name}"
+        @path ||= namespace.empty? ? name : "#{namespace}::#{name}"
       end
 
       private

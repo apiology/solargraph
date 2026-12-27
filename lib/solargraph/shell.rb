@@ -356,8 +356,8 @@ module Solargraph
         exit 1
       when Pin::Namespace
         if options[:references]
-          # @sg-ignore Need to add nil check here
-          superclass_tag = api_map.qualify_superclass(pin.return_type.tag)
+          # @sg-ignore https://github.com/castwide/solargraph/pull/1259
+          superclass_tag = api_map.qualify_superclass(pin.path)
           superclass_pin = api_map.get_path_pins(superclass_tag).first if superclass_tag
           references[:superclass] = superclass_pin if superclass_pin
         end
@@ -559,7 +559,7 @@ module Solargraph
                  # @sg-ignore Need to add nil check here
                  "#{pin.closure.path} | #{pin.name}"
                else
-                 "#{pin.context.namespace} | #{pin.name}"
+                 "#{pin.namespace} | #{pin.name}"
                end
              else
                pin.path

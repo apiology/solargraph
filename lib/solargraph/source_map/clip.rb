@@ -201,7 +201,7 @@ module Solargraph
             end
           else
             # @sg-ignore Need to add nil check here
-            result.concat api_map.get_constants('', full.end_with?('::') ? '' : context_pin.full_context.namespace, *gates) # .select { |pin| pin.name.start_with?(full) }
+            result.concat api_map.get_constants('', full.end_with?('::') ? '' : context_pin.self_namespace, *gates) # .select { |pin| pin.name.start_with?(full) }
           end
         end
         package_completions(result)
@@ -239,7 +239,7 @@ module Solargraph
           result.concat api_map.get_complex_type_methods(type, closure.binder.namespace, cursor.chain.links.length == 1)
           if cursor.chain.links.length == 1
             if cursor.word.start_with?('@@')
-              return package_completions(api_map.get_class_variable_pins(context_pin.full_context.namespace))
+              return package_completions(api_map.get_class_variable_pins(context_pin.self_namespace))
             elsif cursor.word.start_with?('@')
               return package_completions(api_map.get_instance_variable_pins(closure.full_context.namespace,
                                                                             closure.context.scope))
@@ -247,8 +247,8 @@ module Solargraph
               return package_completions(api_map.get_global_variable_pins)
             end
             result.concat locals
-            result.concat file_global_methods unless closure.binder.namespace.empty?
-            result.concat api_map.get_constants(context_pin.context.namespace, *gates)
+            result.concat file_global_methods
+            result.concat api_map.get_constants(context_pin.self_namespace, *gates)
             result.concat api_map.get_methods(closure.binder.namespace, scope: closure.binder.scope,
                                                                         visibility: %i[public private protected])
             result.concat api_map.get_methods('Kernel')

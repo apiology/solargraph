@@ -324,7 +324,7 @@ module Solargraph
     end
 
     # @param definitions [Pin::Namespace, Pin::Method]
-    # @param context_type [ComplexType]
+    # @param context_type [ComplexType, ComplexType::UniqueType]
     # @return [ComplexType]
     def resolve_generics definitions, context_type
       result = @items.map { |i| i.resolve_generics(definitions, context_type) }

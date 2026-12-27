@@ -66,6 +66,11 @@ module Solargraph
       # @return [void]
       def rebind api_map; end
 
+      # @return [::Symbol] :class or :instance
+      def self_scope
+        scope
+      end
+
       # @return [::Array<String>]
       def generics
         @generics ||= docstring.tags(:generic).map(&:name)
