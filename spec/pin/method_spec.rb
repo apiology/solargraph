@@ -136,11 +136,13 @@ describe Solargraph::Pin::Method do
                                      closure: closure)
     end
 
-    # @param signatures [Array<Solargraph::Pin::Signature>]
+    # @param signatures [Array(Solargraph::Pin::Signature, Solargraph::Pin::Signature)]
     def combined signatures
-      described_class.new(name: 'foo').send(:combine_signatures_by_typed_arity, *signatures)
-                     .map { |sig| [sig.parameters.map { |p| p.return_type.to_s }, sig.return_type.items.map(&:to_s).sort] }
-                     .sort
+      namespace = Solargraph::Pin::Namespace.new(name: 'Foo')
+      first, second = signatures.map { |sig| described_class.new(name: 'foo', closure: namespace, signatures: [sig]) }
+      first.combine_with(second).signatures
+           .map { |sig| [sig.parameters.map { |p| p.return_type.to_s }, sig.return_type.items.map(&:to_s).sort] }
+           .sort
     end
 
     [%w[undefined Integer], %w[Integer undefined], ['Array', 'Array<String>'], %w[Integer String]].each do |first, second|
