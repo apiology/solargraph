@@ -365,10 +365,10 @@ module Solargraph
     # @param scope [Symbol] :instance or :class
     # @return [Array<Solargraph::Pin::InstanceVariable>]
     def get_instance_variable_pins namespace, scope = :instance
-      namespace_pin = store.fqns_pins(namespace).first
-      return [] if namespace_pin.nil?
-
-      self_type = scope == :class ? namespace_pin.full_context : namespace_pin.full_context.reduce_class_type
+      # a namespace no pin defines, such as an unqualified or undefined
+      # Foo in Foo.class_eval, matches binders that name it as written
+      class_type = store.fqns_pins(namespace).first&.full_context || ComplexType.parse("Class<#{namespace}>")
+      self_type = scope == :class ? class_type : class_type.reduce_class_type
       rules = loose_unions ? [] : [:require_all_expected_members]
       store.all_instance_variables.select do |pin|
         self_type.conforms_to?(self, pin.binder, :method_call, rules)

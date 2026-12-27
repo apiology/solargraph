@@ -511,6 +511,25 @@ describe Solargraph::ApiMap do
     expect(api_map.clip_at('test.rb', [13, 10]).infer.to_s).to eq('Symbol')
   end
 
+  it 'reads instance variables in class_eval on a namespace written as no pin names it' do
+    source = Solargraph::Source.load_string(%(
+      module Outer
+        class Foo; end
+        Foo.class_eval do
+          @inner = 'str'
+          @inner
+        end
+      end
+      ExternalThing.class_eval do
+        @external = 'str'
+        @external
+      end
+    ), 'test.rb')
+    api_map = described_class.new.map(source)
+    expect(api_map.clip_at('test.rb', [5, 12]).infer.rooted_tags).to eq('::String')
+    expect(api_map.clip_at('test.rb', [10, 10]).infer.rooted_tags).to eq('::String')
+  end
+
   it 'gets methods from extended modules' do
     source = Solargraph::Source.load_string(%(
       module Mixin
