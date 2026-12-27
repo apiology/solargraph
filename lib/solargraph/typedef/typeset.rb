@@ -3,6 +3,7 @@
 module Solargraph
   module Typedef
     class Typeset < Type
+      # @return [Array<Type>]
       attr_reader :types
 
       # @param types [Array<Typeset, Concrete>]
@@ -65,6 +66,18 @@ module Solargraph
 
       def nullable?
         types.any?(&:nullable?)
+      end
+
+      # Rebuilds this typeset from each member's #qualify_parts. A member
+      # that does not resolve makes the whole type unresolvable, since a
+      # typeset with a missing member is not one.
+      #
+      # @yieldparam name [String]
+      # @yieldreturn [String, nil]
+      # @return [Typeset, nil]
+      def qualify_parts &block
+        parts = types.map { |type| type.qualify_parts(&block) }
+        Typeset.new(parts) unless parts.any?(&:nil?)
       end
 
       # True if this typeset contains both of the literal types, +true+ and

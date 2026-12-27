@@ -6,9 +6,7 @@ module Solargraph
       class InstanceVariable < Base
         # @return [Array<Pin::Base>]
         def resolve
-          api_map.get_instance_variable_pins(receiver.context.namespace, receiver.context.scope).select do |p|
-            p.name == link.word
-          end
+          receiver.context.reachable_instance_variables(api_map, link.word)
         end
       end
     end

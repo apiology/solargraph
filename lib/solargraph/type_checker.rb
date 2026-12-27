@@ -197,13 +197,21 @@ module Solargraph
     # @return [Boolean]
     def resolved_constant? pin
       return true if pin.typify(api_map).defined?
-      constant_pins = api_map.get_constants('', *pin.closure.gates)
-                             .select { |p| p.name == pin.return_type.namespace }
-      return true if constant_pins.find { |p| p.typify(api_map).defined? }
-      # will need to probe when a constant name is assigned to a
-      # class/module (alias)
-      return true if constant_pins.find { |p| p.probe(api_map).defined? }
-      false
+      gates = pin.closure&.gates || ['']
+      constants = api_map.get_constants('', *gates)
+      # each named part must qualify on its own or name a constant
+      # whose value resolves (probe covers a constant assigned a
+      # class/module, i.e. an alias)
+      resolved = pin.return_type.qualify_parts do |name|
+        qualified = api_map.qualify(name, *gates)
+        next qualified if qualified
+
+        constant = constants.find do |p|
+          p.name == name.delete_prefix('::') && (p.typify(api_map).defined? || p.probe(api_map).defined?)
+        end
+        constant&.path
+      end
+      !resolved.nil?
     end
 
     # @param pin [Pin::Base]

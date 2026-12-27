@@ -271,6 +271,27 @@ module Solargraph
     end
     private :duck_type_provides?
 
+    # Rebuilds this union from each member's #qualify_parts. A member
+    # that does not resolve makes the whole type unresolvable, since a
+    # union with a missing member is not one.
+    #
+    # @yieldparam name [String]
+    # @yieldreturn [String, nil]
+    # @return [ComplexType, nil]
+    def qualify_parts &block
+      parts = @items.map { |item| item.qualify_parts(&block) }
+      ComplexType.new(parts) unless parts.any?(&:nil?)
+    end
+
+    # Pooled, like reachable_methods: self is one member at a time.
+    #
+    # @param api_map [ApiMap]
+    # @param name [String, nil]
+    # @return [Array<Pin::InstanceVariable>]
+    def reachable_instance_variables api_map, name = nil
+      @items.flat_map { |item| item.reachable_instance_variables(api_map, name) }.uniq
+    end
+
     # @return [String]
     def rooted_tags
       map(&:rooted_tag).join(', ')

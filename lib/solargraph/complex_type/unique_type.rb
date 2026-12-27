@@ -282,6 +282,28 @@ module Solargraph
         end
       end
 
+      # Yields this type's own name when it names a constant, and
+      # renames it to what the block returns, rooted.
+      #
+      # @yieldparam name [String]
+      # @yieldreturn [String, nil]
+      # @return [ComplexType::UniqueType, nil]
+      def qualify_parts
+        return nil if undefined?
+        return self if names_no_constant?
+
+        fqns = yield rooted_name
+        recreate(new_name: fqns, make_rooted: true) if fqns
+      end
+
+      # @param api_map [ApiMap]
+      # @param name [String, nil]
+      # @return [Array<Pin::InstanceVariable>]
+      def reachable_instance_variables api_map, name = nil
+        ivars = api_map.get_instance_variable_pins(namespace, scope)
+        name ? ivars.select { |ivar| ivar.name == name } : ivars
+      end
+
       def hash
         [self.class, @name, @key_types, @sub_types, @rooted, @all_params, @parameters_type].hash
       end
@@ -572,7 +594,7 @@ module Solargraph
       def qualify api_map, *gates
         transform do |t|
           next t if t.name == GENERIC_TAG_NAME
-          next t if t.duck_type? || t.void? || t.undefined? || t.literal?
+          next t if t.duck_type? || t.nil_type? || t.void? || t.undefined? || t.literal?
           open = t.rooted? ? [''] : gates
           fqns = api_map.qualify(t.non_literal_name, *open)
           if fqns.nil?
@@ -669,6 +691,18 @@ module Solargraph
 
       def equality_fields
         [@name, @all_params, @subtypes, @key_types]
+      end
+
+      private
+
+      # Whether this type's name is known not to be a constant to look
+      # up: self, nil, a literal, void, a generic, a duck type, an RBS
+      # interface, or Boolean.
+      #
+      # @return [Boolean]
+      def names_no_constant?
+        name == 'self' || non_literal_name != name || void? || name == GENERIC_TAG_NAME || duck_type? ||
+          interface? || name == 'Boolean'
       end
     end
   end

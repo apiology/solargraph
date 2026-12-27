@@ -415,6 +415,99 @@ describe Solargraph::ApiMap do
     expect(pins.map(&:name)).to include('@foo')
   end
 
+  context 'with an instance variable assigned where self is a union' do
+    let(:source) do
+      Solargraph::Source.load_string(%(
+        class Foo; end
+        class Bar; end
+        class Runner
+          # @yieldreceiver [Foo, Bar]
+          # @return [void]
+          def self.run; end
+        end
+        Runner.run do
+          @tagged = 1
+        end
+      ), 'test.rb')
+    end
+
+    # @param api_map [Solargraph::ApiMap]
+    # @return [Array<String>]
+    def ivar_names_for_bar api_map
+      api_map.map source
+      # a clip inside the block rebinds its self to Foo, Bar
+      api_map.clip_at('test.rb', [10, 10])
+      api_map.get_instance_variable_pins('Bar').map(&:name)
+    end
+
+    it 'is visible from each member when unions are loose' do
+      expect(ivar_names_for_bar(described_class.new(loose_unions: true))).to include('@tagged')
+    end
+
+    it 'is not visible from one member when unions are strict' do
+      pending 'https://github.com/apiology/solargraph/pull/571'
+      expect(ivar_names_for_bar(described_class.new(loose_unions: false))).not_to include('@tagged')
+    end
+  end
+
+  it 'reads every member instance variable where self is a union' do
+    source = Solargraph::Source.load_string(%(
+      class Foo; end
+      class Bar
+        def init
+          @bar_only = :sym
+        end
+      end
+      class Runner
+        # @yieldreceiver [Foo, Bar]
+        # @return [void]
+        def self.run; end
+      end
+      Runner.run do
+        @bar_only
+      end
+    ), 'test.rb')
+    api_map = described_class.new.map(source)
+    expect(api_map.clip_at('test.rb', [13, 10]).infer.to_s).to eq('Symbol')
+  end
+
+  it 'reads instance variables in class_eval on a namespace written as no pin names it' do
+    source = Solargraph::Source.load_string(%(
+      module Outer
+        class Foo; end
+        Foo.class_eval do
+          @inner = 'str'
+          @inner
+        end
+      end
+      ExternalThing.class_eval do
+        @external = 'str'
+        @external
+      end
+    ), 'test.rb')
+    api_map = described_class.new.map(source)
+    expect(api_map.clip_at('test.rb', [5, 12]).infer.rooted_tags).to eq('::String')
+    expect(api_map.clip_at('test.rb', [10, 10]).infer.rooted_tags).to eq('::String')
+  end
+
+  it 'checks each binder for conformance once' do
+    source = Solargraph::Source.load_string(%(
+      class Foo
+        @a = 1
+      end
+      class Bar
+        @b = 1
+        @c = 2
+      end
+    ), 'test.rb')
+    api_map = described_class.new.map(source)
+    self_type = api_map.get_path_pins('Foo').first.full_context
+    allow(self_type).to receive(:conforms_to?).and_call_original
+    expect(api_map.get_instance_variable_pins('Foo', :class).map(&:name)).to include('@a')
+    expect(self_type).to have_received(:conforms_to?).with(anything, satisfy { |binder| binder.to_s.include?('Bar') },
+                                                           any_args).once
+  end
+
   it 'gets methods from extended modules' do
     source = Solargraph::Source.load_string(%(
       module Mixin
@@ -634,6 +727,24 @@ describe Solargraph::ApiMap do
     ))
     @api_map.map source
     expect(@api_map.super_and_sub?('Foo', 'Bar')).to be(false)
+  end
+
+  it 'sees superclasses and includes added by re-mapping a source' do
+    api_map = described_class.new
+    api_map.map Solargraph::Source.load_string(%(
+      module Mixin; end
+      class Sup; end
+      class Sub; end
+    ), 'test.rb')
+    expect([api_map.super_and_sub?('Sup', 'Sub'), api_map.type_include?('Sub', 'Mixin')]).to eq([false, false])
+    api_map.map Solargraph::Source.load_string(%(
+      module Mixin; end
+      class Sup; end
+      class Sub < Sup
+        include Mixin
+      end
+    ), 'test.rb')
+    expect([api_map.super_and_sub?('Sup', 'Sub'), api_map.type_include?('Sub', 'Mixin')]).to eq([true, true])
   end
 
   it 'adds prepended methods to the ancestor tree' do

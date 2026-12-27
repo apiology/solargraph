@@ -83,5 +83,22 @@ module Solargraph
     # @!method defined?
     #   @abstract
     #   @return [Boolean]
+
+    # @!method qualify_parts(&block)
+    #   @abstract
+    #   The type you call this method on, with each member's constant name
+    #   replaced by the fully qualified name the block gives for it,
+    #   rooted.
+    #
+    #   Members whose name is known not to be a constant (self, nil,
+    #   literals, void, generics, duck types, interfaces, Boolean) are
+    #   kept and not yielded. Type parameters are not visited.
+    #
+    #   @yieldparam name [String] a member's name as written, with a
+    #     leading :: when rooted; it may name no constant at all
+    #   @yieldreturn [String, nil] the fully qualified name, without a
+    #     leading ::, or nil when it does not resolve
+    #   @return [Type, nil] the rebuilt type; nil if the block returns nil
+    #     for any name or any member is undefined
   end
 end
