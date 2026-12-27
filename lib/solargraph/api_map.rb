@@ -519,45 +519,48 @@ module Solargraph
       result
     end
 
-    # Get an array of method pins for a complex type.
+    # Get an array of method pins for a complex type: those a call from
+    # +context+ may use, per #callable_from?.
     #
-    # The type's namespace and the context should be fully qualified. If the
-    # context matches the namespace type or is a subclass of the type,
-    # protected methods are included in the results. If protected methods are
-    # included and internal is true, private methods are also included.
+    # @deprecated Use Type#reachable_methods and select with #callable_from?
+    #   instead; kept for plugins that call it.
     #
     # @example
     #   api_map = Solargraph::ApiMap.new
     #   type = Solargraph::ComplexType.parse('String')
     #   api_map.get_complex_type_methods(type)
     #
-    # @param complex_type [Solargraph::ComplexType] The complex type of the namespace
-    # @param context [String] The context from which the type is referenced
+    # @param complex_type [ComplexType, ComplexType::UniqueType] The complex type of the namespace
+    # @param context [String] The fully qualified namespace from which the
+    #   type is referenced
     # @param internal [Boolean] True to include private methods
     # @return [Array<Solargraph::Pin::Base>]
     def get_complex_type_methods complex_type, context = '', internal = false
-      # This method does not qualify the complex type's namespace because
-      # it can cause conflicts between similar names, e.g., `Foo` vs.
-      # `Other::Foo`. It still takes a context argument to determine whether
-      # protected and private methods are visible.
-      return [] if complex_type.undefined? || complex_type.void?
-      result = Set.new
-      complex_type.each do |type|
-        if type.duck_type?
-          result.add Pin::DuckMethod.new(name: type.to_s[1..], source: :api_map)
-          result.merge get_methods('Object')
-        else
-          unless type.nil? || type.name == 'void'
-            visibility = [:public]
-            if type.namespace == context || super_and_sub?(type.namespace, context)
-              visibility.push :protected
-              visibility.push :private if internal
-            end
-            result.merge get_methods(type.tag, scope: type.scope, visibility: visibility)
-          end
-        end
-      end
-      result.to_a
+      self_type = context.empty? ? ComplexType::ROOT : ComplexType.parse("::#{context}")
+      complex_type.reachable_methods(self).select { |pin| callable_from?(pin, self_type, self_receiver: internal) }
+    end
+
+    # Whether a call made from +context+ may use +pin+, per Ruby's rules:
+    # public always; protected when +context+ is the namespace that
+    # defines the method or has it as an ancestor; private only when the
+    # receiver is self, written or implicit. Needs the ancestry, so it
+    # belongs here rather than on the type.
+    #
+    # @example In `class Sub2 < Sup`, `Sub.new.prot` may call a protected
+    #   Sup#prot, because Sub2 descends from Sup.
+    #
+    # @param pin [Pin::Method]
+    # @param self_type [ComplexType, ComplexType::UniqueType] What self is where the call is made; for a
+    #   union, every member must be allowed
+    # @param self_receiver [Boolean] True when the receiver is self
+    # @return [Boolean]
+    def callable_from? pin, self_type, self_receiver:
+      return true if pin.visibility == :public
+      return self_receiver if pin.visibility == :private
+
+      owner = pin.namespace.empty? ? 'Object' : pin.namespace
+      owner = "Class<#{owner}>" if pin.scope == :class
+      self_type.conforms_to?(self, ComplexType.parse("::#{owner}"), :method_call)
     end
 
     # Get a stack of method pins for a method name in a potentially

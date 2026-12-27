@@ -142,6 +142,23 @@ describe Solargraph::Library do
     expect(paths).to include('Bar')
   end
 
+  it 'gets type definitions for each member of a union' do
+    library = described_class.new
+    src = Solargraph::Source.load_string %(
+      class Bar; end
+      class Baz; end
+      class Foo
+        # @return [Bar, Class<Baz>, nil]
+        def self.bar
+        end
+      end
+      Foo.bar
+    ), 'file.rb', 0
+    library.attach src
+    paths = library.type_definitions_at('file.rb', 8, 13).map(&:path)
+    expect(paths.uniq).to eq(%w[Bar Baz NilClass])
+  end
+
   it 'signifies method arguments' do
     library = described_class.new
     src = Solargraph::Source.load_string %(

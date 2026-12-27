@@ -271,6 +271,38 @@ module Solargraph
     end
     private :duck_type_provides?
 
+    # The methods that might be reachable on a value of this union, of any
+    # visibility.
+    #
+    # Pooled, not intersected: a value is only one member, so what is
+    # certainly callable is what they all provide. Both callers want the
+    # wider set - completion offers candidates, and the macro test asks
+    # whether a pin might belong here.
+    #
+    # @param api_map [ApiMap]
+    # @return [Array<Pin::Method>]
+    def reachable_methods api_map
+      @items.flat_map { |item| item.reachable_methods(api_map) }.uniq
+    end
+
+    # Each member's, in order, duplicates kept.
+    #
+    # @param api_map [ApiMap]
+    # @return [Array<Pin::Base>]
+    def definition_pins api_map
+      @items.flat_map { |item| item.definition_pins(api_map) }
+    end
+
+    # Pooled, like reachable_methods: a value is only one member.
+    #
+    # @param api_map [ApiMap]
+    # @param context [String]
+    # @param gates [Array<String>]
+    # @return [Array<Pin::Constant, Pin::Namespace>]
+    def reachable_constants api_map, context, *gates
+      @items.flat_map { |item| item.reachable_constants(api_map, context, *gates) }.uniq
+    end
+
     # @return [String]
     def rooted_tags
       map(&:rooted_tag).join(', ')

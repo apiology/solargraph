@@ -3,6 +3,7 @@
 module Solargraph
   module Typedef
     class Typeset < Type
+      # @return [Array<Type>]
       attr_reader :types
 
       # @param types [Array<Typeset, Concrete>]
@@ -93,6 +94,35 @@ module Solargraph
 
       def to_s_for_complex_type
         types.map(&:to_s_for_complex_type).join(', ')
+      end
+
+      # The methods that might be reachable on a value of this typeset,
+      # pooled from its members: a union's value is one of them, and an
+      # intersection's value is all of them at once.
+      #
+      # @param api_map [ApiMap]
+      # @return [Array<Pin::Method>]
+      def reachable_methods api_map
+        types.flat_map { |type| type.reachable_methods(api_map) }.uniq
+      end
+
+      # Each member's, in order, duplicates kept.
+      #
+      # @param api_map [ApiMap]
+      # @return [Array<Pin::Base>]
+      def definition_pins api_map
+        types.flat_map { |type| type.definition_pins(api_map) }
+      end
+
+      # The constants that might be reachable on a value of this typeset,
+      # pooled from its members like reachable_methods.
+      #
+      # @param api_map [ApiMap]
+      # @param context [String]
+      # @param gates [Array<String>]
+      # @return [Array<Pin::Constant, Pin::Namespace>]
+      def reachable_constants api_map, context, *gates
+        types.flat_map { |type| type.reachable_constants(api_map, context, *gates) }.uniq
       end
 
       def undefined?

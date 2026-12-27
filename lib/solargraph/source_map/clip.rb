@@ -35,7 +35,7 @@ module Solargraph
 
       # @return [Array<Pin::Base>]
       def types
-        infer.namespaces.map { |namespace| api_map.get_path_pins(namespace) }.flatten
+        infer.definition_pins(api_map)
       end
 
       # @return [Completion]
@@ -212,31 +212,32 @@ module Solargraph
         result = []
         result.concat complete_keyword_parameters
         if cursor.chain.constant? || cursor.start_of_constant?
-          full = cursor.chain.links.first.word
-          type = if cursor.chain.undefined?
-                   cursor.chain.base.infer(api_map, context_pin, locals)
-                 elsif full.include?('::') && cursor.chain.links.length == 1
-                   # @sg-ignore Need to add nil check here
-                   ComplexType.try_parse(full.split('::')[0..-2].join('::'))
-                 elsif cursor.chain.links.length > 1
-                   ComplexType.try_parse(full)
-                 else
-                   ComplexType::UNDEFINED
-                 end
-          if type.undefined?
-            if full.include?('::')
-              result.concat api_map.get_constants(full, *gates)
-            else
-              result.concat api_map.get_constants('', cursor.start_of_constant? ? '' : context_pin.full_context.namespace, *gates) # .select { |pin| pin.name.start_with?(full) }
-            end
-          else
-            type = type.qualify(api_map, *gates)
-            result.concat api_map.get_constants(type.namespace,
+          full = cursor.chain.links.fetch(0).word
+          if cursor.chain.undefined?
+            type = cursor.chain.base.infer(api_map, context_pin, locals)
+            receiver = type.qualify(api_map, *gates) unless type.undefined?
+          elsif full.include?('::') || cursor.chain.links.length > 1
+            # @sg-ignore Need to add nil check here
+            path = cursor.chain.links.length > 1 ? full : full.split('::')[0..-2].join('::')
+            # an unresolvable path names no constants
+            return package_completions(result) unless (namespace = api_map.qualify(path, *gates))
+          end
+          if receiver
+            result.concat receiver.reachable_constants(api_map,
+                                                       cursor.start_of_constant? ? '' : context_pin.full_context.namespace, *gates)
+          elsif namespace
+            result.concat api_map.get_constants(namespace,
                                                 cursor.start_of_constant? ? '' : context_pin.full_context.namespace, *gates)
+          elsif full.include?('::')
+            result.concat api_map.get_constants(full, *gates)
+          else
+            result.concat api_map.get_constants('', cursor.start_of_constant? ? '' : context_pin.full_context.namespace, *gates) # .select { |pin| pin.name.start_with?(full) }
           end
         else
           type = cursor.chain.base.infer(api_map, closure, locals)
-          result.concat api_map.get_complex_type_methods(type, closure.binder.namespace, cursor.chain.links.length == 1)
+          result.concat(type.reachable_methods(api_map).select do |pin|
+            api_map.callable_from?(pin, closure.binder, self_receiver: self_receiver?)
+          end)
           if cursor.chain.links.length == 1
             if cursor.word.start_with?('@@')
               return package_completions(api_map.get_class_variable_pins(context_pin.full_context.namespace))
@@ -249,13 +250,25 @@ module Solargraph
             result.concat locals
             result.concat file_global_methods unless closure.binder.namespace.empty?
             result.concat api_map.get_constants(context_pin.context.namespace, *gates)
-            result.concat api_map.get_methods(closure.binder.namespace, scope: closure.binder.scope,
-                                                                        visibility: %i[public private protected])
+            result.concat closure.binder.reachable_methods(api_map)
             result.concat api_map.get_methods('Kernel')
             result.concat api_map.keyword_pins.to_a
           end
         end
         package_completions(result)
+      end
+
+      # Whether the method being completed is called on self, implicitly
+      # (`foo`) or explicitly (`self.foo`), which is where Ruby allows
+      # private methods.
+      #
+      # @return [Boolean]
+      def self_receiver?
+        links = cursor.chain.links
+        return true if links.length == 1
+
+        receiver = links.first
+        links.length == 2 && receiver.is_a?(Source::Chain::Head) && receiver.word == 'self'
       end
 
       # @return [Array<Pin::Base>]

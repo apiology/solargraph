@@ -84,6 +84,48 @@ module Solargraph
         [self]
       end
 
+      # Every method reachable on a value of this type, of any visibility:
+      # the class methods of Foo for Class[Foo], otherwise the instance
+      # methods of this type.
+      #
+      # @param api_map [ApiMap]
+      # @return [Array<Pin::Method>]
+      def reachable_methods api_map
+        return [] if undefined? || to_s == 'void'
+
+        receiver = class_object_of || self
+        api_map.get_methods(receiver.base.to_s,
+                            scope: receiver.equal?(self) ? :instance : :class,
+                            visibility: %i[public protected private])
+      end
+
+      # Foo's for Class[Foo] and for Foo alike; NilClass's for nil,
+      # Object's for a duck type and Array's for a tuple.
+      #
+      # @param api_map [ApiMap]
+      # @return [Array<Pin::Base>]
+      def definition_pins api_map
+        name = (class_object_of || self).base.to_s
+        name = 'NilClass' if name.casecmp('nil').zero?
+        name = 'Object' if name.start_with?('#')
+        name = 'Array' if name == 'Tuple'
+        api_map.get_path_pins(name)
+      end
+
+      # The constants under this type's namespace: Foo's for Class[Foo]
+      # and for Foo alike.
+      #
+      # @param api_map [ApiMap]
+      # @param context [String]
+      # @param gates [Array<String>]
+      # @return [Array<Pin::Constant, Pin::Namespace>]
+      def reachable_constants api_map, context, *gates
+        return [] if undefined? || to_s == 'void'
+
+        receiver = class_object_of || self
+        api_map.get_constants(receiver.base.to_s, context, *gates)
+      end
+
       def to_s
         "#{base}#{params_to_s}"
       end
@@ -116,6 +158,22 @@ module Solargraph
       UNDEFINED = Concrete.new(Typedef.tokenize('undefined'))
 
       private
+
+      # The type this one is the class object of: Foo for Class[Foo] or
+      # Module[Foo]. A bare Class, or one over several types, names no one
+      # type.
+      #
+      # @return [Concrete, nil]
+      def class_object_of
+        return nil unless class? && params.length == 1
+
+        param = params.first
+        return Concrete.new(param) if param.is_a?(Path)
+        return nil unless param.is_a?(Type)
+
+        members = param.flat_types
+        members.first if members.length == 1
+      end
 
       # @return [String]
       def params_to_s

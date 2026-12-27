@@ -282,6 +282,39 @@ module Solargraph
         end
       end
 
+      # Every method reachable on a value of this type, of any visibility.
+      # A duck type contributes the one method it names, over everything
+      # public on Object; a type with no methods to offer contributes none.
+      #
+      # The namespace is not qualified here, since that can confuse similar
+      # names, e.g., `Foo` vs. `Other::Foo`.
+      #
+      # @param api_map [ApiMap]
+      # @return [Array<Pin::Method>]
+      def reachable_methods api_map
+        if duck_type?
+          return [Pin::DuckMethod.new(name: to_s[1..], source: :api_map)] +
+                 api_map.get_methods('Object')
+        end
+        return [] if undefined? || void?
+
+        api_map.get_methods(namespace == '' ? '' : tag, scope: scope, visibility: %i[public protected private])
+      end
+
+      # @param api_map [ApiMap]
+      # @return [Array<Pin::Base>]
+      def definition_pins api_map
+        api_map.get_path_pins(namespace)
+      end
+
+      # @param api_map [ApiMap]
+      # @param context [String]
+      # @param gates [Array<String>]
+      # @return [Array<Pin::Constant, Pin::Namespace>]
+      def reachable_constants api_map, context, *gates
+        api_map.get_constants(namespace, context, *gates)
+      end
+
       def hash
         [self.class, @name, @key_types, @sub_types, @rooted, @all_params, @parameters_type].hash
       end
