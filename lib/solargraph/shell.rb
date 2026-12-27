@@ -376,6 +376,7 @@ module Solargraph
       end
       references.each do |key, refpin|
         puts "\n# #{key.to_s.capitalize}:\n\n"
+        # @sg-ignore https://github.com/castwide/solargraph/pull/1461
         print_pin(refpin)
       end
     end
