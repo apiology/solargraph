@@ -303,11 +303,20 @@ module Solargraph
     # @yieldreturn [ComplexType]
     # @return [ComplexType]
     def call_return_type method_name, api_map, &return_type_on
-      resolving = @items.reject { |item| item.reachable_method_stack(api_map, method_name).empty? }
-      return ComplexType::UNDEFINED if resolving.empty?
-      return ComplexType::UNDEFINED if !api_map.loose_unions && resolving.length < @items.length
+      # each member yields only if it resolves the method; hold the block
+      # until every member has been asked
+      calls = @items.filter_map do |item|
+        call = nil
+        item.call_return_type(method_name, api_map) do |receiver, method_pin|
+          call = -> { return_type_on.call(receiver, method_pin) }
+          ComplexType::UNDEFINED
+        end
+        call
+      end
+      return ComplexType::UNDEFINED if calls.empty?
+      return ComplexType::UNDEFINED if !api_map.loose_unions && calls.length < @items.length
 
-      results = resolving.map { |item| item.call_return_type(method_name, api_map, &return_type_on) }
+      results = calls.map(&:call)
       return ComplexType::UNDEFINED if results.any?(&:undefined?)
 
       combined = ComplexType.new(results)

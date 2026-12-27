@@ -186,6 +186,13 @@ describe Solargraph::Type do
       result = union(concrete('::String'), concrete('::Integer')).call_return_type('upcase', strict_map) { raise 'yielded' }
       expect(result).to be_undefined
     end
+
+    it 'looks up the method stack of each member once' do
+      type = union(concrete('::String'), concrete('::Integer'))
+      type.types.each { |member| allow(member).to receive(:reachable_method_stack).and_call_original }
+      type.call_return_type('to_s', api_map) { |receiver, _| receiver }
+      expect(type.types).to all(have_received(:reachable_method_stack).once)
+    end
   end
 
   describe '#definition_pins' do

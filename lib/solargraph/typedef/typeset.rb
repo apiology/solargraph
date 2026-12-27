@@ -172,11 +172,20 @@ module Solargraph
       # @yieldreturn [Type]
       # @return [Type]
       def call_return_type method_name, api_map, &return_type_on
-        resolving = types.reject { |type| type.reachable_method_stack(api_map, method_name).empty? }
-        return UNDEFINED if resolving.empty?
-        return UNDEFINED if !api_map.loose_unions && resolving.length < types.length
+        # each member yields only if it resolves the method; hold the block
+        # until every member has been asked
+        calls = types.filter_map do |type|
+          call = nil
+          type.call_return_type(method_name, api_map) do |receiver, method_pin|
+            call = -> { return_type_on.call(receiver, method_pin) }
+            UNDEFINED
+          end
+          call
+        end
+        return UNDEFINED if calls.empty?
+        return UNDEFINED if !api_map.loose_unions && calls.length < types.length
 
-        results = resolving.map { |type| type.call_return_type(method_name, api_map, &return_type_on) }
+        results = calls.map(&:call)
         return UNDEFINED if results.any?(&:undefined?)
 
         Typeset.new(results).order_nil_last
