@@ -533,6 +533,27 @@ module Solargraph
       result
     end
 
+    # Get an array of method pins for a complex type: those a call from
+    # +context+ may use, per #callable_from?.
+    #
+    # @deprecated Use Type#reachable_methods and select with #callable_from?
+    #   instead; kept for plugins that call it.
+    #
+    # @example
+    #   api_map = Solargraph::ApiMap.new
+    #   type = Solargraph::ComplexType.parse('String')
+    #   api_map.get_complex_type_methods(type)
+    #
+    # @param complex_type [Type] The complex type of the namespace
+    # @param context [String] The fully qualified namespace from which the
+    #   type is referenced
+    # @param internal [Boolean] True to include private methods
+    # @return [Array<Solargraph::Pin::Base>]
+    def get_complex_type_methods complex_type, context = '', internal = false
+      self_type = context.empty? ? ComplexType::ROOT : ComplexType.parse("::#{context}")
+      complex_type.reachable_methods(self).select { |pin| callable_from?(pin, self_type, self_receiver: internal) }
+    end
+
     # Whether a call made from +context+ may use +pin+, per Ruby's rules:
     # public always; protected when +context+ is the namespace that
     # defines the method or has it as an ancestor; private only when the

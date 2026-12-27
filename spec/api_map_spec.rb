@@ -162,6 +162,22 @@ describe Solargraph::ApiMap do
     expect(pins.map(&:path)).to include('String#upcase')
   end
 
+  it 'gets the public methods of a complex type through the deprecated get_complex_type_methods' do
+    map = Solargraph::SourceMap.load_string(%(
+      class Foo
+        def pub; end
+        protected
+        def prot; end
+        private
+        def priv; end
+      end
+    ))
+    @api_map.index map.pins
+    paths = @api_map.get_complex_type_methods(Solargraph::ComplexType.parse('Foo')).map(&:path)
+    expect(paths).to include('Foo#pub', 'BasicObject#==')
+    expect(paths).not_to include('Foo#prot', 'Foo#priv')
+  end
+
   it 'checks visibility of complex type methods' do
     map = Solargraph::SourceMap.load_string(%(
       class Foo
