@@ -785,6 +785,24 @@ describe Solargraph::ApiMap do
     expect(@api_map.super_and_sub?('Foo', 'Bar')).to be(false)
   end
 
+  it 'sees superclasses and includes added by re-mapping a source' do
+    api_map = described_class.new
+    api_map.map Solargraph::Source.load_string(%(
+      module Mixin; end
+      class Sup; end
+      class Sub; end
+    ), 'test.rb')
+    expect([api_map.super_and_sub?('Sup', 'Sub'), api_map.type_include?('Sub', 'Mixin')]).to eq([false, false])
+    api_map.map Solargraph::Source.load_string(%(
+      module Mixin; end
+      class Sup; end
+      class Sub < Sup
+        include Mixin
+      end
+    ), 'test.rb')
+    expect([api_map.super_and_sub?('Sup', 'Sub'), api_map.type_include?('Sub', 'Mixin')]).to eq([true, true])
+  end
+
   it 'adds prepended methods to the ancestor tree' do
     source = Solargraph::Source.load_string(%(
       module Prepended

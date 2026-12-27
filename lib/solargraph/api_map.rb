@@ -718,28 +718,10 @@ module Solargraph
     # @param sub [String] The subclass
     # @return [Boolean]
     def super_and_sub? sup, sub
-      sup = ComplexType::UniqueType.try_parse_single(sup)
-      sub = ComplexType::UniqueType.try_parse_single(sub)
-      # @todo If two literals are different values of the same type, it would
-      #   make more sense for super_and_sub? to return true, but there are a
-      #   few callers that currently expect this to be false.
-      # @sg-ignore flow-sensitive typing should be able to handle redefinition
-      return false if sup.literal? && sub.literal? && sup.to_s != sub.to_s
-      # @sg-ignore flow sensitive typing should be able to handle redefinition
-      sup = sup.simplify_literals.to_s
-      # @sg-ignore flow sensitive typing should be able to handle redefinition
-      sub = sub.simplify_literals.to_s
-      return true if sup == sub
-      sc_fqns = sub
-      while (sc = store.get_superclass(sc_fqns))
-        # @sg-ignore flow sensitive typing needs to handle "if foo = bar"
-        sc_new = store.constants.dereference(sc)
-        # Cyclical inheritance is invalid
-        return false if sc_new == sc_fqns
-        sc_fqns = sc_new
-        return true if sc_fqns == sup
-      end
-      false
+      cached = cache.get_super_and_sub(sup, sub)
+      return cached unless cached.nil?
+
+      cache.set_super_and_sub(sup, sub, uncached_super_and_sub?(sup, sub))
     end
 
     # Check if the host class includes the specified module, ignoring
@@ -750,7 +732,10 @@ module Solargraph
     #
     # @return [Boolean]
     def type_include? host_ns, module_ns
-      store.get_includes(host_ns).map { |inc_tag| inc_tag.type.name }.include?(module_ns)
+      cached = cache.get_type_include(host_ns, module_ns)
+      return cached unless cached.nil?
+
+      cache.set_type_include(host_ns, module_ns, uncached_type_include?(host_ns, module_ns))
     end
 
     # @param pins [Enumerable<Pin::Base>]
@@ -835,6 +820,47 @@ module Solargraph
     end
 
     private
+
+    # Check if a class is a superclass of another class, uncached.
+    #
+    # @param sup [String] The superclass
+    # @param sub [String] The subclass
+    # @return [Boolean]
+    def uncached_super_and_sub? sup, sub
+      sup = ComplexType::UniqueType.try_parse_single(sup)
+      sub = ComplexType::UniqueType.try_parse_single(sub)
+      # @todo If two literals are different values of the same type, it would
+      #   make more sense for super_and_sub? to return true, but there are a
+      #   few callers that currently expect this to be false.
+      # @sg-ignore flow-sensitive typing should be able to handle redefinition
+      return false if sup.literal? && sub.literal? && sup.to_s != sub.to_s
+      # @sg-ignore flow sensitive typing should be able to handle redefinition
+      sup = sup.simplify_literals.to_s
+      # @sg-ignore flow sensitive typing should be able to handle redefinition
+      sub = sub.simplify_literals.to_s
+      return true if sup == sub
+      sc_fqns = sub
+      while (sc = store.get_superclass(sc_fqns))
+        # @sg-ignore flow sensitive typing needs to handle "if foo = bar"
+        sc_new = store.constants.dereference(sc)
+        # Cyclical inheritance is invalid
+        return false if sc_new == sc_fqns
+        sc_fqns = sc_new
+        return true if sc_fqns == sup
+      end
+      false
+    end
+
+    # Check if the host class includes the specified module, ignoring
+    # type parameters used, uncached.
+    #
+    # @param host_ns [String] The class namesapce (no type parameters)
+    # @param module_ns [String] The module namespace (no type parameters)
+    #
+    # @return [Boolean]
+    def uncached_type_include? host_ns, module_ns
+      store.get_includes(host_ns).map { |inc_tag| inc_tag.type.name }.include?(module_ns)
+    end
 
     # @param candidates [Array<Pin::BaseVariable>]
     # @param name [String]
