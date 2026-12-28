@@ -728,10 +728,10 @@ module Solargraph
     #
     # @return [Boolean]
     def type_include? host_ns, module_ns
-      cached = cache.get_type_include(host_ns, module_ns)
+      cached = cache.get_type_includes(host_ns, module_ns)
       return cached unless cached.nil?
 
-      cache.set_type_include(host_ns, module_ns, uncached_type_include?(host_ns, module_ns))
+      cache.set_type_includes(host_ns, module_ns, uncached_type_include?(host_ns, module_ns))
     end
 
     # @param pins [Enumerable<Pin::Base>]

@@ -17,7 +17,7 @@ module Solargraph
         # @type [Hash{String => Boolean}]
         @super_and_sub = {}
         # @type [Hash{String => Boolean}]
-        @type_include = {}
+        @type_includes = {}
       end
 
       def to_s
@@ -113,16 +113,16 @@ module Solargraph
       # @param host_ns [String]
       # @param module_ns [String]
       # @return [Boolean, nil]
-      def get_type_include host_ns, module_ns
-        @type_include["#{host_ns}|#{module_ns}"]
+      def get_type_includes host_ns, module_ns
+        @type_includes["#{host_ns}|#{module_ns}"]
       end
 
       # @param host_ns [String]
       # @param module_ns [String]
       # @param value [Boolean]
       # @return [Boolean]
-      def set_type_include host_ns, module_ns, value
-        @type_include["#{host_ns}|#{module_ns}"] = value
+      def set_type_includes host_ns, module_ns, value
+        @type_includes["#{host_ns}|#{module_ns}"] = value
       end
 
       # @return [void]
@@ -141,7 +141,7 @@ module Solargraph
 
       # @return [Array<Object>]
       def all_caches
-        [@methods, @constants, @qualified_namespaces, @receiver_definitions, @clips, @super_and_sub, @type_include]
+        [@methods, @constants, @qualified_namespaces, @receiver_definitions, @clips, @super_and_sub, @type_includes]
       end
     end
   end
