@@ -105,8 +105,8 @@ module Solargraph
         types.flat_map { |type| type.reachable_methods(api_map) }.uniq
       end
 
-      # The definition pins of each type in types, in order, with
-      # duplicates kept.
+      # The definition pins of each type in types, in the order of types,
+      # with duplicates kept.
       #
       # @param api_map [ApiMap]
       # @return [Array<Pin::Base>]

@@ -281,8 +281,8 @@ module Solargraph
       @items.flat_map { |item| item.reachable_methods(api_map) }.uniq
     end
 
-    # The definition pins of each UniqueType in @items, in order, with
-    # duplicates kept.
+    # The definition pins of each UniqueType in @items, in the order of
+    # @items, with duplicates kept.
     #
     # @param api_map [ApiMap]
     # @return [Array<Pin::Base>]
