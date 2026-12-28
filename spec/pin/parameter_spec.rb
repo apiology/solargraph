@@ -267,6 +267,13 @@ describe Solargraph::Pin::Parameter do
     expect(pin.index).to eq(0)
   end
 
+  it 'raises when its closure is not a method or block' do
+    location = Solargraph::Location.new('test.rb', Solargraph::Range.from_to(0, 0, 0, 3))
+    pin = described_class.new(name: 'bar', closure: Solargraph::Pin::Namespace.new(name: 'Foo'), location: location,
+                              source: :spec)
+    expect { pin.closure }.to raise_error(RuntimeError, 'Parameter bar has no method or block')
+  end
+
   it 'detects unnamed @param tag types' do
     smap = Solargraph::SourceMap.load_string(%(
       # @param [String]
