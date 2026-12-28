@@ -551,7 +551,7 @@ module Solargraph
     #
     # @param pin [Pin::Method]
     # @param self_type [ComplexType, ComplexType::UniqueType] What self is where the call is made; for a
-    #   union, any member may call under loose_unions, every member otherwise
+    #   union, any of its UniqueTypes may qualify under loose_unions, all otherwise
     # @param self_receiver [Boolean] True when the receiver is self
     # @return [Boolean]
     def callable_from? pin, self_type, self_receiver:

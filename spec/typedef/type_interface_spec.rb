@@ -41,7 +41,7 @@ describe Solargraph::Type do
       expect(Solargraph::Typedef::Concrete::UNDEFINED.reachable_methods(api_map)).to eq([])
     end
 
-    it 'pools the methods of every member of a union' do
+    it 'pools the methods of every type in a union' do
       pins = union(concrete('::String'), concrete('::Symbol')).reachable_methods(api_map)
       expect(pins.map(&:path)).to include('String#upcase', 'Symbol#to_proc')
     end
@@ -61,7 +61,7 @@ describe Solargraph::Type do
       expect(paths).to eq([['NilClass'], ['Object'], ['Array']])
     end
 
-    it 'keeps the pins of each member of a union, duplicates included' do
+    it 'keeps the pins of each type in a union, duplicates included' do
       type = union(concrete('::String'), concrete('Class', union(concrete('::String'))))
       expect(type.definition_pins(api_map).map(&:path)).to eq(%w[String String])
     end
@@ -82,7 +82,7 @@ describe Solargraph::Type do
       expect(types.map { |type| type.reachable_constants(api_map, '') }).to eq([[], []])
     end
 
-    it 'pools the constants of every member of a union without repeats' do
+    it 'pools the constants of every type in a union without repeats' do
       type = union(concrete('::File'), concrete('Class', union(concrete('::File'))))
       expect(type.reachable_constants(api_map, '')).to eq(concrete('::File').reachable_constants(api_map, ''))
     end

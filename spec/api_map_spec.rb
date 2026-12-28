@@ -397,7 +397,7 @@ describe Solargraph::ApiMap do
     end.not_to raise_error
   end
 
-  it 'allows protected methods when any member of a union self may call them, or every member without loose_unions' do
+  it 'allows protected methods when any type in a union self may call them, or every type without loose_unions' do
     code = %(
       class Foo
         protected

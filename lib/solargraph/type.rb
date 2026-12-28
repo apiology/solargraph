@@ -5,9 +5,6 @@ module Solargraph
   # (Typedef::Concrete) and a union of types (Typedef::Typeset). A new
   # kind subclasses Type and works at every call site written against it.
   #
-  # The types a union joins are its members: Typeset#types, or the
-  # UniqueTypes of a ComplexType.
-  #
   # spec/type_contract_spec.rb checks that each implementation defines
   # every method below.
   #
@@ -90,7 +87,7 @@ module Solargraph
     # @!method reachable_methods(api_map)
     #   @abstract
     #   The methods of any visibility that a value of this type might
-    #   respond to. For a union, the methods of all its members.
+    #   respond to. For a union, the methods of every type in it.
     #
     #   @param api_map [ApiMap]
     #   @return [Array<Pin::Method>] the class methods of Foo for
@@ -102,14 +99,14 @@ module Solargraph
     #   value of this type. Both Foo and Class<Foo> open Foo.
     #
     #   @param api_map [ApiMap]
-    #   @return [Array<Pin::Base>] for a union, the pins of each member in
-    #     the order the union lists them, with duplicates kept
+    #   @return [Array<Pin::Base>] for a union, the pins of each type in
+    #     it, in the order the union lists them, with duplicates kept
 
     # @!method reachable_constants(api_map, context, *gates)
     #   @abstract
     #   The constants reachable as `Foo::NAME`, where Foo is the namespace
     #   of this type. Both Foo and Class<Foo> give the constants of Foo.
-    #   For a union, the constants of all its members.
+    #   For a union, the constants of every type in it.
     #
     #   @param api_map [ApiMap]
     #   @param context [String] The namespace the lookup happens from

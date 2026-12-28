@@ -142,7 +142,7 @@ describe Solargraph::Library do
     expect(paths).to include('Bar')
   end
 
-  it 'gets type definitions for each member of a union' do
+  it 'gets type definitions for each type in a union' do
     library = described_class.new
     src = Solargraph::Source.load_string %(
       class Bar; end
