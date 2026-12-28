@@ -259,9 +259,10 @@ module Solargraph
         package_completions(result)
       end
 
-      # Whether the method being completed is called on self, implicitly
-      # (`foo`) or explicitly (`self.foo`), which is where Ruby allows
-      # private methods.
+      # Whether the call being completed is written with self as its
+      # receiver, implicitly (`foo`) or explicitly (`self.foo`): the only
+      # calls Ruby lets reach private methods. It reads the syntax alone,
+      # so the type of self, union or not, does not affect it.
       #
       # @return [Boolean]
       def self_receiver?

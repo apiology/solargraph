@@ -551,7 +551,7 @@ module Solargraph
     #
     # @param pin [Pin::Method]
     # @param self_type [ComplexType, ComplexType::UniqueType] What self is where the call is made; for a
-    #   union, every member must be allowed
+    #   union, any member may call under loose_unions, every member otherwise
     # @param self_receiver [Boolean] True when the receiver is self
     # @return [Boolean]
     def callable_from? pin, self_type, self_receiver:
@@ -560,7 +560,8 @@ module Solargraph
 
       owner = pin.namespace.empty? ? 'Object' : pin.namespace
       owner = "Class<#{owner}>" if pin.scope == :class
-      self_type.conforms_to?(self, ComplexType.parse("::#{owner}"), :method_call)
+      rules = loose_unions ? [:allow_any_match] : []
+      self_type.conforms_to?(self, ComplexType.parse("::#{owner}"), :method_call, rules)
     end
 
     # Get a stack of method pins for a method name in a potentially

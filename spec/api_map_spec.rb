@@ -397,7 +397,7 @@ describe Solargraph::ApiMap do
     end.not_to raise_error
   end
 
-  it 'allows protected methods only when every member of a union self may call them' do
+  it 'allows protected methods when any member of a union self may call them, or every member without loose_unions' do
     code = %(
       class Foo
         protected
@@ -406,11 +406,15 @@ describe Solargraph::ApiMap do
       class Sub < Foo; end
       class Bar; end
     )
-    @api_map.map Solargraph::Source.load_string(code)
-    pin = @api_map.get_method_stack('Foo', 'prot').first
-    callable = ->(tag) { @api_map.callable_from?(pin, Solargraph::ComplexType.parse(tag), self_receiver: false) }
-    expect(callable.call('Foo, Sub')).to be(true)
-    expect(callable.call('Foo, Bar')).to be(false)
+    strict = described_class.new(loose_unions: false)
+    results = [@api_map, strict].map do |api_map|
+      api_map.map Solargraph::Source.load_string(code)
+      pin = api_map.get_method_stack('Foo', 'prot').first
+      ['Bar', 'Foo, Bar', 'Foo, Sub'].map do |tag|
+        api_map.callable_from?(pin, Solargraph::ComplexType.parse(tag), self_receiver: false)
+      end
+    end
+    expect(results).to eq([[false, true, true], [false, false, true]])
   end
 
   it 'allows protected methods of a module included by a superclass' do
