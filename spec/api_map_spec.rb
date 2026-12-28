@@ -440,17 +440,17 @@ describe Solargraph::ApiMap do
       api_map.get_instance_variable_pins('Bar').map(&:name)
     end
 
-    it 'is visible from each member when unions are loose' do
+    it 'is visible from each type in the union when unions are loose' do
       expect(ivar_names_for_bar(described_class.new(loose_unions: true))).to include('@tagged')
     end
 
-    it 'is not visible from one member when unions are strict' do
+    it 'is not visible from one type in the union when unions are strict' do
       pending 'https://github.com/apiology/solargraph/pull/571'
       expect(ivar_names_for_bar(described_class.new(loose_unions: false))).not_to include('@tagged')
     end
   end
 
-  it 'reads every member instance variable where self is a union' do
+  it 'reads the instance variables of every type in the union where self is a union' do
     source = Solargraph::Source.load_string(%(
       class Foo; end
       class Bar

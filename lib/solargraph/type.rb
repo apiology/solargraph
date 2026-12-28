@@ -84,23 +84,21 @@ module Solargraph
     #   @abstract
     #   @return [Boolean]
 
-    # @!method qualify_parts(&block)
+    # @!method qualify_names(&block)
     #   @abstract
-    #   This type with each member's name replaced, rooted, by the fully
-    #   qualified name the block gives for it. A union (ComplexType,
-    #   Typedef::Typeset) has the types it joins as members; a single type
-    #   (ComplexType::UniqueType, Typedef::Concrete) is its own one member.
-    #   Type parameters are left as written.
+    #   This type with the name of a single type, or of each type in the
+    #   union, replaced, rooted, by the fully qualified name the block
+    #   gives for it. Type parameters are left as written.
     #
-    #   Members whose name is known not to be a constant (self, nil,
+    #   Types whose name is known not to be a constant (self, nil,
     #   literals, void, generics, duck types, interfaces, Boolean) are
     #   kept and not yielded.
     #
-    #   @yieldparam name [String] a member's name as written, with a
+    #   @yieldparam name [String] a type's name as written, with a
     #     leading :: when rooted; it may name no constant at all
     #   @yieldreturn [String, nil] the fully qualified name, without a
     #     leading ::, or nil when it does not resolve
     #   @return [Type, nil] the rebuilt type; nil if the block returns nil
-    #     for any name or any member is undefined
+    #     for any name or any type in it is undefined
   end
 end

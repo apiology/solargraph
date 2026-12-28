@@ -64,13 +64,13 @@ module Solargraph
       end
 
       # Determine the fully qualified tags for a given tag referenced
-      # from the specified open gates, searching each gate until each
-      # member's name resolves. Type parameters are left as written.
+      # from the specified open gates, searching each gate until the name
+      # of each type in the union resolves. Type parameters are left as written.
       #
       # @param tag [String, nil] The type to match
       # @param gates [Array<String>]
-      # @return [String, nil] each member's tag joined by ", ", fully
-      #   qualified without a leading ::; nil if any member does not resolve
+      # @return [String, nil] the tag of each type in the union joined by
+      #   ", ", fully qualified without a leading ::; nil if any does not resolve
       def qualify tag, *gates
         type = ComplexType.try_parse(tag)
         qualify_type(type, *gates)&.tags
@@ -79,13 +79,14 @@ module Solargraph
       # @param type [ComplexType, nil] The type to match
       # @param gates [Array<String>]
       #
-      # @return [ComplexType, nil] A new ComplexType with each member that
-      #   names a constant rooted and fully qualified; nil if any does not resolve
+      # @return [ComplexType, nil] A new ComplexType with each type in the
+      #   union that names a constant rooted and fully qualified; nil if any
+      #   does not resolve
       def qualify_type type, *gates
         return nil if type.nil?
 
         gates.push '' unless gates.include?('')
-        type.qualify_parts do |name|
+        type.qualify_names do |name|
           fqns = resolve(name, *gates)
           next nil unless fqns
 

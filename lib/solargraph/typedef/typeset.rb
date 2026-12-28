@@ -68,16 +68,16 @@ module Solargraph
         types.any?(&:nullable?)
       end
 
-      # Rebuilds this typeset from each member's #qualify_parts. A member
-      # that does not resolve makes the whole type unresolvable, since a
-      # typeset with a missing member is not one.
+      # Rebuilds this union from #qualify_names of every type in the union.
+      # A type that does not resolve makes the whole union unresolvable,
+      # since a union missing one of its types is a different union.
       #
       # @yieldparam name [String]
       # @yieldreturn [String, nil]
       # @return [Typeset, nil]
-      def qualify_parts &block
-        members = types.map { |member| member.qualify_parts(&block) }
-        Typeset.new(members) unless members.any?(&:nil?)
+      def qualify_names &block
+        qualified = types.map { |type| type.qualify_names(&block) }
+        Typeset.new(qualified) unless qualified.any?(&:nil?)
       end
 
       # True if this typeset contains both of the literal types, +true+ and

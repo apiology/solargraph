@@ -282,14 +282,13 @@ module Solargraph
         end
       end
 
-      # This type is its own one member (see Type#qualify_parts): yields
-      # its name when it names a constant, and renames it to what the
-      # block returns, rooted.
+      # Yields this type's own name when it names a constant, and
+      # renames it to what the block returns, rooted.
       #
       # @yieldparam name [String]
       # @yieldreturn [String, nil]
       # @return [ComplexType::UniqueType, nil]
-      def qualify_parts
+      def qualify_names
         return nil if undefined?
         return self if names_no_constant?
 

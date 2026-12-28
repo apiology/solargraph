@@ -321,8 +321,8 @@ module Solargraph
     # @param gates [Array<String>] The fully qualified context in which
     #   the tag was referenced; start from here to resolve the name.
     #   Should not be prefixed with '::'.
-    # @return [String, nil] each member's tag joined by ", ", fully
-    #   qualified without a leading ::; nil if any member does not resolve
+    # @return [String, nil] the tag of each type in the union joined by
+    #   ", ", fully qualified without a leading ::; nil if any does not resolve
     def qualify tag, *gates
       store.constants.qualify(tag, *gates)
     end
@@ -359,8 +359,8 @@ module Solargraph
     # Get an array of instance variable pins visible from code whose self
     # is an instance of +namespace+ (:instance) or the +namespace+ class
     # object (:class): those whose binder admits that self. In strict
-    # union mode (loose_unions off), self must conform to every member
-    # of a binder.
+    # union mode (loose_unions off), self must conform to every type in
+    # a union binder.
     #
     # @param namespace [String] A fully qualified namespace
     # @param scope [Symbol] :instance or :class
