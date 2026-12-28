@@ -84,12 +84,11 @@ module Solargraph
         [self]
       end
 
-      # Qualifies this type's base and params the way ComplexType#qualify
-      # does.
+      # Writes the constant names in this type's base and type parameters
+      # in full from the root namespace.
       #
-      # @param api_map [ApiMap]
-      # @param gates [Array<String>]
-      # @return [Type]
+      # @see Type#qualify
+      # @return [Typeset]
       def qualify api_map, *gates
         to_complex_type.qualify(api_map, *gates).to_typedef_typeset
       end

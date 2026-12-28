@@ -20,7 +20,9 @@ describe Solargraph::ComplexType do
       expect(described_class.parse('Foo', 'Bar').qualify(api_map, 'Outer').rooted_tags).to eq('::Outer::Foo, ::Outer::Bar')
     end
 
-    it 'is undefined when a type in the union does not resolve' do
+    # ComplexType.new turns a union with an undefined type into undefined,
+    # as Steep turns a union with untyped into untyped
+    it 'collapses to undefined when a type in the union does not resolve' do
       expect(described_class.parse('Foo', 'Missing').qualify(api_map, 'Outer')).to be_undefined
     end
 
@@ -37,7 +39,7 @@ describe Solargraph::ComplexType do
       expect(type.rooted_tags).to eq('::Outer::Foo, ::Outer::Bar')
     end
 
-    it 'leaves types that name no constant as they are' do
+    it 'leaves types whose names are not constants as they are' do
       type = constants.qualify_type(described_class.parse('Foo', 'nil', 'self', 'true', '_ToS', 'Boolean', 'void'), 'Outer')
       expect(type.rooted_tags).to eq('::Outer::Foo, nil, self, true, _ToS, Boolean, void')
     end

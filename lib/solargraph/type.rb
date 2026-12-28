@@ -87,17 +87,12 @@ module Solargraph
     # @!method qualify(api_map, *gates)
     #   @abstract
     #   This type with each constant name in it, type parameters included,
-    #   fully qualified from the gates and rooted, following constant
-    #   aliases. ComplexType and ComplexType::UniqueType implement it;
-    #   Concrete and Typeset qualify through ComplexType#qualify and return
-    #   a Typeset.
-    #
-    #   A type in the union whose name does not resolve makes the whole
-    #   type undefined; a type parameter that does not resolve becomes
-    #   undefined.
+    #   written in full from the root namespace, following constant aliases:
+    #   +Foo+ looked up from the gates ['Outer'] becomes +::Outer::Foo+ when
+    #   Outer defines Foo.
     #
     #   @param api_map [ApiMap]
-    #   @param gates [Array<String>]
-    #   @return [Type]
+    #   @param gates [Array<String>] the namespaces to look names up in, innermost first
+    #   @return [Type] undefined if the name of a type in the union does not resolve; a type parameter that does not resolve becomes undefined
   end
 end

@@ -68,12 +68,11 @@ module Solargraph
         types.any?(&:nullable?)
       end
 
-      # Qualifies every type in the union the way ComplexType#qualify
-      # does, so one that does not resolve makes the whole union undefined.
+      # Writes the constant names in every type in the union in full from
+      # the root namespace.
       #
-      # @param api_map [ApiMap]
-      # @param gates [Array<String>]
-      # @return [Type]
+      # @see Type#qualify
+      # @return [Typeset]
       def qualify api_map, *gates
         to_complex_type.qualify(api_map, *gates).to_typedef_typeset
       end
