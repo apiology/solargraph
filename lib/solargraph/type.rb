@@ -89,8 +89,8 @@ module Solargraph
     #   Every definition of +method_name+ reachable on a value of this
     #   type, of any visibility. For a single type, in method lookup order
     #   (prepended modules, the class, included modules, then
-    #   superclasses), because callers want the nearest definition first:
-    #   a call runs it, and a parameter takes the nearest @param tag.
+    #   superclasses): a call runs the first, and callers read later ones
+    #   for a superclass's @param tag or an RBS `| ...` overload's types.
     #
     #   For a union, in no specified order; use #call_return_type for the
     #   definition a call on each type runs.
