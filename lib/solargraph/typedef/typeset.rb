@@ -96,12 +96,11 @@ module Solargraph
         types.map(&:to_s_for_complex_type).join(', ')
       end
 
-      # Every definition of +method_name+ on each type in the union, of any
-      # visibility: each type's definitions in method lookup order (see
-      # Concrete#reachable_method_stack), one type after another in the
-      # union's order. So the result as a whole follows no single lookup
-      # order. Empty when a type in the union does not resolve the method
-      # and ApiMap#loose_unions is off.
+      # Every definition of +method_name+ on any type in #types, of any
+      # visibility, duplicates dropped (see Type#reachable_method_stack).
+      # Each type keeps its lookup order; the order between types is
+      # unspecified. Empty when a type in #types does not resolve the
+      # method and ApiMap#loose_unions is off.
       #
       # @param api_map [ApiMap]
       # @param method_name [String]
