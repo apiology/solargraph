@@ -106,7 +106,7 @@ module Solargraph
       # The type as its tags, so ::Foo and Foo match
       #
       # @return [Array(String, String)]
-      def typed_arity_decl
+      def type_arity_decl
         [arity_decl, return_type.to_s]
       end
 

@@ -534,7 +534,7 @@ module Solargraph
         elsif other_all_undefined && !all_undefined
           signatures
         else
-          combine_signatures_by_typed_arity(*signatures, *other.signatures)
+          combine_signatures_by_type_arity(*signatures, *other.signatures)
         end
       end
 
@@ -549,12 +549,12 @@ module Solargraph
       # @param signature_pins [Array<Pin::Signature>]
       #
       # @return [Array<Pin::Signature>]
-      def combine_signatures_by_typed_arity *signature_pins
+      def combine_signatures_by_type_arity *signature_pins
         # @type [Hash{Array => Pin::Signature}]
-        by_typed_arity = signature_pins.group_by(&:typed_arity).transform_values do |same|
+        by_type_arity = signature_pins.group_by(&:type_arity).transform_values do |same|
           same.reduce { |memo, sig| memo.combine_with(sig) }
         end
-        merged = by_typed_arity.values
+        merged = by_type_arity.values
         # @type [Hash{Pin::Signature => Pin::Signature}]
         targets = {}.compare_by_identity
         merged.each do |general|
@@ -583,7 +583,7 @@ module Solargraph
       # @param general [Pin::Signature]
       def refines? specific, general
         return false if specific.equal?(general) || specific.arity != general.arity
-        return false unless specific.block&.typed_arity == general.block&.typed_arity
+        return false unless specific.block&.type_arity == general.block&.type_arity
 
         # @param theirs [Pin::Parameter]
         # @param idx [Integer]
