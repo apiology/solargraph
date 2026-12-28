@@ -96,9 +96,8 @@ module Solargraph
         types.map(&:to_s_for_complex_type).join(', ')
       end
 
-      # The methods that might be reachable on a value of this typeset,
-      # pooled from its members: a union's value is one of them, and an
-      # intersection's value is all of them at once.
+      # The methods of any visibility that a value of this union might
+      # respond to: those of every member, each listed once.
       #
       # @param api_map [ApiMap]
       # @return [Array<Pin::Method>]
@@ -114,8 +113,7 @@ module Solargraph
         types.flat_map { |type| type.definition_pins(api_map) }
       end
 
-      # The constants that might be reachable on a value of this typeset,
-      # pooled from its members like reachable_methods.
+      # The constants of every member, each listed once.
       #
       # @param api_map [ApiMap]
       # @param context [String]
