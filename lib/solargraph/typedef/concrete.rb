@@ -3,6 +3,8 @@
 module Solargraph
   module Typedef
     class Concrete < Type
+      # base is a Path or Token, or a Concrete or Typeset once #expand
+      # substitutes one, so the methods below read base.to_s, not #name.
       attr_reader :base, :params
 
       # @param base [Path, Token]
@@ -72,7 +74,7 @@ module Solargraph
       #
       # @return [Boolean]
       def void?
-        base.name == 'void'
+        base.to_s == 'void'
       end
 
       # Whether this is a duck type such as #to_s, which names a method
@@ -80,7 +82,7 @@ module Solargraph
       #
       # @return [Boolean]
       def duck_type?
-        base.name.start_with?('#')
+        base.to_s.start_with?('#')
       end
 
       # Whether this is a tuple, which ComplexType#to_typedef_typeset makes
@@ -88,7 +90,7 @@ module Solargraph
       #
       # @return [Boolean]
       def tuple?
-        base.name == 'Tuple'
+        base.to_s == 'Tuple'
       end
 
       def rooted?
@@ -117,7 +119,7 @@ module Solargraph
         return [] if undefined? || void?
 
         receiver = class_object_of || self
-        api_map.get_methods(receiver.base.name,
+        api_map.get_methods(receiver.base.to_s,
                             scope: receiver.equal?(self) ? :instance : :class,
                             visibility: %i[public protected private])
       end
@@ -129,7 +131,7 @@ module Solargraph
       # @return [Array<Pin::Base>]
       def definition_pins api_map
         receiver = class_object_of || self
-        name = receiver.base.name
+        name = receiver.base.to_s
         name = 'NilClass' if receiver.nullable?
         name = 'Object' if receiver.duck_type?
         name = 'Array' if receiver.tuple?
@@ -147,7 +149,7 @@ module Solargraph
         return [] if undefined? || void?
 
         receiver = class_object_of || self
-        api_map.get_constants(receiver.base.name, context, *gates)
+        api_map.get_constants(receiver.base.to_s, context, *gates)
       end
 
       def to_s

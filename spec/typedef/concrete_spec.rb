@@ -39,6 +39,11 @@ describe Solargraph::Typedef::Concrete do
   end
 
   describe '#void?' do
+    it 'answers for a base that #expand replaced with a type' do
+      type = described_class.new('foo', 'Integer').expand('foo' => described_class.new('Array'))
+      expect(type.void?).to be(false)
+    end
+
     it 'is true only for void' do
       expect(%w[void String].map { |name| described_class.new(name).void? }).to eq([true, false])
     end
