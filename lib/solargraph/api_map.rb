@@ -358,9 +358,7 @@ module Solargraph
 
     # Get an array of instance variable pins visible from code whose self
     # is an instance of +namespace+ (:instance) or the +namespace+ class
-    # object (:class): those whose binder admits that self. In strict
-    # union mode (loose_unions off), self must conform to every type in
-    # a union binder.
+    # object (:class): those whose binder admits that self.
     #
     # @param namespace [String] A fully qualified namespace
     # @param scope [Symbol] :instance or :class
@@ -370,14 +368,13 @@ module Solargraph
       # Foo in Foo.class_eval, matches binders that name it as written
       class_type = store.fqns_pins(namespace).first&.full_context || ComplexType.parse("Class<#{namespace}>")
       self_type = scope == :class ? class_type : class_type.reduce_class_type
-      rules = loose_unions ? [] : [:require_all_expected_members]
       # Most instance variables share their class's binder, so each binder
       # is checked once
       admitted = {}
       store.all_instance_variables.select do |pin|
         binder = pin.binder
         admitted.fetch(binder.rooted_tags) do |key|
-          admitted[key] = self_type.conforms_to?(self, binder, :method_call, rules)
+          admitted[key] = self_type.conforms_to?(self, binder, :method_call)
         end
       end
     end
