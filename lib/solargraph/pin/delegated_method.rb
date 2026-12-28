@@ -54,12 +54,28 @@ module Solargraph
         end
       end
 
-      %i[typify realize infer probe].each do |method|
+      %i[realize infer].each do |method|
         # @param api_map [ApiMap]
         define_method(method) do |api_map|
           resolve_method(api_map)
           # @sg-ignore Need to set context correctly in define_method blocks
           @resolved_method ? @resolved_method.send(method, api_map) : super(api_map)
+        end
+      end
+
+      %i[typify probe].each do |method|
+        # @param api_map [ApiMap]
+        define_method(method) do |api_map|
+          resolve_method(api_map)
+          # @sg-ignore Need to set context correctly in define_method blocks
+          return super(api_map) unless @resolved_method
+          return @resolved_method.send(method, api_map) unless @receiver_type
+
+          # a union receiver calls each member's definition
+          # @sg-ignore Need to set context correctly in define_method blocks
+          @receiver_type.call_return_type(@receiver_method_name, api_map) do |_receiver, method_pin|
+            method_pin.send(method, api_map)
+          end
         end
       end
 
@@ -96,6 +112,7 @@ module Solargraph
         # @sg-ignore Need to add nil check here
         return if receiver_type.undefined?
 
+        @receiver_type = receiver_type
         # @sg-ignore Need to add nil check here
         @resolved_method = receiver_type.reachable_method_stack(api_map, @receiver_method_name).first
       end
