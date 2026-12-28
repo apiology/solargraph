@@ -190,25 +190,15 @@ module Solargraph
       result
     end
 
-    # @todo This is not optimal. A better solution would probably be to mix
-    #   namespace alias into types at the ApiMap level.
+    # Whether the declared type of +pin+ resolves from the gates of its
+    # closure, which can succeed where #typify does not.
     #
     # @param pin [Pin::Base]
     # @return [Boolean]
     def resolved_constant? pin
       return true if pin.typify(api_map).defined?
-      gates = pin.closure&.gates || ['']
-      constants = api_map.get_constants('', *gates)
-      # a single type, or each type in the union, must qualify on its own
-      # or name a constant whose value resolves (probe covers a constant
-      # assigned a class/module, i.e. an alias)
-      pin.return_type.items.all? do |type|
-        next false if type.undefined?
 
-        api_map.qualify(type.rooted_name, *gates) || constants.any? do |p|
-          p.name == type.name && (p.typify(api_map).defined? || p.probe(api_map).defined?)
-        end
-      end
+      pin.return_type.qualify(api_map, *(pin.closure&.gates || [''])).defined?
     end
 
     # @param pin [Pin::Base]

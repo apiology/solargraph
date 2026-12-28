@@ -1,39 +1,29 @@
 # frozen_string_literal: true
 
-# TypeChecker#resolved_constant? needs each type in a declared return type
-# to qualify or name a constant whose value resolves.
+# A declared return type resolves only when every type in it does.
 describe Solargraph::TypeChecker do
-  let(:api_map) do
+  # @param return_tag [String]
+  # @return [Array<String>]
+  def problems_for return_tag
     source = Solargraph::Source.load_string(%(
       module Outer
         class Foo; end
         Made = Struct.new(:a)
         class Host
+          # @return [#{return_tag}]
           def m; end
         end
       end
     ), 'test.rb')
-    Solargraph::ApiMap.new.tap { |map| map.map(source) }
-  end
-
-  let(:checker) { described_class.new('test.rb', api_map: api_map, level: :strong) }
-
-  # @param types [Array<String>]
-  # @return [Boolean]
-  def resolved? *types
-    host = api_map.get_path_pins('Outer::Host#m').first
-    pin = Solargraph::Pin::Method.new(name: 'm', closure: host.closure)
-    pin.instance_variable_set(:@return_type, Solargraph::ComplexType.parse(*types))
-    # force the per-type check that runs when the type does not qualify whole
-    allow(pin).to receive(:typify).and_return(Solargraph::ComplexType::UNDEFINED)
-    checker.send(:resolved_constant?, pin)
+    api_map = Solargraph::ApiMap.new.map(source)
+    described_class.new('test.rb', api_map: api_map, level: :strong).problems.map(&:message)
   end
 
   it 'accepts a union whose types qualify or name constants' do
-    expect(resolved?('Foo', 'Made', 'nil')).to be(true)
+    expect(problems_for('Foo, Made, nil')).not_to include(a_string_starting_with('Unresolved return type'))
   end
 
-  it 'rejects a union with a type that names nothing' do
-    expect(resolved?('Foo', 'Missing')).to be(false)
+  it 'rejects a union with a type whose name does not resolve' do
+    expect(problems_for('Foo, Missing')).to include('Unresolved return type Foo, Missing for Outer::Host#m')
   end
 end
