@@ -73,8 +73,8 @@ module Solargraph
       # since a union missing one of its types is a different union.
       #
       # @yieldparam name [String]
-      # @yieldreturn [String, nil]
-      # @return [Typeset, nil]
+      # @yieldreturn [String, nil] the fully qualified name; nil if the name does not resolve to a constant
+      # @return [Typeset, nil] nil if some type in the union is undefined or has a name the block did not resolve
       def qualify_names &block
         qualified = types.map { |type| type.qualify_names(&block) }
         Typeset.new(qualified) unless qualified.any?(&:nil?)

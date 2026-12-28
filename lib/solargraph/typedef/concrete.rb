@@ -88,8 +88,8 @@ module Solargraph
       # and renames the base to what the block returns, rooted.
       #
       # @yieldparam name [String]
-      # @yieldreturn [String, nil]
-      # @return [Concrete, nil]
+      # @yieldreturn [String, nil] the fully qualified name; nil if the name does not resolve to a constant
+      # @return [Concrete, nil] nil if this type is undefined or has a name the block did not resolve
       def qualify_names
         return nil if undefined?
         return self if names_no_constant?

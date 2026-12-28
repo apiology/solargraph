@@ -96,9 +96,7 @@ module Solargraph
     #
     #   @yieldparam name [String] a type's name as written, with a
     #     leading :: when rooted; it may name no constant at all
-    #   @yieldreturn [String, nil] the fully qualified name, without a
-    #     leading ::, or nil when it does not resolve
-    #   @return [Type, nil] the rebuilt type; nil if the block returns nil
-    #     for any name or any type in it is undefined
+    #   @yieldreturn [String, nil] the fully qualified name without a leading ::; nil if the name does not resolve to a constant
+    #   @return [Type, nil] the rebuilt type; nil if this type, or some type in the union, is undefined or has a name the block did not resolve
   end
 end
