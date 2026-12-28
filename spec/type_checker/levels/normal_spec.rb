@@ -946,5 +946,38 @@ describe Solargraph::TypeChecker do
       ))
       expect(checker.problems.map(&:message)).to be_empty
     end
+
+    it 'accepts a delegated call that one receiver type in a union can take' do
+      checker = type_checker(%(
+        class Foo
+          # @param a [Integer]
+          # @return [String]
+          def name a
+            a.to_s
+          end
+        end
+
+        class Bar
+          # @return [String]
+          def name
+            ''
+          end
+        end
+
+        class Holder
+          extend Forwardable
+
+          # @return [Bar, Foo]
+          def thing
+            Bar.new
+          end
+
+          def_delegators :thing, :name
+        end
+
+        Holder.new.name(1)
+      ))
+      expect(checker.problems.map(&:message)).to be_empty
+    end
   end
 end
