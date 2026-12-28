@@ -397,6 +397,29 @@ describe Solargraph::ApiMap do
     end.not_to raise_error
   end
 
+  it 'returns the methods a call may use, by visibility' do
+    code = %(
+      class Foo
+        def pub; end
+        protected
+        def prot; end
+        private
+        def priv; end
+      end
+      class Sub < Foo; end
+      class Bar; end
+    )
+    @api_map.map Solargraph::Source.load_string(code)
+    foo = Solargraph::ComplexType.parse('::Foo')
+    paths = lambda do |self_tag, self_receiver|
+      self_type = Solargraph::ComplexType.parse(self_tag)
+      @api_map.callable_methods(foo, self_type, self_receiver: self_receiver).map(&:path) & %w[Foo#pub Foo#prot Foo#priv]
+    end
+    expect(paths.call('::Bar', false)).to eq(['Foo#pub'])
+    expect(paths.call('::Sub', false)).to contain_exactly('Foo#pub', 'Foo#prot')
+    expect(paths.call('::Foo', true)).to contain_exactly('Foo#pub', 'Foo#prot', 'Foo#priv')
+  end
+
   it 'allows protected methods when any type in a union self may call them, or every type without loose_unions' do
     code = %(
       class Foo

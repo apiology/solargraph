@@ -236,9 +236,7 @@ module Solargraph
           end
         else
           type = cursor.chain.base.infer(api_map, closure, locals)
-          result.concat(type.reachable_methods(api_map).select do |pin|
-            api_map.callable_from?(pin, closure.binder, self_receiver: self_receiver?)
-          end)
+          result.concat api_map.callable_methods(type, closure.binder, self_receiver: self_receiver?)
           if cursor.chain.links.length == 1
             if cursor.word.start_with?('@@')
               return package_completions(api_map.get_class_variable_pins(context_pin.full_context.namespace))
