@@ -86,29 +86,27 @@ module Solargraph
 
     # @!method reachable_methods(api_map)
     #   @abstract
-    #   Every method that might be callable on a value of the type you
-    #   call this method on, of any visibility; for a union, every
-    #   member's methods, pooled.
+    #   The methods of any visibility that a value of this type might
+    #   respond to. For a union, the methods of all its members.
     #
     #   @param api_map [ApiMap]
-    #   @return [Array<Pin::Method>] Foo's class methods for Class<Foo>;
-    #     empty for undefined and void
+    #   @return [Array<Pin::Method>] the class methods of Foo for
+    #     Class<Foo>; none for undefined or void
 
     # @!method definition_pins(api_map)
     #   @abstract
-    #   The pins of the namespace that go-to-type-definition jumps to from
-    #   a value of the type you call this method on: Foo's for Foo and
-    #   Class<Foo> alike.
+    #   The pins of the namespace that go-to-type-definition opens for a
+    #   value of this type. Both Foo and Class<Foo> open Foo.
     #
     #   @param api_map [ApiMap]
-    #   @return [Array<Pin::Base>] for a union, each member's pins in
-    #     order, duplicates kept
+    #   @return [Array<Pin::Base>] for a union, the pins of each member in
+    #     order, with duplicates kept
 
     # @!method reachable_constants(api_map, context, *gates)
     #   @abstract
-    #   Every constant reachable as `Foo::NAME`, where Foo is the
-    #   namespace of the type you call this method on: Foo's constants for
-    #   Foo and Class<Foo> alike; for a union, every member's, pooled.
+    #   The constants reachable as `Foo::NAME`, where Foo is the namespace
+    #   of this type. Both Foo and Class<Foo> give the constants of Foo.
+    #   For a union, the constants of all its members.
     #
     #   @param api_map [ApiMap]
     #   @param context [String] The namespace the lookup happens from
