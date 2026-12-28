@@ -136,7 +136,7 @@ module Solargraph
       # @return [Type]
       def call_return_type method_name, api_map
         # A call dispatches only to the first definition in lookup order
-        pin = Pin::Method.with_overloaded_signatures(reachable_method_stack(api_map, method_name))
+        pin = Pin::Method.with_rbs_overloads(reachable_method_stack(api_map, method_name))
         return Typeset::UNDEFINED if pin.nil?
 
         yield self, pin

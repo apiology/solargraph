@@ -405,13 +405,13 @@ module Solargraph
         m
       end
 
-      # An RBS `def m: (A) -> B | ...` adds overloads to the
-      # declaration of the same method that it reopens rather than
-      # replacing it, so match the call's arguments against both.
+      # The first definition in +stack+, with the method types of every RBS
+      # definition of that method as its signatures when one of them
+      # overloads the existing method with `| ...`; nil for an empty stack.
       #
       # @param stack [::Array<Base>]
       # @return [Base, nil]
-      def self.with_overloaded_signatures stack
+      def self.with_rbs_overloads stack
         pin = stack.first
         return pin unless pin.is_a?(Method) && pin.source == :rbs
 
