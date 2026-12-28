@@ -13,8 +13,6 @@ module Solargraph
         @types = types.flat_map do |type_or_set|
           if type_or_set.is_a?(Typeset)
             type_or_set.types
-          elsif type_or_set.is_a?(Concrete) && type_or_set.base.is_a?(Typeset) && type_or_set.params.empty?
-            type_or_set.base.types
           else
             type_or_set
           end
