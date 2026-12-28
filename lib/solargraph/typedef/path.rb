@@ -3,6 +3,7 @@
 module Solargraph
   module Typedef
     class Path
+      # @return [String]
       attr_reader :name
 
       def initialize name, rooted: false

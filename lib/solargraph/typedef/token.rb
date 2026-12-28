@@ -5,6 +5,7 @@ module Solargraph
     class Token
       RESERVED_NAMES = %w[nil undefined Tuple].freeze
 
+      # @return [String]
       attr_reader :name
 
       # @param name [String]
