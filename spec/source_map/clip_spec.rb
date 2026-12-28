@@ -572,7 +572,7 @@ describe Solargraph::SourceMap::Clip do
     expect(clip.complete.pins.map(&:path)).to eq(['Foo::Bar::Baz'])
   end
 
-  it 'completes constants of Foo::Bar for Foo::Bar.zork:: when zork is undefined' do
+  it 'completes constants of the namespace after an undefined call' do
     orig = Solargraph::Source.load_string(%(
       module Foo
         module Bar
