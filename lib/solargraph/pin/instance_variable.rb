@@ -19,11 +19,14 @@ module Solargraph
 
       # @return [ComplexType]
       def context
-        @context ||= if scope == :class
-                       ComplexType.parse("::Class<#{super.reduce_class_type.rooted_tags}>")
-                     else
-                       super.reduce_class_type
-                     end
+        @context ||= begin
+          result = super
+          if scope == :class
+            ComplexType.parse("::Class<#{result.rooted_namespace}>")
+          else
+            result.reduce_class_type
+          end
+        end
       end
 
       # @param other [InstanceVariable]
