@@ -554,4 +554,32 @@ describe Solargraph::Pin::Parameter do
       expect(clip.infer.rooted_tags).to eq('::A::B::Method')
     end
   end
+
+  it 'takes its type from the nearest definition that documents it' do
+    source = Solargraph::Source.load_string(%(
+      class Sup
+        # @param value [Integer]
+        def foo value; end
+      end
+
+      class Sub < Sup
+        # @param value [String]
+        def foo value
+          value
+        end
+      end
+
+      class Bare < Sup
+        def foo value
+          value
+        end
+      end
+    ), 'test.rb')
+    api_map = Solargraph::ApiMap.new.map(source)
+
+    types = %w[Sub Bare].map do |klass|
+      api_map.get_method_stack(klass, 'foo').first.parameters.first.typify(api_map).to_s
+    end
+    expect(types).to eq(%w[String Integer])
+  end
 end

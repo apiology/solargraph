@@ -38,7 +38,7 @@ describe Solargraph::ComplexType do
   describe '#reachable_method_stack' do
     it 'gathers the pins of every member of a union' do
       type = described_class.parse('::String', '::Symbol')
-      expect(type.reachable_method_stack(api_map, 'upcase').map(&:path)).to eq(['String#upcase', 'Symbol#upcase'])
+      expect(type.reachable_method_stack(api_map, 'upcase').map(&:path)).to contain_exactly('String#upcase', 'Symbol#upcase')
     end
 
     it 'keeps the pins of the members that resolve under loose unions' do

@@ -97,10 +97,9 @@ module Solargraph
       end
 
       # Every definition of +method_name+ on any type in #types, of any
-      # visibility, duplicates dropped (see Type#reachable_method_stack).
-      # Each type keeps its lookup order; the order between types is
-      # unspecified. Empty when a type in #types does not resolve the
-      # method and ApiMap#loose_unions is off.
+      # visibility, duplicates dropped, in no specified order (see
+      # Type#reachable_method_stack). Empty when a type in #types does not
+      # resolve the method and ApiMap#loose_unions is off.
       #
       # @param api_map [ApiMap]
       # @param method_name [String]

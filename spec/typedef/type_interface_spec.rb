@@ -80,7 +80,7 @@ describe Solargraph::Type do
 
     it 'gathers the pins of every member of a union' do
       pins = union(concrete('::String'), concrete('::Symbol')).reachable_method_stack(api_map, 'upcase')
-      expect(pins.map(&:path)).to eq(['String#upcase', 'Symbol#upcase'])
+      expect(pins.map(&:path)).to contain_exactly('String#upcase', 'Symbol#upcase')
     end
 
     it 'keeps the pins of the members that resolve under loose unions' do
