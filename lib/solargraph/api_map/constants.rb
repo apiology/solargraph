@@ -62,13 +62,14 @@ module Solargraph
         cached_collect[flat] || collect_and_cache(flat)
       end
 
-      # Determine a fully qualified namespace for a given tag
-      # referenced from the specified open gates. This method will
-      # search in each gate until it finds a match for the name.
+      # Determine the fully qualified tags for a given tag referenced
+      # from the specified open gates, searching each gate until each
+      # member's name resolves. Type parameters are left as written.
       #
       # @param tag [String, nil] The type to match
       # @param gates [Array<String>]
-      # @return [String, nil] fully qualified tag
+      # @return [String, nil] each member's tag joined by ", ", fully
+      #   qualified without a leading ::; nil if any member does not resolve
       def qualify tag, *gates
         type = ComplexType.try_parse(tag)
         qualify_type(type, *gates)&.tags
