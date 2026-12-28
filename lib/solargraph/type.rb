@@ -99,8 +99,7 @@ module Solargraph
     #   value of this type. Both Foo and Class<Foo> open Foo.
     #
     #   @param api_map [ApiMap]
-    #   @return [Array<Pin::Base>] for a union, the pins of each type in
-    #     it, in the order the union lists them, with duplicates kept
+    #   @return [Array<Pin::Base>] for a union, the pins of every type in it
 
     # @!method reachable_constants(api_map, context, *gates)
     #   @abstract

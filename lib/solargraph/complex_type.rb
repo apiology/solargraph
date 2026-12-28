@@ -278,11 +278,10 @@ module Solargraph
     # @param api_map [ApiMap]
     # @return [Array<Pin::Method>]
     def reachable_methods api_map
-      @items.flat_map { |item| item.reachable_methods(api_map) }.uniq
+      distinct_pins(@items.flat_map { |item| item.reachable_methods(api_map) })
     end
 
-    # The definition pins of each type in the union, in the union's
-    # order, with duplicates kept.
+    # The definition pins of every type in the union.
     #
     # @param api_map [ApiMap]
     # @return [Array<Pin::Base>]
@@ -297,8 +296,19 @@ module Solargraph
     # @param gates [Array<String>]
     # @return [Array<Pin::Constant, Pin::Namespace>]
     def reachable_constants api_map, context, *gates
-      @items.flat_map { |item| item.reachable_constants(api_map, context, *gates) }.uniq
+      distinct_pins(@items.flat_map { |item| item.reachable_constants(api_map, context, *gates) })
     end
+
+    # Pins define no eql? or hash, so pins from different types in the
+    # union are told apart by path, location and return type.
+    #
+    # @generic T
+    # @param pins [Array<generic<T>>]
+    # @return [Array<generic<T>>]
+    def distinct_pins pins
+      pins.uniq { |pin| [pin.path, pin.location, pin.return_type.rooted_tags] }
+    end
+    private :distinct_pins
 
     # @return [String]
     def rooted_tags

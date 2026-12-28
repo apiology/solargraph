@@ -45,6 +45,13 @@ describe Solargraph::Type do
       pins = union(concrete('::String'), concrete('::Symbol')).reachable_methods(api_map)
       expect(pins.map(&:path)).to include('String#upcase', 'Symbol#to_proc')
     end
+
+    # The String and Symbol lookups return distinct but equal Kernel#=== pins
+    it 'lists a method that several types in a union share once' do
+      types = [union(concrete('::String'), concrete('::Symbol')), Solargraph::ComplexType.parse('String, Symbol')]
+      counts = types.map { |type| type.reachable_methods(api_map).count { |pin| pin.path == 'Kernel#===' } }
+      expect(counts).to eq([1, 1])
+    end
   end
 
   describe '#definition_pins' do
@@ -61,9 +68,9 @@ describe Solargraph::Type do
       expect(paths).to eq([['NilClass'], ['Object'], ['Array']])
     end
 
-    it 'keeps the pins of each type in a union, duplicates included' do
-      type = union(concrete('::String'), concrete('Class', union(concrete('::String'))))
-      expect(type.definition_pins(api_map).map(&:path)).to eq(%w[String String])
+    it 'answers with the pins of every type in a union' do
+      type = union(concrete('::String'), concrete('Class', union(concrete('::Symbol'))))
+      expect(type.definition_pins(api_map).map(&:path)).to contain_exactly('String', 'Symbol')
     end
   end
 
