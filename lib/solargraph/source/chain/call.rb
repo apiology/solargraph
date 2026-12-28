@@ -57,7 +57,7 @@ module Solargraph
             ComplexType::UNDEFINED
           end
           # Dedup on rooted_tags rather than #tag, which reports only the
-          # first member and so collapses two distinct unions.
+          # first type in a union and so collapses two distinct unions.
           resolved.uniq { |pin| [pin.path, pin.return_type.rooted_tags] }
         end
 

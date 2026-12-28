@@ -112,7 +112,8 @@ module Solargraph
       end
 
       # What a call to the delegated method returns, or nil when it does not
-      # resolve; a union receiver calls each member's definition.
+      # resolve; a union receiver calls the definition on each type in the
+      # union.
       #
       # @param api_map [ApiMap]
       # @param probe_undeclared [Boolean] probe definitions that declare no type
