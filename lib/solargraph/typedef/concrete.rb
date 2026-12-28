@@ -72,7 +72,7 @@ module Solargraph
       #
       # @return [Boolean]
       def void?
-        base.to_s == 'void'
+        base.name == 'void'
       end
 
       # Whether this is a duck type such as #to_s, which names a method
@@ -80,7 +80,7 @@ module Solargraph
       #
       # @return [Boolean]
       def duck_type?
-        base.to_s.start_with?('#')
+        base.name.start_with?('#')
       end
 
       # Whether this is a tuple, which ComplexType#to_typedef_typeset makes
@@ -88,7 +88,7 @@ module Solargraph
       #
       # @return [Boolean]
       def tuple?
-        base.to_s == 'Tuple'
+        base.name == 'Tuple'
       end
 
       def rooted?
@@ -117,7 +117,7 @@ module Solargraph
         return [] if undefined? || void?
 
         receiver = class_object_of || self
-        api_map.get_methods(receiver.base.to_s,
+        api_map.get_methods(receiver.base.name,
                             scope: receiver.equal?(self) ? :instance : :class,
                             visibility: %i[public protected private])
       end
@@ -129,7 +129,7 @@ module Solargraph
       # @return [Array<Pin::Base>]
       def definition_pins api_map
         receiver = class_object_of || self
-        name = receiver.base.to_s
+        name = receiver.base.name
         name = 'NilClass' if receiver.nullable?
         name = 'Object' if receiver.duck_type?
         name = 'Array' if receiver.tuple?
@@ -147,7 +147,7 @@ module Solargraph
         return [] if undefined? || void?
 
         receiver = class_object_of || self
-        api_map.get_constants(receiver.base.to_s, context, *gates)
+        api_map.get_constants(receiver.base.name, context, *gates)
       end
 
       def to_s
