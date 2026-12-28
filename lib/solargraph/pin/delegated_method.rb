@@ -63,22 +63,14 @@ module Solargraph
         end
       end
 
-      %i[typify probe].each do |method|
-        # @param api_map [ApiMap]
-        define_method(method) do |api_map|
-          resolve_method(api_map)
-          # @sg-ignore https://github.com/castwide/solargraph/pull/1423
-          return super(api_map) unless @resolved_method
-          return @resolved_method.send(method, api_map) unless @receiver_type
+      # @param api_map [ApiMap]
+      def typify api_map
+        delegated_type(api_map, probe_undeclared: false) || super
+      end
 
-          # a union receiver calls each member's definition; probe probes
-          # only the members whose definition declares no type
-          # @sg-ignore Need to set context correctly in define_method blocks
-          @receiver_type.call_return_type(@receiver_method_name, api_map) do |_receiver, method_pin|
-            type = method_pin.typify(api_map)
-            method == :probe && type.undefined? ? method_pin.probe(api_map) : type
-          end
-        end
+      # @param api_map [ApiMap]
+      def probe api_map
+        delegated_type(api_map, probe_undeclared: true) || super
       end
 
       # @param api_map [ApiMap]
@@ -117,6 +109,37 @@ module Solargraph
         @receiver_type = receiver_type
         # @sg-ignore Need to add nil check here
         @resolved_method = receiver_type.reachable_method_stack(api_map, @receiver_method_name).first
+      end
+
+      # What a call to the delegated method returns, or nil when it does not
+      # resolve; a union receiver calls each member's definition.
+      #
+      # @param api_map [ApiMap]
+      # @param probe_undeclared [Boolean] probe definitions that declare no type
+      # @return [ComplexType, ComplexType::UniqueType, nil]
+      def delegated_type api_map, probe_undeclared:
+        resolve_method(api_map)
+        resolved = @resolved_method
+        return unless resolved
+
+        receiver_type = @receiver_type
+        name = @receiver_method_name
+        return definition_type(resolved, api_map, probe_undeclared: probe_undeclared) unless receiver_type && name
+
+        # @sg-ignore https://github.com/apiology/solargraph/pull/280
+        #   https://github.com/apiology/solargraph/pull/573
+        receiver_type.call_return_type(name, api_map) do |_receiver, method_pin|
+          definition_type(method_pin, api_map, probe_undeclared: probe_undeclared)
+        end
+      end
+
+      # @param method_pin [Pin::Method]
+      # @param api_map [ApiMap]
+      # @param probe_undeclared [Boolean]
+      # @return [ComplexType, ComplexType::UniqueType]
+      def definition_type method_pin, api_map, probe_undeclared:
+        type = method_pin.typify(api_map)
+        probe_undeclared && type.undefined? ? method_pin.probe(api_map) : type
       end
 
       # helper to print a source chain as code, probably not 100% correct.
