@@ -87,8 +87,8 @@ module Solargraph
     # @!method reachable_method_stack(api_map, method_name)
     #   @abstract
     #   Every definition of +method_name+ reachable on a value of the type
-    #   you call this method on, of any visibility, highest precedence
-    #   first.
+    #   you call this method on, of any visibility, in method lookup order
+    #   (prepended modules, the class, included modules, then superclasses).
     #
     #   @param api_map [ApiMap]
     #   @param method_name [String]

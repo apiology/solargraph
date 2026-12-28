@@ -97,8 +97,8 @@ module Solargraph
       end
 
       # The method stacks for +method_name+ of each member, concatenated,
-      # so precedence orders each member's run; empty when a member does
-      # not resolve it and ApiMap#loose_unions is off.
+      # each in method lookup order; empty when a member does not resolve
+      # it and ApiMap#loose_unions is off.
       #
       # @param api_map [ApiMap]
       # @param method_name [String]

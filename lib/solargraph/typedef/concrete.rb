@@ -109,7 +109,8 @@ module Solargraph
       end
 
       # Every definition of +method_name+ on this type, of any visibility,
-      # highest precedence first; empty when the method does not resolve.
+      # in method lookup order (prepended modules, the class, included
+      # modules, then superclasses); empty when the method does not resolve.
       #
       # @param api_map [ApiMap]
       # @param method_name [String]
@@ -131,7 +132,7 @@ module Solargraph
       # @yieldreturn [Type]
       # @return [Type]
       def call_return_type method_name, api_map
-        # A call dispatches to the highest-precedence definition only
+        # A call dispatches only to the first definition in lookup order
         pin = Pin::Method.with_overloaded_signatures(reachable_method_stack(api_map, method_name))
         return Typeset::UNDEFINED if pin.nil?
 

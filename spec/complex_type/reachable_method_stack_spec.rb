@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 # #reachable_method_stack answers with every pin implementing a method,
-# highest precedence first, or none when a named type does not provide it.
+# in method lookup order, or none when a named type does not provide it.
 describe Solargraph::ComplexType do
   let(:api_map) { Solargraph::ApiMap.new }
 
@@ -11,7 +11,7 @@ describe Solargraph::ComplexType do
       expect(type.reachable_method_stack(api_map, 'upcase').map(&:path)).to eq(['String#upcase'])
     end
 
-    it 'answers with every definition, highest precedence first' do
+    it 'answers with every definition in method lookup order' do
       api_map.map Solargraph::Source.load_string(%(
         class Sup
           def foo; end

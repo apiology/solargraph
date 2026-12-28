@@ -19,7 +19,7 @@ describe Solargraph::ComplexType do
       expect([yielded, result.rooted_tags]).to eq([[['::String', 'String#upcase']], '::Symbol'])
     end
 
-    it 'yields only the highest-precedence definition' do
+    it 'yields only the first definition in lookup order' do
       api_map.map Solargraph::Source.load_string(%(
         class Sup
           def foo; end

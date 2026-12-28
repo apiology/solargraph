@@ -266,9 +266,8 @@ module Solargraph
     private :duck_type_provides?
 
     # The method stacks for +method_name+ of each alternative of this
-    # union, concatenated, so precedence orders each alternative's run;
-    # empty when a member does not resolve it and ApiMap#loose_unions is
-    # off.
+    # union, concatenated, each in method lookup order; empty when a
+    # member does not resolve it and ApiMap#loose_unions is off.
     #
     # @param api_map [ApiMap]
     # @param method_name [String]
