@@ -166,9 +166,6 @@ module Solargraph
         @non_literal_name ||= determine_non_literal_name
       end
 
-      # Yields this type and +other+ to the block once and returns what it
-      # gives.
-      #
       # @see Type#combine_via
       # @param other [ComplexType, ComplexType::UniqueType]
       # @yieldparam mine [self]
@@ -186,8 +183,6 @@ module Solargraph
         self
       end
 
-      # Returns this type unchanged: a single type has nothing to reorder.
-      #
       # @see Type#order_nil_last
       # @return [self]
       def order_nil_last

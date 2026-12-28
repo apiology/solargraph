@@ -423,9 +423,6 @@ module Solargraph
       !undefined?
     end
 
-    # Pairs @items with +other+'s, yields each pair to the block and
-    # returns the union of its results.
-    #
     # @see Type#combine_via
     # @param other [ComplexType, ComplexType::UniqueType]
     # @yieldparam mine [ComplexType, ComplexType::UniqueType]
@@ -446,9 +443,6 @@ module Solargraph
       ComplexType.new(new_items)
     end
 
-    # This union with nil moved to the end of @items, the others kept in
-    # order.
-    #
     # @see Type#order_nil_last
     # @return [ComplexType]
     def order_nil_last
