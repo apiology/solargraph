@@ -84,8 +84,9 @@ module Solargraph
         [self]
       end
 
-      # Yields the name of this type's base when it names a constant,
-      # and renames the base to what the block returns, rooted.
+      # This type is its own one member (see Type#qualify_parts): yields
+      # its base's name when it names a constant, and renames the base to
+      # what the block returns, rooted.
       #
       # @yieldparam name [String]
       # @yieldreturn [String, nil]

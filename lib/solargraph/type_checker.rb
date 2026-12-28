@@ -199,7 +199,7 @@ module Solargraph
       return true if pin.typify(api_map).defined?
       gates = pin.closure&.gates || ['']
       constants = api_map.get_constants('', *gates)
-      # each named part must qualify on its own or name a constant
+      # each member's name must qualify on its own or name a constant
       # whose value resolves (probe covers a constant assigned a
       # class/module, i.e. an alias)
       resolved = pin.return_type.qualify_parts do |name|
