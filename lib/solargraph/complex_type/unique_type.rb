@@ -166,7 +166,9 @@ module Solargraph
         @non_literal_name ||= determine_non_literal_name
       end
 
-      # A lone type has one member, so there is one pair to make.
+      # Merges this type with +other+, the block giving the merged type
+      # (see Type#combine_via). A UniqueType is a single type, so the block
+      # runs once, on this type and +other+ whole.
       #
       # @param other [ComplexType, ComplexType::UniqueType]
       # @yieldparam mine [self]
@@ -184,7 +186,8 @@ module Solargraph
         self
       end
 
-      # A lone type has no members to reorder.
+      # This type with nil moved to the end (see Type#order_nil_last). A
+      # UniqueType is a single type, so there is nothing to move.
       #
       # @return [self]
       def order_nil_last

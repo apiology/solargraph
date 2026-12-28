@@ -96,9 +96,9 @@ module Solargraph
         types.map(&:to_s_for_complex_type).join(', ')
       end
 
-      # The method stacks for +method_name+ of each member, concatenated,
-      # each in method lookup order; empty when a member does not resolve
-      # it and ApiMap#loose_unions is off.
+      # The method stacks for +method_name+ of each of #types, concatenated,
+      # each in method lookup order; empty when one of #types does not
+      # resolve it and ApiMap#loose_unions is off.
       #
       # @param api_map [ApiMap]
       # @param method_name [String]
@@ -111,10 +111,10 @@ module Solargraph
         stacks.flatten.uniq { |pin| [pin.path, pin.return_type.rooted_tags] }
       end
 
-      # The union of what a call to +method_name+ returns on each member that
-      # resolves it; undefined if the call is undefined on any of them.
-      # Undefined, without yielding, when no member resolves +method_name+, or
-      # when one does not and ApiMap#loose_unions is off.
+      # The union of what a call to +method_name+ returns on each of #types
+      # that resolves it; undefined if the call is undefined on any of them.
+      # Undefined, without yielding, when none of #types resolves
+      # +method_name+, or when one does not and ApiMap#loose_unions is off.
       #
       # @param method_name [String]
       # @param api_map [ApiMap]
@@ -123,8 +123,8 @@ module Solargraph
       # @yieldreturn [Type]
       # @return [Type]
       def call_return_type method_name, api_map, &return_type_on
-        # each member yields only if it resolves the method; hold the block
-        # until every member has been asked
+        # each of #types yields only if it resolves the method; hold the
+        # block until every one has been asked
         calls = types.filter_map do |type|
           call = nil
           type.call_return_type(method_name, api_map) do |receiver, method_pin|
@@ -142,8 +142,9 @@ module Solargraph
         Typeset.new(results).order_nil_last
       end
 
-      # Pairs this typeset up with another type member by member, yields
-      # each pair, and reassembles the results into one typeset.
+      # Merges this type with +other+, the block merging each pair
+      # (see Type#combine_via): pairs #types with +other+'s and returns the
+      # block's results as one Typeset.
       #
       # @param other [Type]
       # @yieldparam mine [Type]
@@ -158,8 +159,8 @@ module Solargraph
         Typeset.new(Pairing.combine_members(types, theirs, gather, key, &))
       end
 
-      # Moves nil members to the end by convention; the other members keep
-      # their order.
+      # This type with nil moved to the end of #types, the others kept in
+      # order (see Type#order_nil_last).
       #
       # @return [Typeset]
       def order_nil_last

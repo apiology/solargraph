@@ -265,9 +265,9 @@ module Solargraph
     end
     private :duck_type_provides?
 
-    # The method stacks for +method_name+ of each alternative of this
-    # union, concatenated, each in method lookup order; empty when a
-    # member does not resolve it and ApiMap#loose_unions is off.
+    # The method stacks for +method_name+ of each of @items, concatenated,
+    # each in method lookup order; empty when one of @items does not
+    # resolve it and ApiMap#loose_unions is off.
     #
     # @param api_map [ApiMap]
     # @param method_name [String]
@@ -282,10 +282,10 @@ module Solargraph
       stacks.flatten.uniq { |p| [p.path, p.return_type.rooted_tags] }
     end
 
-    # The union of what a call to +method_name+ returns on each alternative that
-    # resolves it; undefined if the call is undefined on any of them.
-    # Undefined, without yielding, when no member resolves +method_name+, or
-    # when one does not and ApiMap#loose_unions is off.
+    # The union of what a call to +method_name+ returns on each of @items
+    # that resolves it; undefined if the call is undefined on any of them.
+    # Undefined, without yielding, when none of @items resolves
+    # +method_name+, or when one does not and ApiMap#loose_unions is off.
     #
     # @param method_name [String]
     # @param api_map [ApiMap]
@@ -294,8 +294,8 @@ module Solargraph
     # @yieldreturn [ComplexType]
     # @return [ComplexType]
     def call_return_type method_name, api_map, &return_type_on
-      # each member yields only if it resolves the method; hold the block
-      # until every member has been asked
+      # each of @items yields only if it resolves the method; hold the
+      # block until every one has been asked
       calls = @items.filter_map do |item|
         call = nil
         item.call_return_type(method_name, api_map) do |receiver, method_pin|
@@ -315,7 +315,9 @@ module Solargraph
       results.length > 1 ? combined.order_nil_last : combined
     end
 
-    # Each member destructures on its own.
+    # What the variable at +position+ gets when a value of this type is
+    # destructured, as in `a, b = value`: the union of what each of @items
+    # destructures to.
     #
     # @param api_map [ApiMap]
     # @param position [Integer]
@@ -388,40 +390,41 @@ module Solargraph
       @items.any?(&:nil_type?)
     end
 
-    # Only a union of nothing but nil is the nil type; one that merely
-    # allows nil is #nullable?.
+    # Whether every value of this type is nil: true when each of @items
+    # is nil. A type that merely allows nil is #nullable?.
     #
     # @return [Boolean]
     def nil_type?
       !@items.empty? && @items.all?(&:nil_type?)
     end
 
-    # A value of the union may be the void member, so one void member
-    # leaves the whole union with nothing usable to say.
+    # Whether this type is void: true when any of @items is void, since a
+    # value of the union may then be void.
     #
     # @return [Boolean]
     def void?
       @items.any?(&:void?)
     end
 
-    # A value of the union may be the member we failed to resolve, so one
-    # undefined member makes the whole union undefined.
+    # Whether this type failed to resolve: true when any of @items is
+    # undefined, since a value of the union may be the one that failed.
     #
     # @return [Boolean]
     def undefined?
       @items.any?(&:undefined?)
     end
 
-    # The empty union is the bottom type, which is determined, so it is
-    # defined.
+    # Whether this type resolved, the opposite of #undefined?. An empty
+    # union is the bottom type, which is resolved, so it is defined.
     #
     # @return [Boolean]
     def defined?
       !undefined?
     end
 
-    # Pairs this union up with another type member by member, yields
-    # each pair, and reassembles the results into one union.
+    # Merges this type with +other+, the block merging each pair
+    # (see Type#combine_via): pairs @items with +other+'s and unions the
+    # block's results.
     #
     # @param other [ComplexType, ComplexType::UniqueType]
     # @yieldparam mine [ComplexType, ComplexType::UniqueType]
@@ -442,9 +445,10 @@ module Solargraph
       ComplexType.new(new_items)
     end
 
-    # Moves nil members to the end by convention. A union describes the
-    # same type in any order, so this changes only rendering and
-    # first-member delegation; the other members keep their order.
+    # This type with nil moved to the end of @items, the others kept in
+    # order (see Type#order_nil_last). A union describes the same type in
+    # any order, so this changes only rendering and which of @items
+    # ComplexType delegates to.
     #
     # @return [ComplexType]
     def order_nil_last
