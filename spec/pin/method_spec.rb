@@ -138,7 +138,7 @@ describe Solargraph::Pin::Method do
 
     # @param signatures [Array<Solargraph::Pin::Signature>]
     def combined signatures
-      described_class.new(name: 'foo').send(:combine_signatures_by_typed_arity, *signatures)
+      described_class.new(name: 'foo').send(:combine_signatures_by_type_arity, *signatures)
                      .map { |sig| [sig.parameters.map { |p| p.return_type.to_s }, sig.return_type.items.map(&:to_s).sort] }
                      .sort
     end

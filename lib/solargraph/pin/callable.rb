@@ -119,8 +119,8 @@ module Solargraph
       #   return types.
       #
       # @return [Array<Array, nil>]
-      def typed_arity
-        [generics, blockless_parameters.map(&:typed_arity_decl), block&.typed_arity]
+      def type_arity
+        [generics, blockless_parameters.map(&:type_arity_decl), block&.type_arity]
       end
 
       # @param generics_to_resolve [Enumerable<String>]
