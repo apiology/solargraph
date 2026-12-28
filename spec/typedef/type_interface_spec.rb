@@ -23,9 +23,9 @@ describe Solargraph::Type do
       end
     end
 
-    it 'qualifies the base and params of a concrete type, rooted' do
+    it 'qualifies the base and params of a concrete type, rooted, as a Typeset' do
       result = concrete('Array', concrete('Foo')).qualify(api_map, 'Outer')
-      expect(result.to_s_for_complex_type).to eq('::Array<::Outer::Foo>')
+      expect([result.class, result.to_s_for_complex_type]).to eq([Solargraph::Typedef::Typeset, '::Array<::Outer::Foo>'])
     end
 
     it 'qualifies every type in a union' do

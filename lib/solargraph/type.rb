@@ -88,8 +88,9 @@ module Solargraph
     #   @abstract
     #   This type with each constant name in it, type parameters included,
     #   fully qualified from the gates and rooted, following constant
-    #   aliases. Concrete qualifies its base and params, Typeset every type
-    #   in the union; ComplexType and ComplexType::UniqueType do the same.
+    #   aliases. ComplexType and ComplexType::UniqueType implement it;
+    #   Concrete and Typeset qualify through ComplexType#qualify and return
+    #   a Typeset.
     #
     #   A type in the union whose name does not resolve makes the whole
     #   type undefined; a type parameter that does not resolve becomes
