@@ -97,30 +97,32 @@ module Solargraph
       end
 
       # The methods of any visibility that a value of this union might
-      # respond to: those of every type in the union, each listed once.
+      # respond to: those of every type in the union. A pin several types
+      # share may repeat; callers dedupe as they need.
       #
       # @param api_map [ApiMap]
       # @return [Array<Pin::Method>]
       def reachable_methods api_map
-        distinct_pins(types.flat_map { |type| type.reachable_methods(api_map) })
+        types.flat_map { |type| type.reachable_methods(api_map) }
       end
 
       # The definition pins of every type in the union.
       #
       # @param api_map [ApiMap]
-      # @return [Array<Pin::Base>]
+      # @return [Set<Pin::Base>]
       def definition_pins api_map
-        types.flat_map { |type| type.definition_pins(api_map) }
+        Set.new(types.flat_map { |type| type.definition_pins(api_map).to_a })
       end
 
-      # The constants of every type in the union, each listed once.
+      # The constants of every type in the union; one several types share
+      # may repeat.
       #
       # @param api_map [ApiMap]
       # @param context [String]
       # @param gates [Array<String>]
       # @return [Array<Pin::Constant, Pin::Namespace>]
       def reachable_constants api_map, context, *gates
-        distinct_pins(types.flat_map { |type| type.reachable_constants(api_map, context, *gates) })
+        types.flat_map { |type| type.reachable_constants(api_map, context, *gates) }
       end
 
       def undefined?
@@ -132,16 +134,6 @@ module Solargraph
       end
 
       private
-
-      # Pins define no eql? or hash, so pins from different types in the
-      # union are told apart by path, location and return type.
-      #
-      # @generic T
-      # @param pins [Array<generic<T>>]
-      # @return [Array<generic<T>>]
-      def distinct_pins pins
-        pins.uniq { |pin| [pin.path, pin.location, pin.return_type.rooted_tags] }
-      end
 
       def reduce!
         types.uniq!(&:to_s)

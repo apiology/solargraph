@@ -128,14 +128,14 @@ module Solargraph
       # Object's for a duck type and Array's for a tuple.
       #
       # @param api_map [ApiMap]
-      # @return [Array<Pin::Base>]
+      # @return [Set<Pin::Base>]
       def definition_pins api_map
         receiver = class_object_of || self
         name = receiver.base.to_s
         name = 'NilClass' if receiver.nullable?
         name = 'Object' if receiver.duck_type?
         name = 'Array' if receiver.tuple?
-        api_map.get_path_pins(name)
+        api_map.get_path_pins(name).to_set
       end
 
       # The constants under this type's namespace: Foo's for Class[Foo]

@@ -274,41 +274,32 @@ module Solargraph
     # The methods of any visibility that a value of this union might
     # respond to: those of every type in the union, not only those they
     # all share, since completion and macro lookup both want every candidate.
+    # A pin several types share may repeat; callers dedupe as they need.
     #
     # @param api_map [ApiMap]
     # @return [Array<Pin::Method>]
     def reachable_methods api_map
-      distinct_pins(@items.flat_map { |item| item.reachable_methods(api_map) })
+      @items.flat_map { |item| item.reachable_methods(api_map) }
     end
 
     # The definition pins of every type in the union.
     #
     # @param api_map [ApiMap]
-    # @return [Array<Pin::Base>]
+    # @return [Set<Pin::Base>]
     def definition_pins api_map
-      @items.flat_map { |item| item.definition_pins(api_map) }
+      Set.new(@items.flat_map { |item| item.definition_pins(api_map).to_a })
     end
 
-    # The constants of every type in the union, each listed once.
+    # The constants of every type in the union; one several types share
+    # may repeat.
     #
     # @param api_map [ApiMap]
     # @param context [String]
     # @param gates [Array<String>]
     # @return [Array<Pin::Constant, Pin::Namespace>]
     def reachable_constants api_map, context, *gates
-      distinct_pins(@items.flat_map { |item| item.reachable_constants(api_map, context, *gates) })
+      @items.flat_map { |item| item.reachable_constants(api_map, context, *gates) }
     end
-
-    # Pins define no eql? or hash, so pins from different types in the
-    # union are told apart by path, location and return type.
-    #
-    # @generic T
-    # @param pins [Array<generic<T>>]
-    # @return [Array<generic<T>>]
-    def distinct_pins pins
-      pins.uniq { |pin| [pin.path, pin.location, pin.return_type.rooted_tags] }
-    end
-    private :distinct_pins
 
     # @return [String]
     def rooted_tags

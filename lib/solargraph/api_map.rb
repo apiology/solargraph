@@ -537,7 +537,7 @@ module Solargraph
     # @return [Array<Solargraph::Pin::Base>]
     def get_complex_type_methods complex_type, context = '', internal = false
       self_type = context.empty? ? ComplexType::ROOT : ComplexType.parse("::#{context}")
-      callable_methods(complex_type, self_type, self_receiver: internal)
+      callable_methods(complex_type, self_type, self_receiver: internal).uniq
     end
 
     # The methods of +type+ that a call made where self is +self_type+

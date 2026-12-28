@@ -45,13 +45,6 @@ describe Solargraph::Type do
       pins = union(concrete('::String'), concrete('::Symbol')).reachable_methods(api_map)
       expect(pins.map(&:path)).to include('String#upcase', 'Symbol#to_proc')
     end
-
-    # The String and Symbol lookups return distinct but equal Kernel#=== pins
-    it 'lists a method that several types in a union share once' do
-      types = [union(concrete('::String'), concrete('::Symbol')), Solargraph::ComplexType.parse('String, Symbol')]
-      counts = types.map { |type| type.reachable_methods(api_map).count { |pin| pin.path == 'Kernel#===' } }
-      expect(counts).to eq([1, 1])
-    end
   end
 
   describe '#definition_pins' do
@@ -66,6 +59,12 @@ describe Solargraph::Type do
     it 'answers with NilClass for nil, Object for a duck type and Array for a tuple' do
       paths = %w[nil #to_s Tuple].map { |name| concrete(name).definition_pins(api_map).map(&:path) }
       expect(paths).to eq([['NilClass'], ['Object'], ['Array']])
+    end
+
+    it 'answers with a Set for every kind of type' do
+      types = [concrete('::String'), union(concrete('::String')), Solargraph::ComplexType.parse('String'),
+               Solargraph::ComplexType.parse('String').first]
+      expect(types.map { |type| type.definition_pins(api_map).class }.uniq).to eq([Set])
     end
 
     it 'answers with the pins of every type in a union' do
@@ -89,9 +88,9 @@ describe Solargraph::Type do
       expect(types.map { |type| type.reachable_constants(api_map, '') }).to eq([[], []])
     end
 
-    it 'pools the constants of every type in a union without repeats' do
-      type = union(concrete('::File'), concrete('Class', union(concrete('::File'))))
-      expect(type.reachable_constants(api_map, '')).to eq(concrete('::File').reachable_constants(api_map, ''))
+    it 'pools the constants of every type in a union' do
+      type = union(concrete('::File'), concrete('Class', union(concrete('::Float'))))
+      expect(type.reachable_constants(api_map, '').map(&:path)).to include('File::SEPARATOR', 'Float::INFINITY')
     end
   end
 end

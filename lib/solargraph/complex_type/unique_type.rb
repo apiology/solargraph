@@ -302,9 +302,9 @@ module Solargraph
       end
 
       # @param api_map [ApiMap]
-      # @return [Array<Pin::Base>]
+      # @return [Set<Pin::Base>]
       def definition_pins api_map
-        api_map.get_path_pins(namespace)
+        api_map.get_path_pins(namespace).to_set
       end
 
       # @param api_map [ApiMap]
