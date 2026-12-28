@@ -426,6 +426,18 @@ describe Solargraph::TypeChecker do
       expect(checker.problems).to be_empty
     end
 
+    it 'leaves the arity of new on an unknown class unchecked' do
+      checker = type_checker(%(
+        class Class
+          # @return [Object]
+          def build
+            new(1, 2)
+          end
+        end
+      ))
+      expect(checker.problems).to be_empty
+    end
+
     it 'matches "supertype" of explicit literal for assignability' do
       checker = type_checker(%(
         def nil_assignment?
