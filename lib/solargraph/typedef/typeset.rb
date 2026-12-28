@@ -97,7 +97,7 @@ module Solargraph
       end
 
       # The methods of any visibility that a value of this union might
-      # respond to: those of every type in types, each listed once.
+      # respond to: those of every type in the union, each listed once.
       #
       # @param api_map [ApiMap]
       # @return [Array<Pin::Method>]
@@ -105,8 +105,8 @@ module Solargraph
         types.flat_map { |type| type.reachable_methods(api_map) }.uniq
       end
 
-      # The definition pins of each type in types, in the order of types,
-      # with duplicates kept.
+      # The definition pins of each type in the union, in the union's
+      # order, with duplicates kept.
       #
       # @param api_map [ApiMap]
       # @return [Array<Pin::Base>]
@@ -114,7 +114,7 @@ module Solargraph
         types.flat_map { |type| type.definition_pins(api_map) }
       end
 
-      # The constants of every type in types, each listed once.
+      # The constants of every type in the union, each listed once.
       #
       # @param api_map [ApiMap]
       # @param context [String]

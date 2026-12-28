@@ -272,7 +272,7 @@ module Solargraph
     private :duck_type_provides?
 
     # The methods of any visibility that a value of this union might
-    # respond to: those of every UniqueType in @items, not only those they
+    # respond to: those of every type in the union, not only those they
     # all share, since completion and macro lookup both want every candidate.
     #
     # @param api_map [ApiMap]
@@ -281,8 +281,8 @@ module Solargraph
       @items.flat_map { |item| item.reachable_methods(api_map) }.uniq
     end
 
-    # The definition pins of each UniqueType in @items, in the order of
-    # @items, with duplicates kept.
+    # The definition pins of each type in the union, in the union's
+    # order, with duplicates kept.
     #
     # @param api_map [ApiMap]
     # @return [Array<Pin::Base>]
@@ -290,7 +290,7 @@ module Solargraph
       @items.flat_map { |item| item.definition_pins(api_map) }
     end
 
-    # The constants of every UniqueType in @items, each listed once.
+    # The constants of every type in the union, each listed once.
     #
     # @param api_map [ApiMap]
     # @param context [String]
