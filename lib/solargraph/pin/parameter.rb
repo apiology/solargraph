@@ -26,10 +26,7 @@ module Solargraph
       #
       # @return [Pin::Callable]
       def closure
-        callable = super
-        return callable if callable.is_a?(Pin::Callable)
-
-        raise "Parameter #{name} has no method or block"
+        Solargraph.cast(super, Pin::Callable)
       end
 
       def type_location

@@ -107,6 +107,20 @@ module Solargraph
     logger.info msg, &block
   end
 
+  # +value+ itself, typed as +klass+; raises TypeError when +value+ is not
+  # a +klass+.
+  #
+  # @generic T
+  # @param value [Object]
+  # @param klass [Class<generic<T>>]
+  # @return [generic<T>]
+  # @sg-ignore https://github.com/castwide/solargraph/pull/1419
+  def self.cast value, klass
+    return value if value.is_a?(klass)
+
+    raise TypeError, "Expected #{klass}, got #{value.class}"
+  end
+
   # A convenience method for Solargraph::Logging.logger.
   #
   # @return [Logger]
