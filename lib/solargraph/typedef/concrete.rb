@@ -3,22 +3,27 @@
 module Solargraph
   module Typedef
     class Concrete < Type
-      # base is a Path or Token, or a Concrete or Typeset once #expand
-      # substitutes one, so the methods below read base.to_s, not #name.
       attr_reader :base, :params
 
-      # @param base [Path, Token]
+      # @param base [String, Path, Token]
       # @param params [Array<Path, Token, Typeset>]
       def initialize base, *params
         super()
-        @base = Typedef.tokenize(base)
+        @base = Typedef.tokenize_part(base)
         @params = params.map { |par| Typedef.tokenize(par) }
       end
 
-      # @return [Concrete]
+      # A token in base position that expands to a whole type takes its
+      # place, so base stays a Path or Token: a Concrete gains these params,
+      # and a union, which takes none, is the result.
+      #
+      # @return [Concrete, Typeset]
       def expand named_values
         new_base = base.expand(named_values)
         new_params = params.map { |par| par.expand(named_values) }
+        return Concrete.new(new_base.base, *new_base.params, *new_params) if new_base.is_a?(Concrete)
+        return new_base if new_base.is_a?(Typeset)
+
         Concrete.new(new_base, *new_params)
       end
 
@@ -67,14 +72,14 @@ module Solargraph
       end
 
       def nullable?
-        base.to_s == 'nil'
+        base.nil_type?
       end
 
       # Whether this is void, the type of a value meant to be ignored.
       #
       # @return [Boolean]
       def void?
-        base.to_s == 'void'
+        base.void?
       end
 
       # Whether this is a duck type such as #to_s, which names a method
@@ -82,7 +87,7 @@ module Solargraph
       #
       # @return [Boolean]
       def duck_type?
-        base.to_s.start_with?('#')
+        base.duck_type?
       end
 
       # Whether this is a tuple, which ComplexType#to_typedef_typeset makes
@@ -90,7 +95,7 @@ module Solargraph
       #
       # @return [Boolean]
       def tuple?
-        base.to_s == 'Tuple'
+        base.tuple?
       end
 
       def rooted?
@@ -119,7 +124,7 @@ module Solargraph
         return [] if undefined? || void?
 
         receiver = class_object_of || self
-        api_map.get_methods(receiver.base.to_s,
+        api_map.get_methods(receiver.base.namespace,
                             scope: receiver.equal?(self) ? :instance : :class,
                             visibility: %i[public protected private])
       end
@@ -130,12 +135,7 @@ module Solargraph
       # @param api_map [ApiMap]
       # @return [Set<Pin::Base>]
       def definition_pins api_map
-        receiver = class_object_of || self
-        name = receiver.base.to_s
-        name = 'NilClass' if receiver.nullable?
-        name = 'Object' if receiver.duck_type?
-        name = 'Array' if receiver.tuple?
-        api_map.get_path_pins(name).to_set
+        api_map.get_path_pins((class_object_of || self).base.namespace).to_set
       end
 
       # The constants under this type's namespace: Foo's for Class[Foo]
@@ -149,7 +149,7 @@ module Solargraph
         return [] if undefined? || void?
 
         receiver = class_object_of || self
-        api_map.get_constants(receiver.base.to_s, context, *gates)
+        api_map.get_constants(receiver.base.namespace, context, *gates)
       end
 
       def to_s

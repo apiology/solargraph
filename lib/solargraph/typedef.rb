@@ -29,6 +29,17 @@ module Solargraph
       end
     end
 
+    # Convert one part of a type, such as a Concrete's base, to a Path or
+    # Token.
+    #
+    # @param value [String, Path, Token]
+    # @return [Path, Token]
+    def self.tokenize_part value
+      return convert(value) if value.is_a?(String)
+
+      value
+    end
+
     def self.memos
       @memos ||= Memoizer::Cache.new
     end
@@ -44,6 +55,8 @@ module Solargraph
         case string
         when 's'
           Path::ROOT
+        when *Token::RESERVED_NAMES
+          Token.new(string)
         # @todo Should interfaces (e.g, `_Each`) be paths?
         #   (Probably)
         when /^(::)?[A-Z_][A-Za-z_(::)]*?/

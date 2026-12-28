@@ -37,6 +37,11 @@ describe Solargraph::Type do
       expect(pins.map(&:path)).to include('Class#new')
     end
 
+    it 'offers the methods of NilClass for nil and of Array for a tuple' do
+      paths = %w[nil Tuple].map { |name| concrete(name).reachable_methods(api_map).map(&:path) }
+      expect([paths[0].include?('NilClass#nil?'), paths[1].include?('Array#first')]).to eq([true, true])
+    end
+
     it 'offers nothing for an undefined type' do
       expect(Solargraph::Typedef::Concrete::UNDEFINED.reachable_methods(api_map)).to eq([])
     end

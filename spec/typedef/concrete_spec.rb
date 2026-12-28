@@ -2,6 +2,17 @@
 
 describe Solargraph::Typedef::Concrete do
   describe '#expand' do
+    it 'folds a Concrete that a base token expands to into the result' do
+      type = described_class.new('foo', 'Integer').expand('foo' => described_class.new('Array'))
+      expect([type.base.class, type.to_s]).to eq([Solargraph::Typedef::Path, 'Array[Integer]'])
+    end
+
+    it 'returns the union a base token expands to' do
+      union = Solargraph::Typedef::Typeset.new([described_class.new('String'), described_class.new('Symbol')])
+      type = described_class.new('self').expand('self' => union)
+      expect([type.class, type.to_s]).to eq([Solargraph::Typedef::Typeset, 'String | Symbol'])
+    end
+
     it 'resolves simple named tokens to paths' do
       named_values = { 'foo' => 'String' }
       type = described_class.new('foo')
@@ -39,11 +50,6 @@ describe Solargraph::Typedef::Concrete do
   end
 
   describe '#void?' do
-    it 'answers for a base that #expand replaced with a type' do
-      type = described_class.new('foo', 'Integer').expand('foo' => described_class.new('Array'))
-      expect(type.void?).to be(false)
-    end
-
     it 'is true only for void' do
       expect(%w[void String].map { |name| described_class.new(name).void? }).to eq([true, false])
     end
