@@ -51,8 +51,10 @@ describe Solargraph::Typedef::Concrete do
   end
 
   describe '#tuple?' do
-    it 'is false for Tuple, like ComplexType::TypeMethods#tuple?' do
-      expect(described_class.new('Tuple')).not_to be_tuple
+    it 'is true only for Tuple, including a fixed-parameter Array' do
+      fixed = Solargraph::ComplexType.parse('Array(String, Integer)').to_typedef_typeset.types.first
+      types = [described_class.new('Tuple'), fixed, described_class.new('Array')]
+      expect(types.map(&:tuple?)).to eq([true, true, false])
     end
   end
 end

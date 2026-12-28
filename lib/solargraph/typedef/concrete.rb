@@ -83,12 +83,12 @@ module Solargraph
         base.to_s.start_with?('#')
       end
 
-      # Whether this is a tuple; false while ComplexType::TypeMethods#tuple?
-      # is, until https://github.com/castwide/solargraph/pull/1461 enables it.
+      # Whether this is a tuple, which ComplexType#to_typedef_typeset makes
+      # of a fixed-parameter Array(...) too.
       #
       # @return [Boolean]
       def tuple?
-        false
+        base.to_s == 'Tuple'
       end
 
       def rooted?
@@ -132,7 +132,7 @@ module Solargraph
         name = receiver.base.to_s
         name = 'NilClass' if receiver.nullable?
         name = 'Object' if receiver.duck_type?
-        name = 'Array' if name == 'Tuple'
+        name = 'Array' if receiver.tuple?
         api_map.get_path_pins(name)
       end
 
