@@ -67,7 +67,7 @@ module Solargraph
         # @param api_map [ApiMap]
         define_method(method) do |api_map|
           resolve_method(api_map)
-          # @sg-ignore Need to set context correctly in define_method blocks
+          # @sg-ignore https://github.com/castwide/solargraph/pull/1423
           return super(api_map) unless @resolved_method
           return @resolved_method.send(method, api_map) unless @receiver_type
 
