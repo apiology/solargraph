@@ -105,8 +105,9 @@ module Solargraph
       # @param api_map [ApiMap]
       # @return [Array<Pin::Base>]
       def definition_pins api_map
-        name = (class_object_of || self).base.to_s
-        name = 'NilClass' if name.casecmp('nil').zero?
+        receiver = class_object_of || self
+        name = receiver.base.to_s
+        name = 'NilClass' if receiver.nullable?
         name = 'Object' if name.start_with?('#')
         name = 'Array' if name == 'Tuple'
         api_map.get_path_pins(name)
