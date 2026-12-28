@@ -432,21 +432,22 @@ describe Solargraph::ApiMap do
     end
 
     # @param api_map [Solargraph::ApiMap]
-    # @return [Array<String>]
-    def ivar_names_for_bar api_map
+    # @return [Hash{String => Boolean}] whether code whose self is each
+    #   namespace sees @tagged
+    def tagged_visible_from api_map
       api_map.map source
       # a clip inside the block rebinds its self to Foo, Bar
       api_map.clip_at('test.rb', [10, 10])
-      api_map.get_instance_variable_pins('Bar').map(&:name)
+      %w[Foo Bar].to_h { |namespace| [namespace, api_map.get_instance_variable_pins(namespace).map(&:name).include?('@tagged')] }
     end
 
-    it 'is visible from each type in the union when unions are loose' do
-      expect(ivar_names_for_bar(described_class.new(loose_unions: true))).to include('@tagged')
+    it 'is visible from Foo and from Bar when unions are loose' do
+      expect(tagged_visible_from(described_class.new(loose_unions: true))).to eq('Foo' => true, 'Bar' => true)
     end
 
-    it 'is not visible from one type in the union when unions are strict' do
+    it 'is visible from neither Foo nor Bar alone when unions are strict' do
       pending 'https://github.com/apiology/solargraph/pull/571'
-      expect(ivar_names_for_bar(described_class.new(loose_unions: false))).not_to include('@tagged')
+      expect(tagged_visible_from(described_class.new(loose_unions: false))).to eq('Foo' => false, 'Bar' => false)
     end
   end
 
@@ -471,7 +472,7 @@ describe Solargraph::ApiMap do
     expect(api_map.clip_at('test.rb', [13, 10]).infer.to_s).to eq('Symbol')
   end
 
-  it 'reads instance variables in class_eval on a namespace written as no pin names it' do
+  it 'reads instance variables in class_eval on a namespace that no pin defines' do
     source = Solargraph::Source.load_string(%(
       module Outer
         class Foo; end
