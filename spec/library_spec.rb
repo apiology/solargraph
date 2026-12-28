@@ -159,6 +159,38 @@ describe Solargraph::Library do
     expect(paths.uniq).to eq(%w[Bar Baz NilClass])
   end
 
+  {
+    'Bar, Baz' => %w[Bar Baz],
+    'Bar, nil' => %w[Bar NilClass],
+    '#to_s' => %w[Object]
+  }.each do |tag, expected|
+    it "gets type definitions #{expected.inspect} for @return [#{tag}]" do
+      library = described_class.new
+      src = Solargraph::Source.load_string %(
+        class Bar; end
+        class Baz; end
+        class Foo
+          # @return [#{tag}]
+          def self.bar
+          end
+        end
+        Foo.bar
+      ), 'file.rb', 0
+      library.attach src
+      expect(library.type_definitions_at('file.rb', 8, 15).map(&:path).uniq).to match_array(expected)
+    end
+  end
+
+  it 'gets no type definitions for a call to an undefined method' do
+    library = described_class.new
+    src = Solargraph::Source.load_string %(
+      class Foo; end
+      Foo.zork
+    ), 'file.rb', 0
+    library.attach src
+    expect(library.type_definitions_at('file.rb', 2, 11)).to eq([])
+  end
+
   it 'signifies method arguments' do
     library = described_class.new
     src = Solargraph::Source.load_string %(
