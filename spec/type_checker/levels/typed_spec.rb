@@ -426,6 +426,27 @@ describe Solargraph::TypeChecker do
       expect(checker.problems).to be_empty
     end
 
+    it 'accepts new with no arguments on a value typed Class' do
+      checker = type_checker(%(
+        # @param klass [Class]
+        def build(klass)
+          klass.new
+        end
+      ))
+      expect(checker.problems).to be_empty
+    end
+
+    it 'accepts a bare new with no arguments inside Class' do
+      checker = type_checker(%(
+        class Class
+          def build
+            new
+          end
+        end
+      ))
+      expect(checker.problems).to be_empty
+    end
+
     it 'matches "supertype" of explicit literal for assignability' do
       checker = type_checker(%(
         def nil_assignment?

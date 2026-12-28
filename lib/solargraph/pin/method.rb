@@ -28,7 +28,7 @@ module Solargraph
       # @param attribute [Boolean]
       # @param signatures [::Array<Signature>, nil]
       # @param anon_splat [Boolean]
-      # @param context [ComplexType, ComplexType::UniqueType, nil]
+      # @param context [Type, nil]
       # @param overloading [Boolean] true for an RBS `def m: ... | ...` that adds to an earlier declaration's overloads
       # @param [Hash{Symbol => Object}] splat
       def initialize visibility: :public, explicit: true, block: :undefined, node: nil, attribute: false, signatures: nil, anon_splat: false,
@@ -43,6 +43,20 @@ module Solargraph
         @anon_splat = anon_splat
         @context = context if context
         @overloading = overloading
+      end
+
+      # The class or module this method is defined on: self's namespace
+      # where the def appears, which a class_eval block can change.
+      #
+      # @return [String]
+      def namespace
+        here = closure
+        here ? here.self_namespace : ''
+      end
+
+      # @return [String]
+      def self_namespace
+        namespace
       end
 
       # @param other [Pin::Method]
@@ -150,12 +164,13 @@ module Solargraph
         attribute? ? Solargraph::LanguageServer::SymbolKinds::PROPERTY : LanguageServer::SymbolKinds::METHOD
       end
 
+      # @return [Type]
       def return_type
-        @return_type ||= return_type_from_inline_rbs || ComplexType.new(signatures.map(&:return_type).flat_map(&:items))
+        @return_type ||= return_type_from_inline_rbs || ComplexType.new(signatures.map(&:return_type))
       end
 
       # @param parameters [::Array<Parameter>]
-      # @param return_type [ComplexType, nil]
+      # @param return_type [Type, nil]
       # @param tag_docstring [YARD::Docstring] source of @yieldparam/@yieldreturn tags; pass an @overload tag's own docstring here
       # @return [Signature]
       def generate_signature parameters, return_type, tag_docstring = docstring
@@ -204,7 +219,7 @@ module Solargraph
                         end
       end
 
-      # @param return_type [ComplexType]
+      # @param return_type [Type]
       # @return [self]
       def proxy_with_signatures return_type
         out = proxy return_type
@@ -222,7 +237,6 @@ module Solargraph
                   else
                     "(#{signatures.first.parameters.map(&:full).join(', ')}) " unless signatures.first.parameters.empty?
                   end.to_s
-        # @sg-ignore Need to add nil check here
         unless return_type.undefined?
           detail += "=#{if probed?
                           '~'
@@ -278,7 +292,6 @@ module Solargraph
 
       def typify api_map
         logger.debug do
-          # @sg-ignore Need to add nil check here
           "Method#typify(self=#{self}, binder=#{binder}, closure=#{closure}, context=#{context.rooted_tags}, return_type=#{return_type.rooted_tags}) - starting"
         end
         decl = if macro_names?
@@ -406,6 +419,32 @@ module Solargraph
         m
       end
 
+      # An RBS `def m: (A) -> B | ...` adds overloads to the
+      # declaration of the same method that it reopens rather than
+      # replacing it, so match the call's arguments against both.
+      #
+      # @param stack [::Array<Base>]
+      # @return [Base, nil]
+      def self.with_overloaded_signatures stack
+        pin = stack.first
+        return pin unless pin.is_a?(Method) && pin.source == :rbs
+
+        # @type [::Array<Method>]
+        same_method = stack.select do |other|
+          other.is_a?(Method) && other.source == :rbs && other.path == pin.path
+        end
+        overloading, declared = same_method.partition(&:overloading?)
+        return pin if overloading.empty?
+
+        # The stack does not follow RBS load order, so the reopened
+        # declaration need not come after the ones reopening it
+        signatures = overloading.flat_map(&:signatures)
+        reopened = declared.first
+        signatures.concat reopened.signatures if reopened
+        # a gem's sig and its stdlib copy declare the same overloads
+        pin.with_signatures(signatures.uniq(&:to_rbs))
+      end
+
       # @parm other [self]
       def nearly? other
         super &&
@@ -496,7 +535,6 @@ module Solargraph
         # as of 2025-03-12, the RBS generator used for
         # e.g. activesupport did not understand 'private' markings
         # inside 'class << self' blocks, but YARD did OK at it
-        # @sg-ignore Need to add nil check here
         (source == :rbs && scope == :class && type_location&.filename&.include?('generated') && return_type.undefined?) ||
           # YARD's RBS generator seems to miss a lot of should-be protected instance methods
           (source == :rbs && scope == :instance && namespace.start_with?('YARD::')) ||
@@ -524,57 +562,58 @@ module Solargraph
         end
       end
 
+      # Merges signatures that declare the same parameter types, so the
+      # result keeps the ability to choose a return type from argument
+      # types (RBS distinguishes overloads by type, not just arity). A
+      # signature that leaves parameter types undefined is merged into
+      # the one fully typed signature it is compatible with, if exactly
+      # one exists. The result does not depend on the order of
+      # +signature_pins+.
+      #
       # @param signature_pins [Array<Pin::Signature>]
       #
       # @return [Array<Pin::Signature>]
-      def combine_signatures_by_type_arity(*signature_pins)
-        # @type [Hash{Array => Array<Pin::Signature>}]
-        by_type_arity = {}
-        signature_pins.each do |signature_pin|
-          by_type_arity[signature_pin.type_arity] ||= []
-          by_type_arity[signature_pin.type_arity] << signature_pin
+      def combine_signatures_by_type_arity *signature_pins
+        # @type [Hash{Array => Pin::Signature}]
+        by_type_arity = signature_pins.group_by(&:type_arity).transform_values do |same|
+          same.reduce { |memo, sig| memo.combine_with(sig) }
         end
-
-        by_type_arity.transform_values! do |same_type_arity_signatures|
-          combine_same_type_arity_signatures same_type_arity_signatures
+        merged = by_type_arity.values
+        # @type [Hash{Pin::Signature => Pin::Signature}]
+        targets = {}.compare_by_identity
+        merged.each do |general|
+          candidates = merged.select { |specific| fully_typed?(specific) && refines?(specific, general) }
+          targets[general] = candidates.fetch(0) if candidates.length == 1
         end
-        by_type_arity.values.flatten
+        merged.reject { |sig| targets.key?(sig) }.map do |specific|
+          # @param memo [Pin::Signature]
+          # @param general [Pin::Signature]
+          targets.select { |_, target| target.equal?(specific) }.keys.reduce(specific) do |memo, general|
+            # the typed signature's parameters stand: undefined says nothing
+            memo.combine_with(general, parameters: memo.parameters)
+          end
+        end
       end
 
-      # @param same_type_arity_signatures [Array<Pin::Signature>]
+      # @param signature [Pin::Signature]
+      def fully_typed? signature
+        signature.blockless_parameters.none? { |param| param.return_type.undefined? }
+      end
+
+      # Whether +specific+ declares every parameter type +general+ does,
+      # and more: each of +general+'s types is undefined or equal.
       #
-      # @return [Array<Pin::Signature>]
-      def combine_same_type_arity_signatures same_type_arity_signatures
-        # This is an O(n^2) operation, so bail out if n is not small
-        return same_type_arity_signatures if same_type_arity_signatures.length > 10
+      # @param specific [Pin::Signature]
+      # @param general [Pin::Signature]
+      def refines? specific, general
+        return false if specific.equal?(general) || specific.arity != general.arity
+        return false unless specific.block&.type_arity == general.block&.type_arity
 
-        # @param old_signatures [Array<Pin::Signature>]
-        # @param new_signature [Pin::Signature]
-        same_type_arity_signatures.reduce([]) do |old_signatures, new_signature|
-          next old_signatures + [new_signature] if old_signatures.empty?
-
-          merged = false
-          combined = old_signatures.map do |old_signature|
-            potential_new_signature = old_signature.combine_with(new_signature)
-
-            if potential_new_signature.type_arity == old_signature.type_arity
-              # the number of types in each parameter and return type
-              # match, so we found compatible signatures to merge.  If
-              # we increased the number of types, we'd potentially
-              # have taken away the ability to use parameter types to
-              # choose the correct return type (while Ruby doesn't
-              # dispatch based on type, RBS does distinguish overloads
-              # based on types, not just arity, allowing for type
-              # information describing how methods behave based on
-              # their input types)
-              merged = true
-              potential_new_signature
-            else
-              old_signature
-            end
-          end
-          merged ? combined : old_signatures + [new_signature]
-        end
+        # @param theirs [Pin::Parameter]
+        # @param idx [Integer]
+        general.blockless_parameters.map.with_index do |theirs, idx|
+          theirs.return_type.undefined? || theirs.return_type == specific.blockless_parameters.fetch(idx).return_type
+        end.all?
       end
 
       # @param name [String]
@@ -608,7 +647,7 @@ module Solargraph
       # @param tag [YARD::Tags::OverloadTag]
       # @param name [String]
       #
-      # @return [ComplexType]
+      # @return [Type]
       def param_type_from_name tag, name
         # @param t [YARD::Tags::Tag]
         param = tag.tags(:param).select { |t| t.name == name }.first
@@ -616,7 +655,7 @@ module Solargraph
         ComplexType.try_parse(*param.types)
       end
 
-      # @return [ComplexType]
+      # @return [Type]
       def generate_complex_type
         tags = docstring.tags(:return).map(&:types).flatten.compact
         return ComplexType::UNDEFINED if tags.empty?
@@ -624,7 +663,7 @@ module Solargraph
       end
 
       # @param api_map [ApiMap]
-      # @return [ComplexType, ComplexType::UniqueType, nil]
+      # @return [Type, nil]
       def see_reference api_map
         # This should actually be an intersection type
         # @param ref [YARD::Tags::Tag, YARD::Tags::RefTag]
@@ -647,12 +686,11 @@ module Solargraph
       end
 
       # @param api_map [ApiMap]
-      # @return [ComplexType, nil]
+      # @return [Type, nil]
       def typify_from_super api_map
         stack = rest_of_stack api_map
         return nil if stack.empty?
         stack.each do |pin|
-          # @sg-ignore Need to add nil check here
           return pin.return_type unless pin.return_type.undefined?
         end
         nil
@@ -660,7 +698,7 @@ module Solargraph
 
       # @param ref [String]
       # @param api_map [ApiMap]
-      # @return [ComplexType, ComplexType::UniqueType, nil]
+      # @return [Type, nil]
       def resolve_reference ref, api_map
         parts = ref.split(/[.#]/)
         if parts.first.empty? || parts.one?
@@ -690,7 +728,7 @@ module Solargraph
       end
 
       # @param api_map [ApiMap]
-      # @return [ComplexType]
+      # @return [Type]
       def infer_from_return_nodes api_map
         return ComplexType::UNDEFINED if node.nil?
         result = []
@@ -719,11 +757,11 @@ module Solargraph
       end
 
       # @param [ApiMap] api_map
-      # @return [ComplexType]
+      # @return [Type]
       def infer_from_iv api_map
         types = []
         varname = "@#{name.gsub(/=$/, '')}"
-        pins = api_map.get_instance_variable_pins(binder.namespace, binder.scope).select { |iv| iv.name == varname }
+        pins = binder.reachable_instance_variables(api_map, varname)
         pins.each do |pin|
           type = pin.typify(api_map)
           type = pin.probe(api_map) if type.undefined?
@@ -761,7 +799,7 @@ module Solargraph
         .concat("```\n")
       end
 
-      # @return [ComplexType, nil]
+      # @return [Type, nil]
       def return_type_from_inline_rbs
         return nil if inline_rbs.empty?
         method_type = RBS::Parser.parse_method_type(inline_rbs)

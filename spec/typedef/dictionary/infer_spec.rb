@@ -574,7 +574,6 @@ describe Solargraph::Typedef::Dictionary do
     end
 
     it 'infers instance variables from mixins' do
-      pending 'WIP'
       code = %(
         module Mixin
           def foo

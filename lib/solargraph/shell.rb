@@ -356,8 +356,8 @@ module Solargraph
         exit 1
       when Pin::Namespace
         if options[:references]
-          # @sg-ignore Need to add nil check here
-          superclass_tag = api_map.qualify_superclass(pin.return_type.tag)
+          # @sg-ignore https://github.com/castwide/solargraph/pull/1259
+          superclass_tag = api_map.qualify_superclass(pin.path)
           superclass_pin = api_map.get_path_pins(superclass_tag).first if superclass_tag
           references[:superclass] = superclass_pin if superclass_pin
         end
@@ -376,6 +376,7 @@ module Solargraph
       end
       references.each do |key, refpin|
         puts "\n# #{key.to_s.capitalize}:\n\n"
+        # @sg-ignore https://github.com/castwide/solargraph/pull/1461
         print_pin(refpin)
       end
     end
@@ -527,7 +528,9 @@ module Solargraph
           next unless pin.return_type.undefined?
           type = pin.typify(api_map)
           type = pin.probe(api_map) if type.undefined?
-          pin.docstring.add_tag YARD::Tags::Tag.new('return', nil, type.items.map(&:to_s))
+          # @sg-ignore https://github.com/castwide/solargraph/pull/1451
+          #   Enumerable#each block parameter stays generic<Elem>
+          pin.docstring.add_tag YARD::Tags::Tag.new('return', nil, type.rooted_tags_array)
           pin.instance_variable_set(:@return_type, type)
         end
       end
@@ -559,7 +562,7 @@ module Solargraph
                  # @sg-ignore Need to add nil check here
                  "#{pin.closure.path} | #{pin.name}"
                else
-                 "#{pin.context.namespace} | #{pin.name}"
+                 "#{pin.namespace} | #{pin.name}"
                end
              else
                pin.path
@@ -569,13 +572,13 @@ module Solargraph
       desc
     end
 
-    # @param type [ComplexType, ComplexType::UniqueType]
+    # @param type [Type]
     # @return [void]
     def print_type type
       if options[:rbs]
         puts type.to_rbs
       else
-        puts type.rooted_tag
+        puts type.rooted_tags
       end
     end
 

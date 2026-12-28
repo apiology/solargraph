@@ -273,11 +273,11 @@ module Solargraph
           referenced&.path == pin.path
         end
         if pin.path == 'Class#new'
-          caller = cursor.chain.base.infer(api_map, clip.send(:closure), clip.locals).first
+          caller = cursor.chain.base.infer(api_map, clip.send(:closure), clip.locals)
           if caller.defined?
             found.select! do |loc|
               clip = api_map.clip_at(loc.filename, loc.range.start)
-              other = clip.send(:cursor).chain.base.infer(api_map, clip.send(:closure), clip.locals).first
+              other = clip.send(:cursor).chain.base.infer(api_map, clip.send(:closure), clip.locals)
               caller == other
             end
           else
@@ -433,6 +433,7 @@ module Solargraph
         end
       end
       repargs.each_pair do |reporter, args|
+        # @sg-ignore https://github.com/castwide/solargraph/pull/1461
         result.concat reporter.new(*args.uniq).diagnose(source, api_map)
       end
       result

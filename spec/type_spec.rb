@@ -58,11 +58,15 @@ class TypeSpecConjunction < Solargraph::Type
   end
 
   def nullable?
-    conjuncts.any?(&:nullable?)
+    conjuncts.all?(&:nullable?)
   end
 
-  def generic?
-    conjuncts.any?(&:generic?)
+  def any_generic?
+    conjuncts.any?(&:any_generic?)
+  end
+
+  def all_generic?
+    conjuncts.all?(&:any_generic?)
   end
 
   def undefined?
@@ -104,7 +108,8 @@ shared_examples 'a Type' do
     expect(subject.resolved?).to be(true).or be(false)
     expect(subject.expanded?).to be(true).or be(false)
     expect(subject.nullable?).to be(true).or be(false)
-    expect(subject.generic?).to be(true).or be(false)
+    expect(subject.any_generic?).to be(true).or be(false)
+    expect(subject.all_generic?).to be(true).or be(false)
   end
 end
 

@@ -5,7 +5,7 @@ module Solargraph
     # An individual type signature. A complex type can consist of multiple
     # unique types.
     #
-    class UniqueType
+    class UniqueType < Type
       include TypeMethods
       include Equality
 
@@ -17,6 +17,27 @@ module Solargraph
         '(' => 'Array',
         '<' => 'Array'
       }.freeze
+
+      # Parse a tag that names exactly one type, e.g. `Array<String>`.
+      #
+      # @param tag [String]
+      # @raise [ComplexTypeError] on a syntax error or more than one type
+      # @return [UniqueType]
+      def self.parse_single tag
+        items = ComplexType.parse(tag).items
+        return items.fetch(0) if items.length == 1
+
+        raise ComplexTypeError, "Expected one type, got #{tag.inspect}"
+      end
+
+      # @param tag [String]
+      # @return [UniqueType] UNDEFINED where parse_single raises
+      def self.try_parse_single tag
+        parse_single(tag)
+      rescue ComplexTypeError => e
+        Solargraph.logger.info "Error parsing unique type `#{tag}`: #{e.message}"
+        UNDEFINED
+      end
 
       # Create a UniqueType with the specified name and an optional substring.
       # The substring is the parameter section of a parametrized type, e.g.,
@@ -80,6 +101,8 @@ module Solargraph
       # @param rooted [Boolean]
       # @param parameters_type [Symbol, nil]
       def initialize name, key_types = [], subtypes = [], rooted:, parameters_type: nil
+        super()
+
         if parameters_type.nil? && !(key_types.empty? && subtypes.empty?)
           raise 'You must supply parameters_type if you provide parameters'
         end
@@ -166,10 +189,28 @@ module Solargraph
         @non_literal_name ||= determine_non_literal_name
       end
 
+      # A lone type has one member, so there is one pair to make.
+      #
+      # @param other [Type]
+      # @yieldparam mine [self]
+      # @yieldparam theirs [Type]
+      # @yieldreturn [Type]
+      # @return [Type]
+      def combine_via other
+        yield self, other
+      end
+
       # @return [self]
       def without_nil
         return UniqueType::UNDEFINED if nil_type?
 
+        self
+      end
+
+      # A lone type has no members to reorder.
+      #
+      # @return [self]
+      def order_nil_last
         self
       end
 
@@ -282,6 +323,114 @@ module Solargraph
         end
       end
 
+      # Yields this type's own name when it names a constant, and
+      # renames it to what the block returns, rooted.
+      #
+      # @yieldparam name [String]
+      # @yieldreturn [String, nil]
+      # @return [ComplexType::UniqueType, nil]
+      def qualify_parts
+        return nil if undefined?
+        return self if names_no_constant?
+
+        fqns = yield rooted_name
+        recreate(new_name: fqns, make_rooted: true) if fqns
+      end
+
+      # Every definition of +method_name+ on this type, of any visibility,
+      # highest precedence first; empty when the method does not resolve.
+      #
+      # @param api_map [ApiMap]
+      # @param method_name [String]
+      # @return [::Array<Pin::Method>]
+      def reachable_method_stack api_map, method_name
+        # explicit: false skips arity checking; the duck type
+        # only tells us the method exists, not its signature
+        if duck_type? && name[1..] == method_name
+          return [Pin::DuckMethod.new(name: method_name, source: :chain, explicit: false)]
+        end
+
+        ns_tag = namespace == '' ? '' : namespace_type.tag
+        api_map.get_method_stack(ns_tag, method_name, scope: scope)
+      end
+
+      # Yields this type and its definition of +method_name+, and returns what
+      # the block gives; undefined, without yielding, when this type does
+      # not resolve +method_name+.
+      #
+      # @param method_name [String]
+      # @param api_map [ApiMap]
+      # @yieldparam candidate_receiver [ComplexType::UniqueType]
+      # @yieldparam method_pin [Pin::Method]
+      # @yieldreturn [ComplexType]
+      # @return [ComplexType]
+      def call_return_type method_name, api_map
+        # A call dispatches to the highest-precedence definition only
+        pin = Pin::Method.with_overloaded_signatures(reachable_method_stack(api_map, method_name))
+        return ComplexType::UNDEFINED if pin.nil?
+
+        yield self, pin
+      end
+
+      # @param api_map [ApiMap]
+      # @param position [Integer]
+      # @return [Type]
+      def destructured_type api_map, position
+        # what a value of unknown type destructures to is unknown too
+        return ComplexType::UNDEFINED if undefined? || name == GENERIC_TAG_NAME
+        return all_params.fetch(position, ComplexType::NIL) if tuple?
+
+        splatted = call_return_type('to_ary', api_map) do |self_type, method_pin|
+          ComplexType.union(method_pin.return_type.self_to_type(self_type))
+        end
+        return position.zero? ? self : ComplexType::NIL if splatted.undefined?
+        # Array#to_ary returns self, so its elements are what a and b get
+        return subtypes.empty? ? ComplexType::UNDEFINED : ComplexType.union(*subtypes) if splatted == self
+
+        splatted.destructured_type(api_map, position)
+      end
+
+      # Every method reachable on a value of this type, of any visibility.
+      # A duck type contributes the one method it names, over everything
+      # public on Object; a type with no methods to offer contributes none.
+      #
+      # The namespace is not qualified here, since that can confuse similar
+      # names, e.g., `Foo` vs. `Other::Foo`.
+      #
+      # @param api_map [ApiMap]
+      # @return [Array<Pin::Method>]
+      def reachable_methods api_map
+        if duck_type?
+          return [Pin::DuckMethod.new(name: to_s[1..], source: :api_map)] +
+                 api_map.get_methods('Object')
+        end
+        return [] if undefined? || void?
+
+        api_map.get_methods(namespace == '' ? '' : tag, scope: scope, visibility: %i[public protected private])
+      end
+
+      # @param api_map [ApiMap]
+      # @return [Array<Pin::Base>]
+      def definition_pins api_map
+        api_map.get_path_pins(namespace)
+      end
+
+      # @param api_map [ApiMap]
+      # @param context [String]
+      # @param gates [Array<String>]
+      # @return [Array<Pin::Constant, Pin::Namespace>]
+      def reachable_constants api_map, context, *gates
+        api_map.get_constants(namespace, context, *gates)
+      end
+
+      # @param api_map [ApiMap]
+      # @param name [String, nil]
+      # @return [Array<Pin::InstanceVariable>]
+      def reachable_instance_variables api_map, name = nil
+        ivars = api_map.get_instance_variable_pins(namespace, scope)
+        name ? ivars.select { |ivar| ivar.name == name } : ivars
+      end
+
       def hash
         [self.class, @name, @key_types, @sub_types, @rooted, @all_params, @parameters_type].hash
       end
@@ -348,7 +497,7 @@ module Solargraph
         !all_params.empty?
       end
 
-      # @param types [Array<UniqueType, ComplexType>]
+      # @param types [Array<Type>]
       # @return [String]
       def rbs_union types
         if types.length == 1
@@ -374,6 +523,14 @@ module Solargraph
         name == GENERIC_TAG_NAME || all_params.any?(&:generic?)
       end
 
+      # A single type is one member, so whether it mentions a generic
+      # type parameter anywhere is #generic?.
+      #
+      # @return [Boolean]
+      def any_generic?
+        generic?
+      end
+
       def nullable?
         nil_type?
       end
@@ -390,9 +547,9 @@ module Solargraph
       end
 
       # @param generics_to_resolve [Enumerable<String>]
-      # @param context_type [ComplexType, UniqueType, nil]
-      # @param resolved_generic_values [Hash{String => ComplexType, ComplexType::UniqueType}] Added to as types are encountered or resolved
-      # @return [UniqueType, ComplexType]
+      # @param context_type [Type, nil]
+      # @param resolved_generic_values [Hash{String => Type}] Added to as types are encountered or resolved
+      # @return [Type]
       def resolve_generics_from_context generics_to_resolve, context_type, resolved_generic_values: {}
         if name == ComplexType::GENERIC_TAG_NAME
           type_param = subtypes.first&.name
@@ -422,13 +579,14 @@ module Solargraph
       end
 
       # @param generics_to_resolve [Enumerable<String>]
-      # @param context_type [UniqueType, ComplexType, nil]
+      # @param context_type [Type, nil]
       # @param resolved_generic_values [Hash{String => ComplexType}]
       # @yieldreturn [Array<ComplexType>]
       # @return [Array<ComplexType>]
       def resolve_param_generics_from_context generics_to_resolve, context_type, resolved_generic_values
         types = yield self
         types.each_with_index.flat_map do |ct, i|
+          # @sg-ignore https://github.com/castwide/solargraph/pull/1461
           ct.items.flat_map do |ut|
             context_params = yield context_type if context_type
             if context_params && context_params[i]
@@ -451,7 +609,7 @@ module Solargraph
       #
       # @param definitions [Pin::Namespace, Pin::Method] The module/class/method which uses generic types
       # @param context_type [ComplexType] The receiver type
-      # @return [UniqueType, ComplexType]
+      # @return [Type]
       def resolve_generics definitions, context_type
         # Method-scoped generics bind per call site via
         # resolve_generics_from_context, not against a receiver's type params.
@@ -482,6 +640,21 @@ module Solargraph
             t
           end
         end
+      end
+
+      # This type with the generics at every level below it resolved;
+      # use resolve_generics for a bare placeholder, which can resolve to
+      # any type.
+      #
+      # @param definitions [Pin::Namespace, Pin::Method]
+      # @param context_type [Type]
+      # @raise [ComplexTypeError] if this type is a generic placeholder
+      # @return [self]
+      def resolve_inner_generics definitions, context_type
+        raise ComplexTypeError, "#{self} is a generic placeholder" if name == GENERIC_TAG_NAME
+
+        recreate(new_key_types: @key_types.map { |ct| ct.resolve_generics(definitions, context_type) },
+                 new_subtypes: @subtypes.map { |ct| ct.resolve_generics(definitions, context_type) })
       end
 
       # @yieldparam t [self]
@@ -525,6 +698,11 @@ module Solargraph
         rooted_tag
       end
 
+      # @return [Array<String>]
+      def rooted_tags_array
+        [rooted_tag]
+      end
+
       # @return [String]
       def tags
         tag
@@ -560,6 +738,8 @@ module Solargraph
         yield new_type
       end
 
+      # @param named_types [Hash{String => Type}]
+      # @return [Type]
       def expand named_types
         named_types[name] || self
       end
@@ -568,11 +748,11 @@ module Solargraph
       #
       # @param api_map [ApiMap] The ApiMap that performs qualification
       # @param gates [Array<String>] The namespaces from which to resolve names
-      # @return [self, ComplexType, UniqueType] The generated ComplexType
+      # @return [self, Type] The generated ComplexType
       def qualify api_map, *gates
         transform do |t|
           next t if t.name == GENERIC_TAG_NAME
-          next t if t.duck_type? || t.void? || t.undefined? || t.literal?
+          next t if t.duck_type? || t.nil_type? || t.void? || t.undefined? || t.literal?
           open = t.rooted? ? [''] : gates
           fqns = api_map.qualify(t.non_literal_name, *open)
           if fqns.nil?
@@ -595,6 +775,12 @@ module Solargraph
           next t if t.name != 'self'
           object_type_dst
         end
+      end
+
+      # @param enclosing [String]
+      # @return [Type]
+      def self_for enclosing
+        rooted_tag == enclosing ? ComplexType::SELF : self
       end
 
       # @yieldreturn [Boolean]
@@ -627,6 +813,7 @@ module Solargraph
         self.class.can_root_name?(name_to_check)
       end
 
+      # @return [Typedef::Concrete, Typedef::Typeset]
       def to_typedef_typeset
         # @todo Quick and dirty hack
         return Typedef::Concrete.new(Typedef.tokenize(to_s)) if to_s.start_with?('generic<')
@@ -669,6 +856,18 @@ module Solargraph
 
       def equality_fields
         [@name, @all_params, @subtypes, @key_types]
+      end
+
+      private
+
+      # Whether this type's name is known not to be a constant to look
+      # up: self, nil, a literal, void, a generic, a duck type, an RBS
+      # interface, or Boolean.
+      #
+      # @return [Boolean]
+      def names_no_constant?
+        name == 'self' || non_literal_name != name || void? || name == GENERIC_TAG_NAME || duck_type? ||
+          interface? || name == 'Boolean'
       end
     end
   end

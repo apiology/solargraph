@@ -42,7 +42,7 @@ module Solargraph
         @path_pin_hash ||= Hash.new { |h, k| h[k] = [] }
       end
 
-      # @return [Hash{String => ComplexType}]
+      # @return [Hash{String => Type}]
       def alias_hash
         @alias_hash ||= {}
       end

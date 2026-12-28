@@ -269,7 +269,7 @@ module Solargraph
     end
 
     # @param name [String]
-    # @return [ComplexType, nil]
+    # @return [Type, nil]
     def unalias name
       store.unalias(name)
     end
@@ -355,22 +355,30 @@ module Solargraph
       store.get_includes(fqns)
     end
 
-    # Get an array of instance variable pins defined in specified namespace
-    # and scope.
+    # Get an array of instance variable pins visible from code whose self
+    # is an instance of +namespace+ (:instance) or the +namespace+ class
+    # object (:class): those whose binder admits that self. In strict
+    # union mode (loose_unions off), self must conform to every member
+    # of a binder.
     #
     # @param namespace [String] A fully qualified namespace
     # @param scope [Symbol] :instance or :class
     # @return [Array<Solargraph::Pin::InstanceVariable>]
     def get_instance_variable_pins namespace, scope = :instance
-      result = []
-      result.concat store.get_instance_variables(namespace, scope)
-      sc_fqns = namespace
-      while (sc = store.get_superclass(sc_fqns))
-        # @sg-ignore flow sensitive typing needs to handle "if foo = bar"
-        sc_fqns = store.constants.dereference(sc)
-        result.concat store.get_instance_variables(sc_fqns, scope)
+      # a namespace no pin defines, such as an unqualified or undefined
+      # Foo in Foo.class_eval, matches binders that name it as written
+      class_type = store.fqns_pins(namespace).first&.full_context || ComplexType.parse("Class<#{namespace}>")
+      self_type = scope == :class ? class_type : class_type.reduce_class_type
+      rules = loose_unions ? [] : [:require_all_expected_members]
+      # Most instance variables share their class's binder, so each binder
+      # is checked once
+      admitted = {}
+      store.all_instance_variables.select do |pin|
+        binder = pin.binder
+        admitted.fetch(binder.rooted_tags) do |key|
+          admitted[key] = self_type.conforms_to?(self, binder, :method_call, rules)
+        end
       end
-      result
     end
 
     # Find a variable pin by name and where it is used.
@@ -450,7 +458,7 @@ module Solargraph
     # @param deep [Boolean] True to include superclasses, mixins, etc.
     # @return [Array<Solargraph::Pin::Method>]
     def get_methods rooted_tag, scope: :instance, visibility: [:public], deep: true
-      rooted_type = ComplexType.try_parse(rooted_tag)
+      rooted_type = ComplexType::UniqueType.try_parse_single(rooted_tag)
       fqns = rooted_type.namespace
       namespace_pin = store.get_path_pins(fqns).select { |p| p.is_a?(Pin::Namespace) }.first
       cached = cache.get_methods(rooted_tag, scope, visibility, deep)
@@ -461,7 +469,7 @@ module Solargraph
       if rooted_tag == ''
         # @todo Implement domains
         conventions_environ.domains.each do |domain|
-          type = ComplexType.try_parse(domain)
+          type = ComplexType::UniqueType.try_parse_single(domain)
           next if type.undefined?
           result.concat inner_get_methods(type.name, type.scope, visibility, deep, skip)
         end
@@ -519,45 +527,48 @@ module Solargraph
       result
     end
 
-    # Get an array of method pins for a complex type.
+    # Get an array of method pins for a complex type: those a call from
+    # +context+ may use, per #callable_from?.
     #
-    # The type's namespace and the context should be fully qualified. If the
-    # context matches the namespace type or is a subclass of the type,
-    # protected methods are included in the results. If protected methods are
-    # included and internal is true, private methods are also included.
+    # @deprecated Use Type#reachable_methods and select with #callable_from?
+    #   instead; kept for plugins that call it.
     #
     # @example
     #   api_map = Solargraph::ApiMap.new
     #   type = Solargraph::ComplexType.parse('String')
     #   api_map.get_complex_type_methods(type)
     #
-    # @param complex_type [Solargraph::ComplexType] The complex type of the namespace
-    # @param context [String] The context from which the type is referenced
+    # @param complex_type [Type] The complex type of the namespace
+    # @param context [String] The fully qualified namespace from which the
+    #   type is referenced
     # @param internal [Boolean] True to include private methods
     # @return [Array<Solargraph::Pin::Base>]
     def get_complex_type_methods complex_type, context = '', internal = false
-      # This method does not qualify the complex type's namespace because
-      # it can cause conflicts between similar names, e.g., `Foo` vs.
-      # `Other::Foo`. It still takes a context argument to determine whether
-      # protected and private methods are visible.
-      return [] if complex_type.undefined? || complex_type.void?
-      result = Set.new
-      complex_type.each do |type|
-        if type.duck_type?
-          result.add Pin::DuckMethod.new(name: type.to_s[1..], source: :api_map)
-          result.merge get_methods('Object')
-        else
-          unless type.nil? || type.name == 'void'
-            visibility = [:public]
-            if type.namespace == context || super_and_sub?(type.namespace, context)
-              visibility.push :protected
-              visibility.push :private if internal
-            end
-            result.merge get_methods(type.tag, scope: type.scope, visibility: visibility)
-          end
-        end
-      end
-      result.to_a
+      self_type = context.empty? ? ComplexType::ROOT : ComplexType.parse("::#{context}")
+      complex_type.reachable_methods(self).select { |pin| callable_from?(pin, self_type, self_receiver: internal) }
+    end
+
+    # Whether a call made from +context+ may use +pin+, per Ruby's rules:
+    # public always; protected when +context+ is the namespace that
+    # defines the method or has it as an ancestor; private only when the
+    # receiver is self, written or implicit. Needs the ancestry, so it
+    # belongs here rather than on the type.
+    #
+    # @example In `class Sub2 < Sup`, `Sub.new.prot` may call a protected
+    #   Sup#prot, because Sub2 descends from Sup.
+    #
+    # @param pin [Pin::Method]
+    # @param self_type [Type] What self is where the call is made; for a
+    #   union, every member must be allowed
+    # @param self_receiver [Boolean] True when the receiver is self
+    # @return [Boolean]
+    def callable_from? pin, self_type, self_receiver:
+      return true if pin.visibility == :public
+      return self_receiver if pin.visibility == :private
+
+      owner = pin.namespace.empty? ? 'Object' : pin.namespace
+      owner = "Class<#{owner}>" if pin.scope == :class
+      self_type.conforms_to?(self, ComplexType.parse("::#{owner}"), :method_call)
     end
 
     # Get a stack of method pins for a method name in a potentially
@@ -577,15 +588,18 @@ module Solargraph
     # @return [Array<Solargraph::Pin::Method>]
     def get_method_stack rooted_tag, name, scope: :instance, visibility: %i[private protected public],
                          preserve_generics: false
-      rooted_type = ComplexType.parse(rooted_tag)
+      rooted_type = ComplexType::UniqueType.try_parse_single(rooted_tag)
       fqns = rooted_type.namespace
       namespace_pin = store.get_path_pins(fqns).first
       methods = if namespace_pin.is_a?(Pin::Constant)
                   type = namespace_pin.typify(self)
                   type = namespace_pin.probe(self) unless type.defined?
                   if type.defined?
-                    namespace_pin = store.get_path_pins(type.namespace).first
-                    get_methods(type.namespace, scope: scope, visibility: visibility).select { |p| p.name == name }
+                    # The constant's type describes the constant itself;
+                    # an instance of it is an instance of what it names
+                    # @sg-ignore flow sensitive typing should be able to handle redefinition
+                    type = type.reduce_class_type if scope == :instance
+                    type.reachable_method_stack(self, name).select { |p| visibility.include?(p.visibility) }
                   else
                     []
                   end
@@ -704,28 +718,10 @@ module Solargraph
     # @param sub [String] The subclass
     # @return [Boolean]
     def super_and_sub? sup, sub
-      sup = ComplexType.try_parse(sup)
-      sub = ComplexType.try_parse(sub)
-      # @todo If two literals are different values of the same type, it would
-      #   make more sense for super_and_sub? to return true, but there are a
-      #   few callers that currently expect this to be false.
-      # @sg-ignore flow-sensitive typing should be able to handle redefinition
-      return false if sup.literal? && sub.literal? && sup.to_s != sub.to_s
-      # @sg-ignore flow sensitive typing should be able to handle redefinition
-      sup = sup.simplify_literals.to_s
-      # @sg-ignore flow sensitive typing should be able to handle redefinition
-      sub = sub.simplify_literals.to_s
-      return true if sup == sub
-      sc_fqns = sub
-      while (sc = store.get_superclass(sc_fqns))
-        # @sg-ignore flow sensitive typing needs to handle "if foo = bar"
-        sc_new = store.constants.dereference(sc)
-        # Cyclical inheritance is invalid
-        return false if sc_new == sc_fqns
-        sc_fqns = sc_new
-        return true if sc_fqns == sup
-      end
-      false
+      cached = cache.get_super_and_sub(sup, sub)
+      return cached unless cached.nil?
+
+      cache.set_super_and_sub(sup, sub, uncached_super_and_sub?(sup, sub))
     end
 
     # Check if the host class includes the specified module, ignoring
@@ -736,7 +732,10 @@ module Solargraph
     #
     # @return [Boolean]
     def type_include? host_ns, module_ns
-      store.get_includes(host_ns).map { |inc_tag| inc_tag.type.name }.include?(module_ns)
+      cached = cache.get_type_include(host_ns, module_ns)
+      return cached unless cached.nil?
+
+      cache.set_type_include(host_ns, module_ns, uncached_type_include?(host_ns, module_ns))
     end
 
     # @param pins [Enumerable<Pin::Base>]
@@ -764,7 +763,7 @@ module Solargraph
     # @param fq_reference_tag [String] A fully qualified whose method should be pulled in
     # @param namespace_pin [Pin::Base] Namespace pin for the rooted_type
     #   parameter - used to pull generics information
-    # @param type [ComplexType] The type which is having its
+    # @param type [ComplexType::UniqueType] The type which is having its
     #   methods supplemented from fq_reference_tag
     # @param scope [Symbol] :class or :instance
     # @param visibility [Array<Symbol>] :public, :protected, and/or :private
@@ -775,15 +774,15 @@ module Solargraph
     def inner_get_methods_from_reference fq_reference_tag, namespace_pin, type, scope, visibility, deep, skip, no_core
       logger.debug { "ApiMap#add_methods_from_reference(type=#{type}) starting" }
 
-      parsed_reference_type = ComplexType.parse(fq_reference_tag).force_rooted
+      parsed_reference_type = ComplexType::UniqueType.parse_single(fq_reference_tag).force_rooted
       # A receiver without type parameters, e.g. a bare +Enumerable+, has
       # nothing to substitute for the reference's generics. Resolving in that
       # case collapses them to +undefined+ and destroys information that callers
       # may still bind from context, so leave the reference unresolved.
-      resolved_reference_type = if type.nil? || type.all_params.empty?
+      resolved_reference_type = if type.all_params.empty?
                                   parsed_reference_type
                                 else
-                                  parsed_reference_type.resolve_generics(namespace_pin, type)
+                                  parsed_reference_type.resolve_inner_generics(namespace_pin, type)
                                 end
       # @todo Can inner_get_methods be cached?  Lots of lookups of base types going on.
       methods = inner_get_methods(resolved_reference_type.tag, scope, visibility, deep, skip, no_core)
@@ -822,6 +821,47 @@ module Solargraph
 
     private
 
+    # Check if a class is a superclass of another class, uncached.
+    #
+    # @param sup [String] The superclass
+    # @param sub [String] The subclass
+    # @return [Boolean]
+    def uncached_super_and_sub? sup, sub
+      sup = ComplexType::UniqueType.try_parse_single(sup)
+      sub = ComplexType::UniqueType.try_parse_single(sub)
+      # @todo If two literals are different values of the same type, it would
+      #   make more sense for super_and_sub? to return true, but there are a
+      #   few callers that currently expect this to be false.
+      # @sg-ignore flow-sensitive typing should be able to handle redefinition
+      return false if sup.literal? && sub.literal? && sup.to_s != sub.to_s
+      # @sg-ignore flow sensitive typing should be able to handle redefinition
+      sup = sup.simplify_literals.to_s
+      # @sg-ignore flow sensitive typing should be able to handle redefinition
+      sub = sub.simplify_literals.to_s
+      return true if sup == sub
+      sc_fqns = sub
+      while (sc = store.get_superclass(sc_fqns))
+        # @sg-ignore flow sensitive typing needs to handle "if foo = bar"
+        sc_new = store.constants.dereference(sc)
+        # Cyclical inheritance is invalid
+        return false if sc_new == sc_fqns
+        sc_fqns = sc_new
+        return true if sc_fqns == sup
+      end
+      false
+    end
+
+    # Check if the host class includes the specified module, ignoring
+    # type parameters used, uncached.
+    #
+    # @param host_ns [String] The class namesapce (no type parameters)
+    # @param module_ns [String] The module namespace (no type parameters)
+    #
+    # @return [Boolean]
+    def uncached_type_include? host_ns, module_ns
+      store.get_includes(host_ns).map { |inc_tag| inc_tag.type.name }.include?(module_ns)
+    end
+
     # @param candidates [Array<Pin::BaseVariable>]
     # @param name [String]
     # @param closure [Pin::Closure]
@@ -849,7 +889,7 @@ module Solargraph
     # @param no_core [Boolean] Skip core classes if true
     # @return [Array<Pin::Base>]
     def inner_get_methods rooted_tag, scope, visibility, deep, skip, no_core = false
-      rooted_type = ComplexType.parse(rooted_tag).force_rooted
+      rooted_type = ComplexType::UniqueType.try_parse_single(rooted_tag).force_rooted
       fqns = rooted_type.namespace
       rooted_type.all_params
       namespace_pin = store.get_path_pins(fqns).select { |p| p.is_a?(Pin::Namespace) }.first
@@ -964,7 +1004,7 @@ module Solargraph
     # @param alias_pin [Pin::MethodAlias]
     # @return [Pin::Method, nil]
     def resolve_method_alias alias_pin
-      ancestors = store.get_ancestors(alias_pin.full_context.reduce_class_type.tag)
+      ancestors = store.get_ancestors(alias_pin.namespace)
       # @type [Pin::Method, nil]
       original = nil
 
@@ -995,7 +1035,7 @@ module Solargraph
       if original.nil?
         # :nocov:
         Solargraph.assert_or_log(:alias_target_missing) do
-          "Rejecting alias - target is missing while looking for #{alias_pin.full_context.tag} #{alias_pin.original} in #{alias_pin.scope} scope = #{alias_pin.inspect}"
+          "Rejecting alias - target is missing while looking for #{alias_pin.full_context.tags} #{alias_pin.original} in #{alias_pin.scope} scope = #{alias_pin.inspect}"
         end
         return nil
         # :nocov:
@@ -1044,7 +1084,7 @@ module Solargraph
     end
 
     # @param namespace_pin [Pin::Namespace]
-    # @param rooted_type [ComplexType]
+    # @param rooted_type [ComplexType::UniqueType]
     # @param pins [Enumerable<Pin::Base>]
     # @return [Array<Pin::Base>]
     def erase_generics namespace_pin, rooted_type, pins
@@ -1057,7 +1097,7 @@ module Solargraph
     end
 
     # @param namespace_pin [Pin::Namespace]
-    # @param rooted_type [ComplexType]
+    # @param rooted_type [ComplexType::UniqueType]
     def should_erase_generics_when_done? namespace_pin, rooted_type
       has_generics?(namespace_pin) && !can_resolve_generics?(namespace_pin, rooted_type)
     end
@@ -1068,7 +1108,7 @@ module Solargraph
     end
 
     # @param namespace_pin [Pin::Namespace]
-    # @param rooted_type [ComplexType]
+    # @param rooted_type [ComplexType::UniqueType]
     def can_resolve_generics? namespace_pin, rooted_type
       has_generics?(namespace_pin) && !rooted_type.all_params.empty?
     end

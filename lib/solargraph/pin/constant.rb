@@ -26,12 +26,12 @@ module Solargraph
       end
 
       def path
-        @path ||= context.namespace.to_s.empty? ? name : "#{context.namespace}::#{name}"
+        @path ||= namespace.empty? ? name : "#{namespace}::#{name}"
       end
 
       private
 
-      # @return [ComplexType]
+      # @return [Type]
       def generate_complex_type
         tags = docstring.tags(:return).map(&:types).flatten.compact
         tags = docstring.tags(:type).map(&:types).flatten.compact if tags.empty?

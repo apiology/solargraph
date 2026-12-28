@@ -14,6 +14,10 @@ module Solargraph
         @receiver_definitions = {}
         # @type [Hash{String => SourceMap::Clip}]
         @clips = {}
+        # @type [Hash{String => Boolean}]
+        @super_and_sub = {}
+        # @type [Hash{String => Boolean}]
+        @type_include = {}
       end
 
       def to_s
@@ -87,6 +91,36 @@ module Solargraph
         @receiver_definitions[path] = pin
       end
 
+      # @param sup [String]
+      # @param sub [String]
+      # @return [Boolean, nil]
+      def get_super_and_sub sup, sub
+        @super_and_sub["#{sup}|#{sub}"]
+      end
+
+      # @param sup [String]
+      # @param sub [String]
+      # @param value [Boolean]
+      # @return [Boolean]
+      def set_super_and_sub sup, sub, value
+        @super_and_sub["#{sup}|#{sub}"] = value
+      end
+
+      # @param host_ns [String]
+      # @param module_ns [String]
+      # @return [Boolean, nil]
+      def get_type_include host_ns, module_ns
+        @type_include["#{host_ns}|#{module_ns}"]
+      end
+
+      # @param host_ns [String]
+      # @param module_ns [String]
+      # @param value [Boolean]
+      # @return [Boolean]
+      def set_type_include host_ns, module_ns, value
+        @type_include["#{host_ns}|#{module_ns}"] = value
+      end
+
       # @return [void]
       def clear
         return if empty?
@@ -103,7 +137,7 @@ module Solargraph
 
       # @return [Array<Object>]
       def all_caches
-        [@methods, @constants, @qualified_namespaces, @receiver_definitions, @clips]
+        [@methods, @constants, @qualified_namespaces, @receiver_definitions, @clips, @super_and_sub, @type_include]
       end
     end
   end

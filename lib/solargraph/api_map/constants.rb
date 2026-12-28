@@ -50,7 +50,7 @@ module Solargraph
       # @param pin [Pin::Reference]
       # @return [String, nil]
       def dereference pin
-        qualify_type(pin.type, *pin.reference_gates)&.tag
+        qualify_type(pin.type, *pin.reference_gates)&.tags
       end
 
       # Collect a list of all constants defined in the specified gates.
@@ -71,29 +71,31 @@ module Solargraph
       # @return [String, nil] fully qualified tag
       def qualify tag, *gates
         type = ComplexType.try_parse(tag)
-        qualify_type(type, *gates)&.tag
+        qualify_type(type, *gates)&.tags
       end
 
-      # @param type [ComplexType, nil] The type to match
+      # @param type [Type, nil] The type to match
       # @param gates [Array<String>]
       #
-      # @return [ComplexType, nil] A new rooted ComplexType
+      # @return [Type, nil] A new rooted type
       def qualify_type type, *gates
         return nil if type.nil?
-        return type if type.selfy? || type.literal? || type.tag == 'nil' || type.interface? ||
-                       type.tag == 'Boolean'
 
         gates.push '' unless gates.include?('')
-        fqns = resolve(type.rooted_namespace, *gates)
-        return unless fqns
-        pin = store.get_path_pins(fqns).first
-        if pin.is_a?(Pin::Constant)
-          # @sg-ignore Need to add nil check here
-          const = Solargraph::Parser::NodeMethods.unpack_name(pin.assignment)
-          return unless const
-          fqns = resolve(const, *pin.gates)
+        type.qualify_parts do |name|
+          fqns = resolve(name, *gates)
+          next nil unless fqns
+
+          pin = store.get_path_pins(fqns).first
+          if pin.is_a?(Pin::Constant)
+            # @sg-ignore Need to add nil check here
+            const = Solargraph::Parser::NodeMethods.unpack_name(pin.assignment)
+            next nil unless const
+
+            fqns = resolve(const, *pin.gates) || name.delete_prefix('::')
+          end
+          fqns
         end
-        type.recreate(new_name: fqns, make_rooted: true)
       end
 
       # @return [void]

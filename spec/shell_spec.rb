@@ -82,6 +82,33 @@ describe Solargraph::Shell do
         expect(output).to include('Scanned ').and include(' seconds.')
       end
     end
+
+    context 'with verbose output' do
+      let(:api_map) { Solargraph::ApiMap.new }
+
+      before do
+        api_map.map Solargraph::Source.load_string(%(
+          class Foo
+            def bar
+              baz = 1
+            end
+          end
+        ), 'test.rb')
+        source_map = api_map.source_map('test.rb')
+        allow(Solargraph::ApiMap).to receive(:load_with_cache).and_return(api_map)
+        allow(api_map).to receive(:pins).and_return([Solargraph::Pin::ROOT_PIN] + source_map.pins + source_map.locals)
+      end
+
+      it 'describes each pin by its path, closure or namespace, and location' do
+        output = capture_stdout do
+          shell.options = { directory: 'spec/fixtures/workspace', verbose: true }
+          shell.scan
+        end
+
+        expect(output.lines.first(5).map(&:chomp))
+          .to eq([' | ', ' |  (test.rb 0)', 'Foo (test.rb 1)', 'Foo#bar (test.rb 2)', 'Foo#bar | baz (test.rb 3)'])
+      end
+    end
   end
 
   describe 'typecheck' do
@@ -166,12 +193,11 @@ describe Solargraph::Shell do
 
   describe 'pin on a class' do
     let(:api_map) { instance_double(Solargraph::ApiMap) }
-    let(:string_pin) { instance_double(Solargraph::Pin::Namespace, name: 'String') }
+    let(:string_pin) { instance_double(Solargraph::Pin::Namespace, name: 'String', path: 'String') }
 
     before do
       allow(Solargraph::ApiMap).to receive(:load_with_cache).and_return(api_map)
       allow(Solargraph::Pin::Namespace).to receive(:===).with(string_pin).and_return(true)
-      allow(string_pin).to receive(:return_type).and_return(Solargraph::ComplexType.parse('String'))
       allow(api_map).to receive(:get_path_pins).with('String').and_return([string_pin])
     end
 

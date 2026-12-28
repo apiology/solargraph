@@ -200,8 +200,8 @@ module Solargraph
 
       # @param pin [Pin::BaseVariable]
       # @param presence [Range]
-      # @param downcast_type [ComplexType, nil]
-      # @param downcast_not_type [ComplexType, nil]
+      # @param downcast_type [Type, nil]
+      # @param downcast_not_type [Type, nil]
       #
       # @return [void]
       def add_downcast_var pin, presence:, downcast_type:, downcast_not_type:
@@ -218,7 +218,7 @@ module Solargraph
         end
       end
 
-      # @param facts_by_pin [Hash{Pin::BaseVariable => Array<Hash{:type, :not_type => ComplexType}>}]
+      # @param facts_by_pin [Hash{Pin::BaseVariable => Array<Hash{:type, :not_type => Type}>}]
       # @param presences [Array<Range>]
       #
       # @return [void]
@@ -227,6 +227,7 @@ module Solargraph
         # Add specialized vars for the rest of the block
         #
         facts_by_pin.each_pair do |pin, facts|
+          # @sg-ignore https://github.com/castwide/solargraph/pull/1461
           facts.each do |fact|
             downcast_type = fact.fetch(:type, nil)
             downcast_not_type = fact.fetch(:not_type, nil)

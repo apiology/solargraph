@@ -141,6 +141,7 @@ module Solargraph
         code_lines = @code.lines
         @source.associated_comments.each do |line, comments|
           src_pos = if line
+                      # @sg-ignore https://github.com/castwide/solargraph/pull/1461
                       Position.new(line,
                                    code_lines[line].to_s.chomp.index(/[^\s]/) || 0)
                     else
@@ -150,6 +151,7 @@ module Solargraph
                     end
           # @sg-ignore Need to add nil check here
           com_pos = Position.new(line + 1 - comments.length, 0)
+          # @sg-ignore https://github.com/castwide/solargraph/pull/1461
           process_comment(src_pos, com_pos, comments.join(''))
         end
       rescue StandardError => e

@@ -50,26 +50,26 @@ module Solargraph
       source_map.source
     end
 
-    # @param inferred [ComplexType, ComplexType::UniqueType]
-    # @param expected [ComplexType, ComplexType::UniqueType]
+    # @param inferred [Type]
+    # @param expected [Type]
     def return_type_conforms_to? inferred, expected
       conforms_to?(inferred, expected, :return_type)
     end
 
-    # @param inferred [ComplexType, ComplexType::UniqueType]
-    # @param expected [ComplexType, ComplexType::UniqueType]
+    # @param inferred [Type]
+    # @param expected [Type]
     def arg_conforms_to? inferred, expected
       conforms_to?(inferred, expected, :method_call)
     end
 
-    # @param inferred [ComplexType, ComplexType::UniqueType]
-    # @param expected [ComplexType, ComplexType::UniqueType]
+    # @param inferred [Type]
+    # @param expected [Type]
     def assignment_conforms_to? inferred, expected
       conforms_to?(inferred, expected, :assignment)
     end
 
-    # @param inferred [ComplexType, ComplexType::UniqueType]
-    # @param expected [ComplexType, ComplexType::UniqueType]
+    # @param inferred [Type]
+    # @param expected [Type]
     # @param scenario [Symbol]
     def conforms_to? inferred, expected, scenario
       rules_arr = []
@@ -146,7 +146,6 @@ module Solargraph
       result = []
       declared = pin.typify(api_map).self_to_type(pin.full_context).qualify(api_map, *pin.gates)
       if declared.undefined?
-        # @sg-ignore Need to add nil check here
         if pin.return_type.undefined? && rules.require_type_tags?
           if pin.attribute?
             inferred = pin.probe(api_map).self_to_type(pin.full_context)
@@ -157,7 +156,6 @@ module Solargraph
           else
             result.push Problem.new(pin.location, "Missing @return tag for #{pin.path}", pin: pin)
           end
-          # @sg-ignore Need to add nil check here
         elsif pin.return_type.defined? && !resolved_constant?(pin)
           result.push Problem.new(pin.location, "Unresolved return type #{pin.return_type} for #{pin.path}", pin: pin)
         elsif rules.must_tag_or_infer? && pin.probe(api_map).undefined?
@@ -197,13 +195,21 @@ module Solargraph
     # @return [Boolean]
     def resolved_constant? pin
       return true if pin.typify(api_map).defined?
-      constant_pins = api_map.get_constants('', *pin.closure.gates)
-                             .select { |p| p.name == pin.return_type.namespace }
-      return true if constant_pins.find { |p| p.typify(api_map).defined? }
-      # will need to probe when a constant name is assigned to a
-      # class/module (alias)
-      return true if constant_pins.find { |p| p.probe(api_map).defined? }
-      false
+      gates = pin.closure&.gates || ['']
+      constants = api_map.get_constants('', *gates)
+      # each named part must qualify on its own or name a constant
+      # whose value resolves (probe covers a constant assigned a
+      # class/module, i.e. an alias)
+      resolved = pin.return_type.qualify_parts do |name|
+        qualified = api_map.qualify(name, *gates)
+        next qualified if qualified
+
+        constant = constants.find do |p|
+          p.name == name.delete_prefix('::') && (p.typify(api_map).defined? || p.probe(api_map).defined?)
+        end
+        constant&.path
+      end
+      !resolved.nil?
     end
 
     # @param pin [Pin::Base]
@@ -237,7 +243,7 @@ module Solargraph
         # @param name [String]
         # @param data [Hash{Symbol => BasicObject}]
         params.each_pair do |name, data|
-          # @type [ComplexType]
+          # @type [Type]
           type = data[:qualified]
           if type.undefined?
             result.push Problem.new(pin.location, "Unresolved type #{data[:tagged]} for #{name} param on #{pin.path}",
@@ -260,7 +266,6 @@ module Solargraph
         # @sg-ignore Need to add nil check here
         if pin.return_type.defined?
           declared = pin.typify(api_map)
-          next if declared.duck_type?
           if declared.defined? && pin.assignment
             if rules.validate_tags?
               inferred = pin.probe(api_map)
@@ -360,10 +365,11 @@ module Solargraph
             base = base.base
           end
           all_closest = all_found.map { |pin| pin.typify(api_map) }
-          closest = ComplexType.new(all_closest.flat_map(&:items).uniq)
+          closest = ComplexType.new(all_closest)
           # @todo remove the internal_or_core? check at a higher-than-strict level
-          if (!found || found.is_a?(Pin::BaseVariable) || (closest.defined? && internal_or_core?(found))) && !(closest.generic? || ignored_pins.include?(found))
-            if closest.defined?
+          if (!found || found.is_a?(Pin::BaseVariable) || (closest.defined? && internal_or_core?(found))) && !(closest.any_generic? || ignored_pins.include?(found))
+            # An empty union is defined but names no receiver to report.
+            if closest.defined? && all_closest.any?
               result.push Problem.new(location, "Unresolved call to #{missing.links.last.word} on #{closest}")
             else
               result.push Problem.new(location, "Unresolved call to #{missing.links.last.word}")
@@ -403,12 +409,12 @@ module Solargraph
         ap = if base.links.last.is_a?(Solargraph::Source::Chain::ZSuper)
                arity_problems_for(pin, fake_args_for(closure_pin), location)
              elsif pin.path == 'Class#new'
-               fqns = if base.links.one?
-                        closure_pin.namespace
+               init = if base.links.one?
+                        api_map.get_method_stack(closure_pin.namespace, 'initialize').first
                       else
-                        base.base.infer(api_map, closure_pin, locals).namespace
+                        base.base.infer(api_map, closure_pin, locals).reduce_class_type
+                            .reachable_method_stack(api_map, 'initialize').first
                       end
-               init = api_map.get_method_stack(fqns, 'initialize').first
 
                # @type [::Array<Solargraph::TypeChecker::Problem>]
                init ? arity_problems_for(init, arguments, location) : []
@@ -536,11 +542,11 @@ module Solargraph
         if data.nil?
           # @todo Some level (strong, I guess) should require the param here
         else
-          # @type [ComplexType, ComplexType::UniqueType]
+          # @type [Type]
           ptype = data[:qualified]
           ptype = ptype.self_to_type(pin.context)
           unless ptype.undefined?
-            # @type [ComplexType]
+            # @type [Type]
             argtype = argchain.infer(api_map, closure_pin, locals).self_to_type(closure_pin.context)
             # @todo Unresolved call to defined?
             if argtype.defined? && ptype && !arg_conforms_to?(argtype, ptype)
@@ -568,9 +574,10 @@ module Solargraph
       kwargs.each_pair do |pname, argchain|
         next unless params.key?(pname.to_s)
         # @sg-ignore
-        # @type [ComplexType]
+        # @type [Type]
         raw_ptype = params[pname.to_s][:qualified]
         ptype = raw_ptype.self_to_type(pin.context)
+        # @sg-ignore https://github.com/castwide/solargraph/pull/1461
         argtype = argchain.infer(api_map, closure_pin, locals)
         argtype = argtype.self_to_type(closure_pin.context)
         if argtype.defined? && ptype && !arg_conforms_to?(argtype, ptype)
@@ -581,7 +588,7 @@ module Solargraph
       result
     end
 
-    # @param param_details [Hash{String => Hash{Symbol => String, ComplexType}}]
+    # @param param_details [Hash{String => Hash{Symbol => String, Type}}]
     # @param pin [Pin::Method, Pin::Signature]
     # @param relevant_pin [Pin::Method, Pin::Signature] the pin which is under inspection
     # @return [void]
@@ -594,7 +601,7 @@ module Solargraph
         next if tag.types.nil?
         details = {
           tagged: tag.types.join(', '),
-          qualified: Solargraph::ComplexType.try_parse(*tag.types).qualify(api_map, pin.full_context.namespace)
+          qualified: Solargraph::ComplexType.try_parse(*tag.types).qualify(api_map, *pin.gates)
         }
         # don't complain about a param that didn't come from the pin we're looking at anyway
         if details[:qualified].defined? ||
@@ -605,9 +612,9 @@ module Solargraph
     end
 
     # @param pin [Pin::Signature]
-    # @return [Hash{String => Hash{Symbol => String, ComplexType}}]
+    # @return [Hash{String => Hash{Symbol => String, Type}}]
     def signature_param_details pin
-      # @type [Hash{String => Hash{Symbol => String, ComplexType}}]
+      # @type [Hash{String => Hash{Symbol => String, Type}}]
       result = {}
       pin.parameters.each do |param|
         type = param.typify(api_map)
@@ -635,9 +642,9 @@ module Solargraph
     # The original signature defines the parameters, but other
     # signatures and method pins can help by adding type information
     #
-    # @param param_details [Hash{String => Hash{Symbol => String, ComplexType}}]
+    # @param param_details [Hash{String => Hash{Symbol => String, Type}}]
     # @param param_names [Array<String>]
-    # @param new_param_details [Hash{String => Hash{Symbol => String, ComplexType}}]
+    # @param new_param_details [Hash{String => Hash{Symbol => String, Type}}]
     #
     # @return [void]
     def add_to_param_details param_details, param_names, new_param_details
@@ -652,7 +659,7 @@ module Solargraph
 
     # @param signature [Pin::Signature]
     # @param method_pin_stack [Array<Pin::Method>]
-    # @return [Hash{String => Hash{Symbol => String, ComplexType}}]
+    # @return [Hash{String => Hash{Symbol => String, Type}}]
     def param_details_from_stack signature, method_pin_stack
       signature_type = signature.typify(api_map)
       signature = signature.proxy signature_type
@@ -717,7 +724,7 @@ module Solargraph
           base = base.base
         end
         all_closest = all_found.map { |pin| pin.typify(api_map) }
-        closest = ComplexType.new(all_closest.flat_map(&:items).uniq)
+        closest = ComplexType.new(all_closest)
         return false if !found || closest.defined? || internal?(found)
       end
       true

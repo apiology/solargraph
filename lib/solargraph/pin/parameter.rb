@@ -22,6 +22,16 @@ module Solargraph
         @decl = decl
       end
 
+      # Every parameter belongs to a method or block
+      #
+      # @return [Pin::Callable]
+      def closure
+        callable = super
+        return callable if callable.is_a?(Pin::Callable)
+
+        raise "Parameter #{name} has no method or block"
+      end
+
       def type_location
         super || closure&.type_location
       end
@@ -93,9 +103,9 @@ module Solargraph
         end
       end
 
-      # @return [String]
+      # @return [Array(String, Type)]
       def type_arity_decl
-        arity_decl + return_type.items.count.to_s
+        [arity_decl, return_type]
       end
 
       def arg?
@@ -179,7 +189,7 @@ module Solargraph
       end
 
       # @sg-ignore super always sets @return_type to something
-      # @return [ComplexType]
+      # @return [Type]
       def return_type
         if @return_type.nil?
           @return_type = ComplexType::UNDEFINED
@@ -217,7 +227,6 @@ module Solargraph
       # @return [Integer]
       def index
         method_pin = closure
-        # @sg-ignore Need to add nil check here
         method_pin.parameter_names.index(name)
       end
 
@@ -234,7 +243,7 @@ module Solargraph
         adjust_type api_map, super.self_to_type(full_context)
       end
 
-      # @param atype [ComplexType]
+      # @param atype [Type]
       # @param api_map [ApiMap]
       def compatible_arg? atype, api_map
         # make sure we get types from up the method
@@ -246,7 +255,7 @@ module Solargraph
                                           ptype,
                                           :method_call,
                                           %i[allow_empty_params allow_undefined])
-        ptype.generic?
+        ptype.any_generic?
       end
 
       # @sg-ignore flow sensitive typing needs to handle attrs
@@ -264,9 +273,7 @@ module Solargraph
 
       # @return [YARD::Tags::Tag, nil]
       def param_tag
-        # @sg-ignore Need to add nil check here
         params = closure.docstring.tags(:param)
-        # @sg-ignore Need to add nil check here
         params.each do |p|
           return p if p.name == name
         end
@@ -275,18 +282,17 @@ module Solargraph
       end
 
       # @param api_map [ApiMap]
-      # @return [ComplexType]
+      # @return [Type]
       def typify_block_param api_map
         block_pin = closure
-        return block_pin.typify_parameters(api_map)[index] if block_pin.is_a?(Pin::Block) && block_pin.receiver && index
+        return block_pin.typify_parameters(api_map).fetch(index) if block_pin.is_a?(Pin::Block) && block_pin.receiver && index
         ComplexType::UNDEFINED
       end
 
       # @param api_map [ApiMap]
-      # @return [ComplexType]
+      # @return [Type]
       def typify_method_param api_map
-        # @sg-ignore Need to add nil check here
-        meths = api_map.get_method_stack(closure.full_context.tag, closure.name, scope: closure.scope)
+        meths = closure.full_context.reachable_method_stack(api_map, closure.name)
         # meths.shift # Ignore the first one
         meths.each do |meth|
           found = nil

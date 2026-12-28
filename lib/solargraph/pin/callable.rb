@@ -8,11 +8,11 @@ module Solargraph
 
       attr_accessor :parameters
 
-      # @return [ComplexType, nil]
+      # @return [Type, nil]
       attr_reader :return_type
 
       # @param block [Signature, nil]
-      # @param return_type [ComplexType, nil]
+      # @param return_type [Type, nil]
       # @param parameters [::Array<Pin::Parameter>]
       # @param block_required [Boolean] Whether callers must pass a block, per
       #   an RBS non-optional block (`{ ... }` rather than `?{ ... }`).
@@ -112,31 +112,23 @@ module Solargraph
         [generics, blockless_parameters.map(&:arity_decl), block&.arity]
       end
 
-      # e.g., [["T"], "1", "?3", "foo:5"] - parameter arity
-      #   declarations, including the number of unique types in each
-      #   parameter.  Used to determine whether combining two
-      #   signatures has lost useful information mapping specific
-      #   parameter types to specific return types.
+      # e.g., [["T"], [["", "String"], ["?", "Integer"]], nil] - parameter
+      #   arity declarations with each parameter's type.  Used to
+      #   determine whether combining two signatures has lost useful
+      #   information mapping specific parameter types to specific
+      #   return types.
       #
-      # @return [Array<Array, String, nil>]
+      # @return [Array<Array, nil>]
       def type_arity
         [generics, blockless_parameters.map(&:type_arity_decl), block&.type_arity]
       end
 
-      # Same as type_arity, but includes return type arity at the front.
-      #
-      # @return [Array<Array, String, nil>]
-      def full_type_arity
-        # @sg-ignore flow sensitive typing needs to handle attrs
-        [return_type ? return_type.items.count.to_s : nil] + type_arity
-      end
-
       # @param generics_to_resolve [Enumerable<String>]
-      # @param arg_types [Array<ComplexType>, nil]
-      # @param return_type_context [ComplexType, nil]
-      # @param yield_arg_types [Array<ComplexType>, nil]
-      # @param yield_return_type_context [ComplexType, nil]
-      # @param resolved_generic_values [Hash{String => ComplexType}]
+      # @param arg_types [Array<Type>, nil]
+      # @param return_type_context [Type, nil]
+      # @param yield_arg_types [Array<Type>, nil]
+      # @param yield_return_type_context [Type, nil]
+      # @param resolved_generic_values [Hash{String => Type}]
       #
       # @return [self]
       def resolve_generics_from_context generics_to_resolve,
@@ -150,6 +142,7 @@ module Solargraph
           if arg_types.nil?
             param.dup
           else
+            # @sg-ignore https://github.com/castwide/solargraph/pull/1461
             param.resolve_generics_from_context(generics_to_resolve,
                                                 arg_types[i],
                                                 resolved_generic_values: resolved_generic_values)
@@ -185,11 +178,11 @@ module Solargraph
       end
 
       # @param generics_to_resolve [::Array<String>]
-      # @param arg_types [Array<ComplexType>, nil]
-      # @param return_type_context [ComplexType, nil]
-      # @param yield_arg_types [Array<ComplexType>, nil]
-      # @param yield_return_type_context [ComplexType, nil]
-      # @param resolved_generic_values [Hash{String => ComplexType}]
+      # @param arg_types [Array<Type>, nil]
+      # @param return_type_context [Type, nil]
+      # @param yield_arg_types [Array<Type>, nil]
+      # @param yield_return_type_context [Type, nil]
+      # @param resolved_generic_values [Hash{String => Type}]
       #
       # @return [self]
       def resolve_generics_from_context_until_complete generics_to_resolve,
@@ -225,8 +218,8 @@ module Solargraph
                                                              resolved_generic_values: resolved_generic_values)
       end
 
-      # @yieldparam [ComplexType]
-      # @yieldreturn [ComplexType]
+      # @yieldparam [ComplexType::UniqueType]
+      # @yieldreturn [ComplexType::UniqueType]
       # @return [self]
       def transform_types &transform
         # @todo 'super' alone should work here I think, but doesn't typecheck at level typed

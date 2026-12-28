@@ -4,7 +4,7 @@ module Solargraph
   module Pin
     class Reference
       class TypeAlias < Reference
-        # @param return_type [ComplexType]
+        # @param return_type [Type]
         # @param [Hash{Symbol => Object}] splat
         def initialize return_type:, **splat
           super(**splat)

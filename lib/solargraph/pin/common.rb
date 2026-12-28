@@ -9,8 +9,11 @@ module Solargraph
       # @!method reset_generated!
       #   @abstract
       #   @return [void]
+      # @!method path
+      #   @abstract
+      #   @return [String]
       # @type @closure [Pin::Closure, nil]
-      # @type @binder [ComplexType, ComplexType::UniqueType, nil]
+      # @type @binder [Type, nil]
 
       # @todo Missed nil violation
       # @return [Location, nil]
@@ -39,24 +42,59 @@ module Solargraph
       end
 
       # @todo redundant with Base#return_type?
-      # @return [ComplexType]
+      # @return [Type]
       def return_type
         @return_type ||= ComplexType::UNDEFINED
       end
 
-      # @return [ComplexType, ComplexType::UniqueType]
+      # @return [Type]
       def context
         # Get the static context from the nearest namespace
         @context ||= find_context
       end
-      alias full_context context
 
-      # @return [String]
-      def namespace
-        context.namespace.to_s
+      # Dispatches to the receiver's own #context; an alias would bind
+      # to this one and skip Closure#context's instance reduction.
+      #
+      # @return [Type]
+      def full_context
+        context
       end
 
-      # @return [ComplexType, ComplexType::UniqueType]
+      # The namespace this pin is lexically defined in: the nearest
+      # enclosing class or module, or the namespace of the nearest
+      # enclosing method. Blocks are passed through, as Ruby does for
+      # constant definitions.
+      #
+      # @return [String]
+      def namespace
+        here = closure
+        return '' if here.nil?
+        return here.path if here.is_a?(Pin::Namespace)
+
+        here.namespace
+      end
+
+      # The namespace self is an instance or the singleton of in this
+      # pin's code, as written; a block rebound from a type at runtime
+      # is not followed.
+      #
+      # @return [String]
+      def self_namespace
+        here = closure
+        here ? here.self_namespace : ''
+      end
+
+      # Whether self in this pin's code is a class object or an
+      # instance, as written.
+      #
+      # @return [::Symbol] :class or :instance
+      def self_scope
+        here = closure
+        here ? here.self_scope : :class
+      end
+
+      # @return [Type]
       # @sg-ignore https://github.com/castwide/solargraph/pull/1100
       def binder
         @binder || context
@@ -65,11 +103,6 @@ module Solargraph
       # @return [String]
       def comments
         @comments ||= ''
-      end
-
-      # @return [String]
-      def path
-        @path ||= name.empty? ? context.namespace : "#{context.namespace}::#{name}"
       end
 
       # @yieldparam [Pin::Base]
@@ -90,7 +123,7 @@ module Solargraph
 
       private
 
-      # @return [ComplexType]
+      # @return [Type]
       def find_context
         here = closure
         until here.nil?
