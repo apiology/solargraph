@@ -80,8 +80,10 @@ module Solargraph
         meths.each do |meth|
           next if meth.block.nil?
 
+          # a yielded self is the receiver, which destructuring needs to see
+          receiver_type = chain.base.infer(api_map, self, locals)
           # @sg-ignore flow sensitive typing needs to handle attrs
-          yield_types = meth.block.parameters.map(&:return_type)
+          yield_types = meth.block.parameters.map { |param| param.return_type.self_to_type(receiver_type) }
           # 'arguments' is what the method says it will yield to the
           # block; 'parameters' is what the block accepts
           argument_types = destructure_yield_types(api_map, yield_types, parameters)
@@ -96,7 +98,8 @@ module Solargraph
                 namespace_pin = api_map.get_namespace_pins(meth.namespace, closure.namespace).first
                 arg_type.resolve_generics(namespace_pin, param_type)
               else
-                arg_type.self_to_type(chain.base.infer(api_map, self, locals)).qualify(api_map, *meth.gates)
+                # @sg-ignore https://github.com/castwide/solargraph/pull/1461
+                arg_type.self_to_type(receiver_type).qualify(api_map, *meth.gates)
               end
             end
           end

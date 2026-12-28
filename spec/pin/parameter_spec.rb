@@ -45,6 +45,18 @@ describe Solargraph::Pin::Parameter do
     expect(api_map.clip_at('file.rb', [5, 27]).infer.rooted_tags).to eq('::String')
   end
 
+  it 'splats a yielded self across several block parameters' do
+    api_map = Solargraph::ApiMap.new
+    source = Solargraph::Source.load_string(%(
+      # @param list [Array<String>]
+      def m list
+        list.partition(&:empty?).then { |a, b| b }
+      end
+    ), 'file.rb')
+    api_map.map source
+    expect(api_map.clip_at('file.rb', [3, 48]).infer.rooted_tags).to eq('::Array<::String>')
+  end
+
   it 'infers generic types' do
     source = Solargraph::Source.load_string(%(
       # @generic GenericTypeParam
