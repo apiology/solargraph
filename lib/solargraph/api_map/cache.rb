@@ -106,6 +106,10 @@ module Solargraph
         @super_and_sub["#{sup}|#{sub}"] = value
       end
 
+      # The cached result of ApiMap#type_include?: whether host_ns's own
+      # body includes module_ns, as in ('Foo', 'Enumerable') for
+      # +class Foo; include Enumerable; end+. Nil until computed.
+      #
       # @param host_ns [String]
       # @param module_ns [String]
       # @return [Boolean, nil]

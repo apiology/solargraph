@@ -718,11 +718,13 @@ module Solargraph
       cache.set_super_and_sub(sup, sub, uncached_super_and_sub?(sup, sub))
     end
 
-    # Check if the host class includes the specified module, ignoring
-    # type parameters used.
+    # Check if an include call in the host class's own body names the
+    # module as written, ignoring type parameters: after +module Outer;
+    # class A; include M; end; end+, ('Outer::A', 'M') is true and
+    # ('Outer::A', 'Outer::M') is false.
     #
-    # @param host_ns [String] The class namesapce (no type parameters)
-    # @param module_ns [String] The module namespace (no type parameters)
+    # @param host_ns [String] The fully qualified class namespace (no type parameters)
+    # @param module_ns [String] The module name as the include call writes it (no type parameters)
     #
     # @return [Boolean]
     def type_include? host_ns, module_ns
