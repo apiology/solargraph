@@ -153,8 +153,9 @@ module Solargraph
           definitions.push method_pin
           method_pin.return_type
         end
-        @resolved_methods = definitions.uniq
-        @union_return_type = return_type if @resolved_methods.length > 1
+        @resolved_methods = definitions
+        # a union receiver yields one definition per type in it
+        @union_return_type = return_type if definitions.length > 1
         @resolved_method = definitions.first
       end
 
