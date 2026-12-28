@@ -103,11 +103,9 @@ module Solargraph
         end
       end
 
-      # The type as its tags, so ::Foo and Foo match
-      #
-      # @return [Array(String, String)]
+      # @return [Array(String, ComplexType, ComplexType::UniqueType)]
       def type_arity_decl
-        [arity_decl, return_type.to_s]
+        [arity_decl, return_type]
       end
 
       def arg?
