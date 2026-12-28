@@ -37,4 +37,22 @@ describe Solargraph::Typedef::Concrete do
       expect(type).not_to be_generic
     end
   end
+
+  describe '#void?' do
+    it 'is true only for void' do
+      expect(%w[void String].map { |name| described_class.new(name).void? }).to eq([true, false])
+    end
+  end
+
+  describe '#duck_type?' do
+    it 'is true only for a type that names a method' do
+      expect(%w[#to_s String].map { |name| described_class.new(name).duck_type? }).to eq([true, false])
+    end
+  end
+
+  describe '#tuple?' do
+    it 'is false for Tuple, like ComplexType::TypeMethods#tuple?' do
+      expect(described_class.new('Tuple')).not_to be_tuple
+    end
+  end
 end

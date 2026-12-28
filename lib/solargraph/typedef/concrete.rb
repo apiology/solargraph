@@ -68,6 +68,29 @@ module Solargraph
         base.to_s == 'nil'
       end
 
+      # Whether this is void, the type of a value meant to be ignored.
+      #
+      # @return [Boolean]
+      def void?
+        base.to_s == 'void'
+      end
+
+      # Whether this is a duck type such as #to_s, which names a method
+      # rather than a class.
+      #
+      # @return [Boolean]
+      def duck_type?
+        base.to_s.start_with?('#')
+      end
+
+      # Whether this is a tuple; false while ComplexType::TypeMethods#tuple?
+      # is, until https://github.com/castwide/solargraph/pull/1461 enables it.
+      #
+      # @return [Boolean]
+      def tuple?
+        false
+      end
+
       def rooted?
         all.all?(&:rooted?)
       end
@@ -91,7 +114,7 @@ module Solargraph
       # @param api_map [ApiMap]
       # @return [Array<Pin::Method>]
       def reachable_methods api_map
-        return [] if undefined? || to_s == 'void'
+        return [] if undefined? || void?
 
         receiver = class_object_of || self
         api_map.get_methods(receiver.base.to_s,
@@ -108,7 +131,7 @@ module Solargraph
         receiver = class_object_of || self
         name = receiver.base.to_s
         name = 'NilClass' if receiver.nullable?
-        name = 'Object' if name.start_with?('#')
+        name = 'Object' if receiver.duck_type?
         name = 'Array' if name == 'Tuple'
         api_map.get_path_pins(name)
       end
@@ -121,7 +144,7 @@ module Solargraph
       # @param gates [Array<String>]
       # @return [Array<Pin::Constant, Pin::Namespace>]
       def reachable_constants api_map, context, *gates
-        return [] if undefined? || to_s == 'void'
+        return [] if undefined? || void?
 
         receiver = class_object_of || self
         api_map.get_constants(receiver.base.to_s, context, *gates)
