@@ -279,8 +279,8 @@ module Solargraph
     # @yieldreturn [String, nil]
     # @return [ComplexType, nil]
     def qualify_parts &block
-      parts = @items.map { |item| item.qualify_parts(&block) }
-      ComplexType.new(parts) unless parts.any?(&:nil?)
+      members = @items.map { |member| member.qualify_parts(&block) }
+      ComplexType.new(members) unless members.any?(&:nil?)
     end
 
     # Pooled, like reachable_methods: self is one member at a time.

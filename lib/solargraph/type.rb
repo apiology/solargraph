@@ -86,13 +86,14 @@ module Solargraph
 
     # @!method qualify_parts(&block)
     #   @abstract
-    #   The type you call this method on, with each member's constant name
-    #   replaced by the fully qualified name the block gives for it,
-    #   rooted.
+    #   This type with each member's name replaced, rooted, by the fully
+    #   qualified name the block gives for it. A union's members are the
+    #   types it joins; any other type is its own single member. Type
+    #   parameters are left as written.
     #
     #   Members whose name is known not to be a constant (self, nil,
     #   literals, void, generics, duck types, interfaces, Boolean) are
-    #   kept and not yielded. Type parameters are not visited.
+    #   kept and not yielded.
     #
     #   @yieldparam name [String] a member's name as written, with a
     #     leading :: when rooted; it may name no constant at all

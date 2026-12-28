@@ -76,8 +76,8 @@ module Solargraph
       # @yieldreturn [String, nil]
       # @return [Typeset, nil]
       def qualify_parts &block
-        parts = types.map { |type| type.qualify_parts(&block) }
-        Typeset.new(parts) unless parts.any?(&:nil?)
+        members = types.map { |member| member.qualify_parts(&block) }
+        Typeset.new(members) unless members.any?(&:nil?)
       end
 
       # True if this typeset contains both of the literal types, +true+ and
