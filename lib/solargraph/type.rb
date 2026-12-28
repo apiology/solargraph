@@ -5,6 +5,9 @@ module Solargraph
   # (Typedef::Concrete) and a union of types (Typedef::Typeset). A new
   # kind subclasses Type and works at every call site written against it.
   #
+  # The types a union joins are its members: Typeset#types, or the
+  # UniqueTypes of a ComplexType.
+  #
   # spec/type_contract_spec.rb checks that each implementation defines
   # every method below.
   #
@@ -100,7 +103,7 @@ module Solargraph
     #
     #   @param api_map [ApiMap]
     #   @return [Array<Pin::Base>] for a union, the pins of each member in
-    #     order, with duplicates kept
+    #     the order the union lists them, with duplicates kept
 
     # @!method reachable_constants(api_map, context, *gates)
     #   @abstract
