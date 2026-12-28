@@ -401,16 +401,13 @@ module Solargraph
         pin = first_pin
         ap = if base.links.last.is_a?(Solargraph::Source::Chain::ZSuper)
                arity_problems_for(pin, fake_args_for(closure_pin), location)
-             elsif pin.path == 'Class#new'
-               init = if base.links.one?
-                        api_map.get_method_stack(closure_pin.namespace, 'initialize').first
-                      else
-                        base.base.infer(api_map, closure_pin, locals).reduce_class_type
-                            .reachable_method_stack(api_map, 'initialize').first
-                      end
-
+             elsif pin.path == 'Class#new' && base.links.one?
+               init = api_map.get_method_stack(closure_pin.namespace, 'initialize').first
                # @type [::Array<Solargraph::TypeChecker::Problem>]
                init ? arity_problems_for(init, arguments, location) : []
+             elsif pin.path == 'Class#new'
+               instance_type = base.base.infer(api_map, closure_pin, locals).reduce_class_type
+               initialize_arity_problems(instance_type, arguments, location)
              else
                arity_problems_for(pin, arguments, location)
              end
@@ -733,6 +730,26 @@ module Solargraph
         r
       end
       results.first
+    end
+
+    # Arity problems for calling new with +arguments+ on a class whose
+    # instances are +instance_type+, checked against #initialize on each
+    # type in it; with loose unions, none when any type accepts them.
+    #
+    # @param instance_type [ComplexType, ComplexType::UniqueType]
+    # @param arguments [Array<Source::Chain>]
+    # @param location [Location]
+    # @return [Array<Problem>]
+    def initialize_arity_problems instance_type, arguments, location
+      per_type = []
+      instance_type.call_return_type('initialize', api_map) do |_receiver, init|
+        per_type.push arity_problems_for(init, arguments, location)
+        # only each type's arity is needed, not what the call returns
+        init.return_type
+      end
+      return [] if api_map.loose_unions && per_type.any?(&:empty?)
+
+      per_type.flatten.uniq(&:message)
     end
 
     # @param pin [Pin::Method]

@@ -1629,5 +1629,27 @@ describe Solargraph::TypeChecker do
       ))
       expect(checker.problems.map(&:message)).to be_empty
     end
+
+    it 'reports a new call that a later class in a union cannot take' do
+      checker = type_checker(%(
+        class Foo
+          # @param a [Integer]
+          def initialize a
+            @a = a
+          end
+        end
+
+        class Bar
+          def initialize; end
+        end
+
+        # @param klass [Class, Class<Foo>, Class<Bar>]
+        # @return [Object]
+        def build klass
+          klass.new(1)
+        end
+      ))
+      expect(checker.problems.map(&:message)).to include('Too many arguments to Bar#initialize')
+    end
   end
 end

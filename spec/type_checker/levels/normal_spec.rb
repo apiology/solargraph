@@ -929,5 +929,22 @@ describe Solargraph::TypeChecker do
       ))
       expect(checker.problems).to be_empty
     end
+
+    it 'accepts a new call that one class in a union can take' do
+      checker = type_checker(%(
+        class Foo
+          # @param a [Integer]
+          def initialize a
+            @a = a
+          end
+        end
+
+        # @param klass [Class, Class<Foo>]
+        def build klass
+          klass.new(1)
+        end
+      ))
+      expect(checker.problems.map(&:message)).to be_empty
+    end
   end
 end
