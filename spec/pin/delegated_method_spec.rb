@@ -140,4 +140,77 @@ describe Solargraph::Pin::DelegatedMethod do
 
     expect(pin.return_type.to_s).to eq('String, Integer')
   end
+
+  context 'with a Forwardable delegator' do
+    # @param receiver_tag [String, nil] the delegation target's @return tag
+    # @return [Solargraph::ApiMap]
+    def delegating_api_map receiver_tag
+      tag = receiver_tag ? "# @return [#{receiver_tag}]" : ''
+      source = Solargraph::Source.load_string(%(
+        class Foo
+          # @return [String]
+          def name; end
+        end
+
+        class Bar
+          # @return [Integer]
+          def name; end
+        end
+
+        class Holder
+          extend Forwardable
+
+          #{tag}
+          def thing; end
+
+          def_delegators :thing, :name
+        end
+      ), 'test.rb')
+      Solargraph::ApiMap.new.map(source)
+    end
+
+    # @param api_map [Solargraph::ApiMap]
+    # @return [Solargraph::Pin::DelegatedMethod]
+    def delegate api_map
+      api_map.get_method_stack('Holder', 'name').first
+    end
+
+    it 'realizes as the definition on a single receiver type' do
+      api_map = delegating_api_map('Foo')
+
+      expect(delegate(api_map).realize(api_map).path).to eq('Foo#name')
+    end
+
+    it 'infers what the definition on a single receiver type returns' do
+      api_map = delegating_api_map('Foo')
+
+      expect(delegate(api_map).infer(api_map).to_s).to eq('String')
+    end
+
+    it 'realizes as itself on a union receiver' do
+      api_map = delegating_api_map('Foo, Bar')
+      pin = delegate(api_map)
+
+      expect(pin.realize(api_map)).to equal(pin)
+    end
+
+    it 'infers what the definitions on a union receiver return' do
+      api_map = delegating_api_map('Foo, Bar')
+
+      expect(delegate(api_map).infer(api_map).to_s).to eq('String, Integer')
+    end
+
+    it 'realizes as itself when the receiver does not resolve' do
+      api_map = delegating_api_map(nil)
+      pin = delegate(api_map)
+
+      expect(pin.realize(api_map)).to equal(pin)
+    end
+
+    it 'infers an undefined type when the receiver does not resolve' do
+      api_map = delegating_api_map(nil)
+
+      expect(delegate(api_map).infer(api_map)).to be_undefined
+    end
+  end
 end
