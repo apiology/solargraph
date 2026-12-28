@@ -202,16 +202,13 @@ module Solargraph
       # a single type, or each type in the union, must qualify on its own
       # or name a constant whose value resolves (probe covers a constant
       # assigned a class/module, i.e. an alias)
-      resolved = pin.return_type.qualify_names do |name|
-        qualified = api_map.qualify(name, *gates)
-        next qualified if qualified
+      pin.return_type.items.all? do |type|
+        next false if type.undefined?
 
-        constant = constants.find do |p|
-          p.name == name.delete_prefix('::') && (p.typify(api_map).defined? || p.probe(api_map).defined?)
+        api_map.qualify(type.rooted_name, *gates) || constants.any? do |p|
+          p.name == type.name && (p.typify(api_map).defined? || p.probe(api_map).defined?)
         end
-        constant&.path
       end
-      !resolved.nil?
     end
 
     # @param pin [Pin::Base]

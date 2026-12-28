@@ -84,19 +84,19 @@ module Solargraph
     #   @abstract
     #   @return [Boolean]
 
-    # @!method qualify_names(&block)
+    # @!method qualify(api_map, *gates)
     #   @abstract
-    #   This type with the name of a single type, or of each type in the
-    #   union, replaced, rooted, by the fully qualified name the block
-    #   gives for it. Type parameters are left as written.
+    #   This type with each constant name in it, type parameters included,
+    #   fully qualified from the gates and rooted, following constant
+    #   aliases. Concrete qualifies its base and params, Typeset every type
+    #   in the union; ComplexType and ComplexType::UniqueType do the same.
     #
-    #   Types whose name is known not to be a constant (self, nil,
-    #   literals, void, generics, duck types, interfaces, Boolean) are
-    #   kept and not yielded.
+    #   A type in the union whose name does not resolve makes the whole
+    #   type undefined; a type parameter that does not resolve becomes
+    #   undefined.
     #
-    #   @yieldparam name [String] a type's name as written, with a
-    #     leading :: when rooted; it may name no constant at all
-    #   @yieldreturn [String, nil] the fully qualified name without a leading ::; nil if the name does not resolve to a constant
-    #   @return [Type, nil] the rebuilt type; nil if this type, or some type in the union, is undefined or has a name the block did not resolve
+    #   @param api_map [ApiMap]
+    #   @param gates [Array<String>]
+    #   @return [Type]
   end
 end

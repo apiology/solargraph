@@ -282,18 +282,14 @@ module Solargraph
         end
       end
 
-      # Yields this type's own name when it names a constant, and
-      # renames it to what the block returns, rooted.
+      # Whether this type's name is known not to be a constant to look
+      # up: self, nil, a literal, void, a generic, a duck type, an RBS
+      # interface, or Boolean.
       #
-      # @yieldparam name [String]
-      # @yieldreturn [String, nil] the fully qualified name; nil if the name does not resolve to a constant
-      # @return [ComplexType::UniqueType, nil] nil if this type is undefined or has a name the block did not resolve
-      def qualify_names
-        return nil if undefined?
-        return self if names_no_constant?
-
-        fqns = yield rooted_name
-        recreate(new_name: fqns, make_rooted: true) if fqns
+      # @return [Boolean]
+      def names_no_constant?
+        name == 'self' || non_literal_name != name || void? || name == GENERIC_TAG_NAME || duck_type? ||
+          interface? || name == 'Boolean'
       end
 
       # @param api_map [ApiMap]
@@ -691,18 +687,6 @@ module Solargraph
 
       def equality_fields
         [@name, @all_params, @subtypes, @key_types]
-      end
-
-      private
-
-      # Whether this type's name is known not to be a constant to look
-      # up: self, nil, a literal, void, a generic, a duck type, an RBS
-      # interface, or Boolean.
-      #
-      # @return [Boolean]
-      def names_no_constant?
-        name == 'self' || non_literal_name != name || void? || name == GENERIC_TAG_NAME || duck_type? ||
-          interface? || name == 'Boolean'
       end
     end
   end

@@ -16,31 +16,29 @@ describe Solargraph::Type do
     Solargraph::Typedef::Typeset.new(types)
   end
 
-  describe '#qualify_names' do
-    it 'renames the base of a concrete type, rooted, keeping its params' do
-      result = concrete('Array', concrete('Foo')).qualify_names { |name| "Outer::#{name}" }
-      expect(result.to_s_for_complex_type).to eq('::Outer::Array<Foo>')
+  describe '#qualify' do
+    let(:api_map) do
+      Solargraph::ApiMap.new.tap do |map|
+        map.map(Solargraph::Source.load_string('module Outer; class Foo; end; class Bar; end; end', 'test.rb'))
+      end
     end
 
-    it 'rebuilds a union from what the block returns for each type in it' do
-      result = union(concrete('Foo'), concrete('Bar')).qualify_names { |name| "Outer::#{name}" }
-      expect(result.types.map(&:to_s_for_complex_type)).to eq(['::Outer::Foo', '::Outer::Bar'])
+    it 'qualifies the base and params of a concrete type, rooted' do
+      result = concrete('Array', concrete('Foo')).qualify(api_map, 'Outer')
+      expect(result.to_s_for_complex_type).to eq('::Array<::Outer::Foo>')
     end
 
-    it 'is nil when the block cannot resolve any one type in the union' do
-      result = union(concrete('Foo'), concrete('Bar')).qualify_names { |name| name == 'Bar' ? nil : name }
-      expect(result).to be_nil
+    it 'qualifies every type in a union' do
+      result = union(concrete('Foo'), concrete('Bar'), concrete('nil')).qualify(api_map, 'Outer')
+      expect(result.to_s_for_complex_type).to eq('::Outer::Foo, ::Outer::Bar, nil')
     end
 
-    it 'yields only types that name a constant' do
-      names = []
-      type = union(concrete('Foo'), concrete('nil'), concrete('_ToS'), concrete('Boolean'))
-      type.qualify_names { |name| names.push(name) && name }
-      expect(names).to eq(['Foo'])
+    it 'is undefined when a type in the union does not resolve' do
+      expect(union(concrete('Foo'), concrete('Missing')).qualify(api_map, 'Outer')).to be_undefined
     end
 
-    it 'is nil for an undefined type in the union' do
-      expect(union(concrete('Foo'), Solargraph::Typedef::Concrete::UNDEFINED).qualify_names { |name| name }).to be_nil
+    it 'is undefined for an undefined type in the union' do
+      expect(union(concrete('Foo'), Solargraph::Typedef::Concrete::UNDEFINED).qualify(api_map, 'Outer')).to be_undefined
     end
   end
 end

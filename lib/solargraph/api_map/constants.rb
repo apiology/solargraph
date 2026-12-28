@@ -87,20 +87,16 @@ module Solargraph
         return nil if type.nil?
 
         gates.push '' unless gates.include?('')
-        type.qualify_names do |name|
-          fqns = resolve(name, *gates)
-          next nil unless fqns
+        qualified = type.items.map do |item|
+          return nil if item.undefined?
+          next item if item.names_no_constant?
 
-          pin = store.get_path_pins(fqns).first
-          if pin.is_a?(Pin::Constant)
-            # @sg-ignore Need to add nil check here
-            const = Solargraph::Parser::NodeMethods.unpack_name(pin.assignment)
-            next nil unless const
+          fqns = qualify_name(item.rooted_name, gates)
+          return nil unless fqns
 
-            fqns = resolve(const, *pin.gates) || name.delete_prefix('::')
-          end
-          fqns
+          item.recreate(new_name: fqns, make_rooted: true)
         end
+        ComplexType.new(qualified)
       end
 
       # @return [void]
@@ -109,6 +105,24 @@ module Solargraph
       end
 
       private
+
+      # @param name [String] a constant name, with a leading :: when rooted
+      # @param gates [Array<String>]
+      # @return [String, nil] the fully qualified name, following a constant
+      #   alias; nil if it does not resolve
+      def qualify_name name, gates
+        fqns = resolve(name, *gates)
+        return unless fqns
+
+        pin = store.get_path_pins(fqns).first
+        return fqns unless pin.is_a?(Pin::Constant)
+
+        # @sg-ignore Need to add nil check here
+        const = Solargraph::Parser::NodeMethods.unpack_name(pin.assignment)
+        return unless const
+
+        resolve(const, *pin.gates) || name.delete_prefix('::')
+      end
 
       # @return [Store]
       attr_reader :store

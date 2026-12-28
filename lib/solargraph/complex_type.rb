@@ -271,18 +271,6 @@ module Solargraph
     end
     private :duck_type_provides?
 
-    # Rebuilds this union from #qualify_names of every type in the union.
-    # A type that does not resolve makes the whole union unresolvable,
-    # since a union missing one of its types is a different union.
-    #
-    # @yieldparam name [String]
-    # @yieldreturn [String, nil] the fully qualified name; nil if the name does not resolve to a constant
-    # @return [ComplexType, nil] nil if some type in the union is undefined or has a name the block did not resolve
-    def qualify_names &block
-      qualified = @items.map { |type| type.qualify_names(&block) }
-      ComplexType.new(qualified) unless qualified.any?(&:nil?)
-    end
-
     # Pooled, like reachable_methods: self is one type in the union at a time.
     #
     # @param api_map [ApiMap]

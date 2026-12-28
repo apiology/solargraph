@@ -68,16 +68,14 @@ module Solargraph
         types.any?(&:nullable?)
       end
 
-      # Rebuilds this union from #qualify_names of every type in the union.
-      # A type that does not resolve makes the whole union unresolvable,
-      # since a union missing one of its types is a different union.
+      # Qualifies every type in the union the way ComplexType#qualify
+      # does, so one that does not resolve makes the whole union undefined.
       #
-      # @yieldparam name [String]
-      # @yieldreturn [String, nil] the fully qualified name; nil if the name does not resolve to a constant
-      # @return [Typeset, nil] nil if some type in the union is undefined or has a name the block did not resolve
-      def qualify_names &block
-        qualified = types.map { |type| type.qualify_names(&block) }
-        Typeset.new(qualified) unless qualified.any?(&:nil?)
+      # @param api_map [ApiMap]
+      # @param gates [Array<String>]
+      # @return [Type]
+      def qualify api_map, *gates
+        to_complex_type.qualify(api_map, *gates).to_typedef_typeset
       end
 
       # True if this typeset contains both of the literal types, +true+ and

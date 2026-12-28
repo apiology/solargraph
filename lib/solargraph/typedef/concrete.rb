@@ -84,18 +84,14 @@ module Solargraph
         [self]
       end
 
-      # Yields the name of this type's base when it names a constant,
-      # and renames the base to what the block returns, rooted.
+      # Qualifies this type's base and params the way ComplexType#qualify
+      # does.
       #
-      # @yieldparam name [String]
-      # @yieldreturn [String, nil] the fully qualified name; nil if the name does not resolve to a constant
-      # @return [Concrete, nil] nil if this type is undefined or has a name the block did not resolve
-      def qualify_names
-        return nil if undefined?
-        return self if names_no_constant?
-
-        fqns = yield base.to_s_for_complex_type
-        Concrete.new(Path.new(fqns, rooted: true), *params) if fqns
+      # @param api_map [ApiMap]
+      # @param gates [Array<String>]
+      # @return [Type]
+      def qualify api_map, *gates
+        to_complex_type.qualify(api_map, *gates).to_typedef_typeset
       end
 
       def to_s
@@ -130,20 +126,6 @@ module Solargraph
       UNDEFINED = Concrete.new(Typedef.tokenize('undefined'))
 
       private
-
-      # Whether this type's base is known not to be a constant to look
-      # up: self, nil, a literal, void, a generic, Tuple, the root, an
-      # RBS interface, or Boolean.
-      #
-      # @return [Boolean]
-      def names_no_constant?
-        name = base.to_s
-        if base.is_a?(Token)
-          %w[self nil true false void Tuple].include?(name) || base.generic? || name.match?(/\A(:|"|'|-?\d)/)
-        else
-          name.empty? || name.start_with?('_') || name.include?('::_') || name == 'Boolean'
-        end
-      end
 
       # @return [String]
       def params_to_s

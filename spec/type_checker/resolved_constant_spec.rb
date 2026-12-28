@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
-# TypeChecker#resolved_constant? asks a declared return type, whichever
-# kind of Type it is, to qualify or name a constant for each type in it.
+# TypeChecker#resolved_constant? needs each type in a declared return type
+# to qualify or name a constant whose value resolves.
 describe Solargraph::TypeChecker do
   let(:api_map) do
     source = Solargraph::Source.load_string(%(
@@ -21,20 +21,19 @@ describe Solargraph::TypeChecker do
   # @param types [Array<String>]
   # @return [Boolean]
   def resolved? *types
-    union = Solargraph::Typedef::Typeset.new(types.map { |t| Solargraph::Typedef::Concrete.new(t) })
     host = api_map.get_path_pins('Outer::Host#m').first
     pin = Solargraph::Pin::Method.new(name: 'm', closure: host.closure)
-    pin.instance_variable_set(:@return_type, union)
+    pin.instance_variable_set(:@return_type, Solargraph::ComplexType.parse(*types))
     # force the per-type check that runs when the type does not qualify whole
     allow(pin).to receive(:typify).and_return(Solargraph::ComplexType::UNDEFINED)
     checker.send(:resolved_constant?, pin)
   end
 
-  it 'accepts a Typedef union whose types qualify or name constants' do
+  it 'accepts a union whose types qualify or name constants' do
     expect(resolved?('Foo', 'Made', 'nil')).to be(true)
   end
 
-  it 'rejects a Typedef union with a type that names nothing' do
+  it 'rejects a union with a type that names nothing' do
     expect(resolved?('Foo', 'Missing')).to be(false)
   end
 end
