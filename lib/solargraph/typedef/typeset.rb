@@ -96,9 +96,12 @@ module Solargraph
         types.map(&:to_s_for_complex_type).join(', ')
       end
 
-      # The method stacks for +method_name+ of each of #types, concatenated,
-      # each in method lookup order; empty when one of #types does not
-      # resolve it and ApiMap#loose_unions is off.
+      # Every definition of +method_name+ on each type in the union, of any
+      # visibility: each type's definitions in method lookup order (see
+      # Concrete#reachable_method_stack), one type after another in the
+      # union's order. So the result as a whole follows no single lookup
+      # order. Empty when a type in the union does not resolve the method
+      # and ApiMap#loose_unions is off.
       #
       # @param api_map [ApiMap]
       # @param method_name [String]

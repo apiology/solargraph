@@ -265,9 +265,12 @@ module Solargraph
     end
     private :duck_type_provides?
 
-    # The method stacks for +method_name+ of each of @items, concatenated,
-    # each in method lookup order; empty when one of @items does not
-    # resolve it and ApiMap#loose_unions is off.
+    # Every definition of +method_name+ on each type in the union, of any
+    # visibility: each type's definitions in method lookup order (see
+    # UniqueType#reachable_method_stack), one type after another in the
+    # union's order, with duplicates dropped. So the result as a whole
+    # follows no single lookup order. Empty when a type in the union does
+    # not resolve the method and ApiMap#loose_unions is off.
     #
     # @param api_map [ApiMap]
     # @param method_name [String]

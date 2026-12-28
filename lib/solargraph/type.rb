@@ -86,16 +86,17 @@ module Solargraph
 
     # @!method reachable_method_stack(api_map, method_name)
     #   @abstract
-    #   Every definition of +method_name+ reachable on a value of the type
-    #   you call this method on, of any visibility, in method lookup order
-    #   (prepended modules, the class, included modules, then superclasses).
+    #   Every definition of +method_name+ reachable on a value of this
+    #   type, of any visibility. For a single type, in method lookup order
+    #   (prepended modules, the class, included modules, then
+    #   superclasses), so a call runs the first. For a union, each type's
+    #   definitions in that order, one type after another in the union's
+    #   order, so the result as a whole follows no single lookup order.
     #
     #   @param api_map [ApiMap]
     #   @param method_name [String]
-    #   @return [Array<Pin::Method>] for a union, the definitions on each
-    #     of its types (a ComplexType's @items, a Typeset's #types) in that
-    #     order. Empty when none is found, or, for a union with
-    #     ApiMap#loose_unions off, when any of its types lacks one.
+    #   @return [Array<Pin::Method>] empty when none is found, or, for a
+    #     union with ApiMap#loose_unions off, when any type in it lacks one
 
     # @!method call_return_type(method_name, api_map, &return_type_on)
     #   @abstract
