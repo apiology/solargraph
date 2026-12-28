@@ -143,7 +143,7 @@ module Solargraph
     end
 
     # The type used to reduce literal +true+ and +false+ types.
-    Typeset::BOOLEAN = Concrete.new('Boolean')
+    Typeset::BOOLEAN = Concrete.new(Typedef.tokenize('Boolean'))
     Typeset::UNDEFINED = Typeset.new([Concrete::UNDEFINED])
   end
 end

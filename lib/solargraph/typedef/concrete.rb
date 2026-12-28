@@ -5,11 +5,11 @@ module Solargraph
     class Concrete < Type
       attr_reader :base, :params
 
-      # @param base [String, Path, Token]
+      # @param base [Path, Token]
       # @param params [Array<Path, Token, Typeset>]
       def initialize base, *params
         super()
-        @base = Typedef.tokenize_part(base)
+        @base = Typedef.tokenize(base)
         @params = params.map { |par| Typedef.tokenize(par) }
       end
 

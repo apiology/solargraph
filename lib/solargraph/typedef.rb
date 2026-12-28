@@ -13,9 +13,18 @@ module Solargraph
     autoload :Typeset,      'solargraph/typedef/typeset'
     autoload :VariableFlow, 'solargraph/typedef/variable_flow'
 
-    # Convert a value to a Path or Token
-    # @param value [String, Path, Token, Concrete, Array<String, Path, Token, Concrete>]
-    # @return [Path, Token, Concrete]
+    # Convert a String to a Path or Token, build a Concrete from an Array,
+    # and pass any other type part through.
+    #
+    # @overload tokenize(value)
+    #   @param value [String, Path, Token]
+    #   @return [Path, Token]
+    # @overload tokenize(value)
+    #   @param value [Concrete, Array<String, Path, Token, Concrete>]
+    #   @return [Concrete]
+    # @overload tokenize(value)
+    #   @param value [String, Path, Token, Concrete, Typeset, Array<String, Path, Token, Concrete>]
+    #   @return [Path, Token, Concrete, Typeset]
     def self.tokenize value
       case value
       when String
@@ -27,17 +36,6 @@ module Solargraph
       else
         raise "Invalid value #{value.inspect}"
       end
-    end
-
-    # Convert one part of a type, such as a Concrete's base, to a Path or
-    # Token.
-    #
-    # @param value [String, Path, Token]
-    # @return [Path, Token]
-    def self.tokenize_part value
-      return convert(value) if value.is_a?(String)
-
-      value
     end
 
     def self.memos

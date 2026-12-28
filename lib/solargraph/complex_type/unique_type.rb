@@ -667,14 +667,14 @@ module Solargraph
         base = name
         base = "::#{base}" if rooted? && base =~ /^[A-Z]/
         if all_params.empty?
-          Typedef::Concrete.new(base)
+          Typedef::Concrete.new(Typedef.tokenize(base))
         else
           params = if name == 'Hash'
                      all_params.map(&:to_typedef_typeset)
                    else
                      [Typedef::Typeset.new([all_params.map(&:to_typedef_typeset)])]
                    end
-          Typedef::Typeset.new([Typedef::Concrete.new(base, *params)])
+          Typedef::Typeset.new([Typedef::Concrete.new(Typedef.tokenize(base), *params)])
         end
       end
 
