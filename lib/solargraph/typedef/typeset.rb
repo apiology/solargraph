@@ -143,10 +143,10 @@ module Solargraph
         Typeset.new(results).order_nil_last
       end
 
-      # Merges this type with +other+, the block merging each pair
-      # (see Type#combine_via): pairs #types with +other+'s and returns the
-      # block's results as one Typeset.
+      # Pairs #types with +other+'s, yields each pair to the block and
+      # returns its results as one Typeset.
       #
+      # @see Type#combine_via
       # @param other [Type]
       # @yieldparam mine [Type]
       # @yieldparam theirs [Type]
@@ -160,9 +160,10 @@ module Solargraph
         Typeset.new(Pairing.combine_members(types, theirs, gather, key, &))
       end
 
-      # This type with nil moved to the end of #types, the others kept in
-      # order (see Type#order_nil_last).
+      # This typeset with nil moved to the end of #types, the others kept
+      # in order.
       #
+      # @see Type#order_nil_last
       # @return [Typeset]
       def order_nil_last
         nils, rest = types.partition(&:nullable?)
