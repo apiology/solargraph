@@ -307,7 +307,7 @@ module Solargraph
       store.fqns_pins(qualify(namespace, context))
     end
 
-    # Determine fully qualified tag for a given tag used inside the
+    # Determine fully qualified tags for a given tag used inside the
     # definition of another tag ("context"). This method will start
     # the search in the specified context until it finds a match for
     # the tag.
@@ -321,7 +321,8 @@ module Solargraph
     # @param gates [Array<String>] The fully qualified context in which
     #   the tag was referenced; start from here to resolve the name.
     #   Should not be prefixed with '::'.
-    # @return [String, nil] fully qualified tag
+    # @return [String, nil] each member's tag joined by ", ", fully
+    #   qualified without a leading ::; nil if any member does not resolve
     def qualify tag, *gates
       store.constants.qualify(tag, *gates)
     end
