@@ -45,11 +45,12 @@ module Solargraph
         resolve_and_cache(name, flat)
       end
 
-      # Get the fully qualified tag a reference pin names, following a
-      # constant alias, with type parameters left as written.
+      # Get the fully qualified tags of the type a reference pin names,
+      # following a constant alias, with type parameters left as written.
       #
       # @param pin [Pin::Reference]
-      # @return [String, nil] the tag without a leading ::; nil if it does not resolve
+      # @return [String, nil] the type's tags as ComplexType#tags gives
+      #   them, without a leading ::; nil if it does not resolve
       def dereference pin
         qualify_type(pin.type, *pin.reference_gates)&.tags
       end
