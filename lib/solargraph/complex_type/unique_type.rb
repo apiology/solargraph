@@ -282,22 +282,24 @@ module Solargraph
         end
       end
 
-      # Whether this type's name is known not to be a constant to look
-      # up: self, nil, a literal, void, a generic, a duck type, an RBS
-      # interface, or Boolean.
+      # Whether this type's name can be looked up as a constant; false for
+      # self, nil, a literal, void, a generic, a duck type, an RBS
+      # interface and Boolean.
       #
       # @return [Boolean]
-      def names_no_constant?
-        name == 'self' || non_literal_name != name || void? || name == GENERIC_TAG_NAME || duck_type? ||
-          interface? || name == 'Boolean'
+      def constant_name?
+        !(name == 'self' || non_literal_name != name || void? || name == GENERIC_TAG_NAME || duck_type? ||
+          interface? || name == 'Boolean')
       end
 
+      # The instance variables visible from code whose self is this type.
+      #
       # @param api_map [ApiMap]
-      # @param name [String, nil]
+      # @param ivar_name [String, nil] only variables with this name, such as "@foo"; nil for all
       # @return [Array<Pin::InstanceVariable>]
-      def reachable_instance_variables api_map, name = nil
+      def reachable_instance_variables api_map, ivar_name = nil
         ivars = api_map.get_instance_variable_pins(namespace, scope)
-        name ? ivars.select { |ivar| ivar.name == name } : ivars
+        ivar_name ? ivars.select { |ivar| ivar.name == ivar_name } : ivars
       end
 
       def hash

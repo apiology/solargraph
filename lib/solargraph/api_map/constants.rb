@@ -89,7 +89,7 @@ module Solargraph
         gates.push '' unless gates.include?('')
         qualified = type.items.map do |item|
           return nil if item.undefined?
-          next item if item.names_no_constant?
+          next item unless item.constant_name?
 
           fqns = qualify_name(item.rooted_name, gates)
           return nil unless fqns

@@ -364,8 +364,8 @@ module Solargraph
     # @param scope [Symbol] :instance or :class
     # @return [Array<Solargraph::Pin::InstanceVariable>]
     def get_instance_variable_pins namespace, scope = :instance
-      # a namespace no pin defines, such as an unqualified or undefined
-      # Foo in Foo.class_eval, matches binders that name it as written
+      # when no pin defines the namespace, as with an unqualified or
+      # undefined Foo in Foo.class_eval, binders that write it the same way match
       class_type = store.fqns_pins(namespace).first&.full_context || ComplexType.parse("Class<#{namespace}>")
       self_type = scope == :class ? class_type : class_type.reduce_class_type
       # Most instance variables share their class's binder, so each binder
