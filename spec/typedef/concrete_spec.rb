@@ -4,13 +4,15 @@ describe Solargraph::Typedef::Concrete do
   describe '#expand' do
     it 'folds a Concrete that a base token expands to into the result' do
       type = described_class.new('foo', 'Integer').expand('foo' => described_class.new('Array'))
-      expect([type.base.class, type.to_s]).to eq([Solargraph::Typedef::Path, 'Array[Integer]'])
+      expect(type.base).to be_a(Solargraph::Typedef::Path)
+      expect(type.to_s).to eq('Array[Integer]')
     end
 
     it 'returns the union a base token expands to' do
       union = Solargraph::Typedef::Typeset.new([described_class.new('String'), described_class.new('Symbol')])
       type = described_class.new('self').expand('self' => union)
-      expect([type.class, type.to_s]).to eq([Solargraph::Typedef::Typeset, 'String | Symbol'])
+      expect(type).to be_a(Solargraph::Typedef::Typeset)
+      expect(type.to_s).to eq('String | Symbol')
     end
 
     it 'resolves simple named tokens to paths' do
@@ -50,22 +52,36 @@ describe Solargraph::Typedef::Concrete do
   end
 
   describe '#void?' do
-    it 'is true only for void' do
-      expect(%w[void String].map { |name| described_class.new(name).void? }).to eq([true, false])
+    it 'is true for void' do
+      expect(described_class.new('void')).to be_void
+    end
+
+    it 'is false for a class' do
+      expect(described_class.new('String')).not_to be_void
     end
   end
 
   describe '#duck_type?' do
-    it 'is true only for a type that names a method' do
-      expect(%w[#to_s String].map { |name| described_class.new(name).duck_type? }).to eq([true, false])
+    it 'is true for a type that names a method' do
+      expect(described_class.new('#to_s')).to be_duck_type
+    end
+
+    it 'is false for a class' do
+      expect(described_class.new('String')).not_to be_duck_type
     end
   end
 
   describe '#tuple?' do
-    it 'is true only for Tuple, including a fixed-parameter Array' do
-      fixed = Solargraph::ComplexType.parse('Array(String, Integer)').to_typedef_typeset.types.first
-      types = [described_class.new('Tuple'), fixed, described_class.new('Array')]
-      expect(types.map(&:tuple?)).to eq([true, true, false])
+    it 'is true for Tuple' do
+      expect(described_class.new('Tuple')).to be_tuple
+    end
+
+    it 'is true for a fixed-parameter Array' do
+      expect(Solargraph::ComplexType.parse('Array(String, Integer)').to_typedef_typeset.types.first).to be_tuple
+    end
+
+    it 'is false for Array' do
+      expect(described_class.new('Array')).not_to be_tuple
     end
   end
 end

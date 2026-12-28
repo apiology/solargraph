@@ -37,9 +37,12 @@ describe Solargraph::Type do
       expect(pins.map(&:path)).to include('Class#new')
     end
 
-    it 'offers the methods of NilClass for nil and of Array for a tuple' do
-      paths = %w[nil Tuple].map { |name| concrete(name).reachable_methods(api_map).map(&:path) }
-      expect([paths[0].include?('NilClass#nil?'), paths[1].include?('Array#first')]).to eq([true, true])
+    it 'offers the methods of NilClass for nil' do
+      expect(concrete('nil').reachable_methods(api_map).map(&:path)).to include('NilClass#nil?')
+    end
+
+    it 'offers the methods of Array for a tuple' do
+      expect(concrete('Tuple').reachable_methods(api_map).map(&:path)).to include('Array#first')
     end
 
     it 'offers nothing for an undefined type' do
@@ -61,15 +64,21 @@ describe Solargraph::Type do
       expect(concrete('Class', union(concrete('::String'))).definition_pins(api_map).map(&:path)).to eq(['String'])
     end
 
-    it 'answers with NilClass for nil, Object for a duck type and Array for a tuple' do
-      paths = %w[nil #to_s Tuple].map { |name| concrete(name).definition_pins(api_map).map(&:path) }
-      expect(paths).to eq([['NilClass'], ['Object'], ['Array']])
+    { 'nil' => 'NilClass', '#to_s' => 'Object', 'Tuple' => 'Array' }.each do |name, path|
+      it "answers with #{path} for #{name}" do
+        expect(concrete(name).definition_pins(api_map).map(&:path)).to eq([path])
+      end
     end
 
-    it 'answers with a Set for every kind of type' do
-      types = [concrete('::String'), union(concrete('::String')), Solargraph::ComplexType.parse('String'),
-               Solargraph::ComplexType.parse('String').first]
-      expect(types.map { |type| type.definition_pins(api_map).class }.uniq).to eq([Set])
+    {
+      'Concrete' => -> { concrete('::String') },
+      'Typeset' => -> { union(concrete('::String')) },
+      'ComplexType' => -> { Solargraph::ComplexType.parse('String') },
+      'UniqueType' => -> { Solargraph::ComplexType.parse('String').first }
+    }.each do |kind, type|
+      it "answers with a Set for a #{kind}" do
+        expect(instance_exec(&type).definition_pins(api_map)).to be_a(Set)
+      end
     end
 
     it 'answers with the pins of every type in a union' do
@@ -88,9 +97,12 @@ describe Solargraph::Type do
       expect(pins.map(&:path)).to include('File::SEPARATOR')
     end
 
-    it 'offers nothing for an undefined type or void' do
-      types = [Solargraph::Typedef::Concrete::UNDEFINED, concrete('void')]
-      expect(types.map { |type| type.reachable_constants(api_map, '') }).to eq([[], []])
+    it 'offers nothing for an undefined type' do
+      expect(Solargraph::Typedef::Concrete::UNDEFINED.reachable_constants(api_map, '')).to eq([])
+    end
+
+    it 'offers nothing for void' do
+      expect(concrete('void').reachable_constants(api_map, '')).to eq([])
     end
 
     it 'pools the constants of every type in a union' do

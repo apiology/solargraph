@@ -420,24 +420,31 @@ describe Solargraph::ApiMap do
     expect(paths.call('::Foo', true)).to contain_exactly('Foo#pub', 'Foo#prot', 'Foo#priv')
   end
 
-  it 'allows protected methods when any type in a union self may call them, or every type without loose_unions' do
-    code = %(
-      class Foo
-        protected
-        def prot; end
-      end
-      class Sub < Foo; end
-      class Bar; end
-    )
-    strict = described_class.new(loose_unions: false)
-    results = [@api_map, strict].map do |api_map|
-      api_map.map Solargraph::Source.load_string(code)
+  describe 'protected methods called where self is a union' do
+    # @param loose_unions [Boolean]
+    # @param self_tag [String]
+    def callable? loose_unions, self_tag
+      api_map = described_class.new(loose_unions: loose_unions)
+      api_map.map Solargraph::Source.load_string(%(
+        class Foo
+          protected
+          def prot; end
+        end
+        class Sub < Foo; end
+        class Bar; end
+      ))
       pin = api_map.get_method_stack('Foo', 'prot').first
-      ['Bar', 'Foo, Bar', 'Foo, Sub'].map do |tag|
-        api_map.callable_from?(pin, Solargraph::ComplexType.parse(tag), self_receiver: false)
+      api_map.callable_from?(pin, Solargraph::ComplexType.parse(self_tag), self_receiver: false)
+    end
+
+    [
+      [true, 'Bar', false], [true, 'Foo, Bar', true], [true, 'Foo, Sub', true],
+      [false, 'Bar', false], [false, 'Foo, Bar', false], [false, 'Foo, Sub', true]
+    ].each do |loose, self_tag, expected|
+      it "#{expected ? 'allows' : 'refuses'} a call from #{self_tag} with loose_unions #{loose ? 'on' : 'off'}" do
+        expect(callable?(loose, self_tag)).to be(expected)
       end
     end
-    expect(results).to eq([[false, true, true], [false, false, true]])
   end
 
   it 'allows protected methods of a module included by a superclass' do
