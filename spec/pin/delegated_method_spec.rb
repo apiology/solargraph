@@ -72,4 +72,38 @@ describe Solargraph::Pin::DelegatedMethod do
 
     expect(pin.typify(api_map).to_s).to eq('String, Integer')
   end
+
+  it 'probes a union receiver member that does not document its return type' do
+    api_map = Solargraph::ApiMap.new
+    source = Solargraph::Source.load_string(%(
+      class Class1
+        # @return [String]
+        def name; end
+      end
+
+      class Class3
+        def name
+          123
+        end
+      end
+
+      class Class2
+        # @return [Class1, Class3]
+        def collaborator; end
+      end
+    ))
+    api_map.map source
+
+    class2 = api_map.get_path_pins('Class2').first
+
+    chain = Solargraph::Source::Chain.new([Solargraph::Source::Chain::Call.new('collaborator', nil)])
+    pin = described_class.new(
+      closure: class2,
+      scope: :instance,
+      name: 'name',
+      receiver: chain
+    )
+
+    expect(pin.probe(api_map).to_s).to eq('String, Integer')
+  end
 end

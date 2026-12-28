@@ -71,10 +71,12 @@ module Solargraph
           return super(api_map) unless @resolved_method
           return @resolved_method.send(method, api_map) unless @receiver_type
 
-          # a union receiver calls each member's definition
+          # a union receiver calls each member's definition; probe probes
+          # only the members whose definition declares no type
           # @sg-ignore Need to set context correctly in define_method blocks
           @receiver_type.call_return_type(@receiver_method_name, api_map) do |_receiver, method_pin|
-            method_pin.send(method, api_map)
+            type = method_pin.typify(api_map)
+            method == :probe && type.undefined? ? method_pin.probe(api_map) : type
           end
         end
       end
