@@ -117,8 +117,10 @@ module Solargraph
         pin = store.get_path_pins(fqns).first
         return fqns unless pin.is_a?(Pin::Constant)
 
-        # @sg-ignore Need to add nil check here
-        const = Solargraph::Parser::NodeMethods.unpack_name(pin.assignment)
+        assignment = pin.assignment
+        return name.delete_prefix('::') unless assignment
+
+        const = Solargraph::Parser::NodeMethods.unpack_name(assignment)
         return unless const
 
         resolve(const, *pin.gates) || name.delete_prefix('::')

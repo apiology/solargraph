@@ -155,6 +155,15 @@ describe Solargraph::ApiMap::Constants do
     end
   end
 
+  describe '#qualify' do
+    it 'keeps the name of a constant that has no assignment to follow' do
+      foo = Solargraph::Pin::Namespace.new(name: 'Foo', closure: Solargraph::Pin::ROOT_PIN)
+      bar = Solargraph::Pin::Constant.new(name: 'BAR', closure: foo)
+      constants = described_class.new(Solargraph::ApiMap::Store.new([foo, bar]))
+      expect(constants.qualify('BAR', 'Foo')).to eq('BAR')
+    end
+  end
+
   describe '#collect' do
     it 'finds constants from includes' do
       source_map = Solargraph::SourceMap.load_string(%(
