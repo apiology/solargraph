@@ -129,5 +129,20 @@ describe Solargraph::ComplexType do
       result = type.call_return_type('to_s', api_map) { described_class.parse('::Enumerator<::String, ::String, nil>') }
       expect(result.rooted_tags).to eq('::Enumerator<::String, ::String, nil>')
     end
+
+    it 'combines true and false from two members into ::Boolean' do
+      type = described_class.parse('::String', '::Integer')
+      result = type.call_return_type('to_s', api_map) do |receiver, _method_pin|
+        described_class.parse(receiver.rooted_tags == '::String' ? 'true' : 'false')
+      end
+      expect(result.rooted_tags).to eq('::Boolean')
+    end
+
+    it 'puts the Boolean that true and false combine into first' do
+      results = { '::String' => 'true', '::Integer' => '::String', '::Symbol' => 'false' }
+      type = described_class.parse(*results.keys)
+      result = type.call_return_type('to_s', api_map) { |receiver, _method_pin| described_class.parse(results[receiver.rooted_tags]) }
+      expect(result.rooted_tags).to eq('::Boolean, ::String')
+    end
   end
 end

@@ -164,12 +164,13 @@ module Solargraph
         return unless boolean_literals?
 
         types.reject! { |type| boolean_literal?(type) }
-        types.push BOOLEAN
+        # first, as ComplexType.new puts it
+        types.unshift BOOLEAN
       end
     end
 
     # The type used to reduce literal +true+ and +false+ types.
-    Typeset::BOOLEAN = Concrete.new('Boolean')
+    Typeset::BOOLEAN = Concrete.new(Path.new('Boolean', rooted: true))
     Typeset::UNDEFINED = Typeset.new([Concrete::UNDEFINED])
   end
 end
