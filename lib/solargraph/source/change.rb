@@ -72,10 +72,12 @@ module Solargraph
       # @param after [String] The text from the change on
       # @return [String] Both texts, with spaces for any . or : ending before
       def blank_trailing_operator before, after
-        match = before.match(/[.:]+\z/)
+        # Matching the reversed text from its start runs in linear time
+        # @sg-ignore https://github.com/apiology/solargraph/pull/557
+        match = before.reverse[/\A[.:]+/]
         return before + after unless match
 
-        before.sub(/#{match}\z/, ' ' * match.to_s.length) + after
+        before.delete_suffix(match) + (' ' * match.length) + after
       end
 
       # @param text [String]

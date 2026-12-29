@@ -121,9 +121,11 @@ module Solargraph
       # @sg-ignore https://github.com/castwide/solargraph/pull/1338
       def end_of_phrase
         @end_of_phrase ||= begin
-          match = phrase.match(/\s*(\.{1}|::)\s*$/)
+          # Matching the reversed text from its start runs in linear time
+          # @sg-ignore https://github.com/apiology/solargraph/pull/557
+          match = phrase.reverse[/\A\s*(\.|::)\s*/]
           if match
-            match[0]
+            match.reverse
           else
             ''
           end

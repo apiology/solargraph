@@ -137,10 +137,11 @@ module Solargraph
       def node_position
         @node_position ||= if start_of_word.empty?
                              before = Solargraph.must(source.code[0, offset]) { 'Offset is past the end of the source' }
-                             match = before.match(/\s*(\.|:+)\s*$/)
+                             # Matching the reversed text from its start runs in linear time
+                             # @sg-ignore https://github.com/apiology/solargraph/pull/557
+                             match = before.reverse[/\A\s*(\.|:+)\s*/]
                              if match
-                               # @sg-ignore Wrong argument type for Solargraph::Position.from_offset: offset expected Integer, received BigDecimal; Unresolved call to []
-                               Position.from_offset(source.code, offset - match[0].length)
+                               Position.from_offset(source.code, offset - match.length)
                              else
                                position
                              end
