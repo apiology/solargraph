@@ -432,22 +432,31 @@ describe Solargraph::ApiMap do
     end
 
     # @param api_map [Solargraph::ApiMap]
-    # @return [Hash{String => Boolean}] whether code whose self is each
-    #   namespace sees @tagged
-    def tagged_visible_from api_map
+    # @param namespace [String]
+    # @return [Boolean] whether code whose self is +namespace+ sees @tagged
+    def tagged_visible_from? api_map, namespace
       api_map.map source
       # a clip inside the block rebinds its self to Foo, Bar
       api_map.clip_at('test.rb', [10, 10])
-      %w[Foo Bar].to_h { |namespace| [namespace, api_map.get_instance_variable_pins(namespace).map(&:name).include?('@tagged')] }
+      api_map.get_instance_variable_pins(namespace).map(&:name).include?('@tagged')
     end
 
-    it 'is visible from Foo and from Bar when unions are loose' do
-      expect(tagged_visible_from(described_class.new(loose_unions: true))).to eq('Foo' => true, 'Bar' => true)
+    it 'is visible from Foo when unions are loose' do
+      expect(tagged_visible_from?(described_class.new(loose_unions: true), 'Foo')).to be(true)
     end
 
-    it 'is visible from neither Foo nor Bar alone when unions are strict' do
+    it 'is visible from Bar when unions are loose' do
+      expect(tagged_visible_from?(described_class.new(loose_unions: true), 'Bar')).to be(true)
+    end
+
+    it 'is not visible from Foo alone when unions are strict' do
       pending 'https://github.com/apiology/solargraph/pull/571'
-      expect(tagged_visible_from(described_class.new(loose_unions: false))).to eq('Foo' => false, 'Bar' => false)
+      expect(tagged_visible_from?(described_class.new(loose_unions: false), 'Foo')).to be(false)
+    end
+
+    it 'is not visible from Bar alone when unions are strict' do
+      pending 'https://github.com/apiology/solargraph/pull/571'
+      expect(tagged_visible_from?(described_class.new(loose_unions: false), 'Bar')).to be(false)
     end
   end
 

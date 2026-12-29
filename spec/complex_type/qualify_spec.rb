@@ -39,9 +39,10 @@ describe Solargraph::ComplexType do
       expect(type.rooted_tags).to eq('::Outer::Foo, ::Outer::Bar')
     end
 
-    it 'leaves types whose names are not constants as they are' do
-      type = constants.qualify_type(described_class.parse('Foo', 'nil', 'self', 'true', '_ToS', 'Boolean', 'void'), 'Outer')
-      expect(type.rooted_tags).to eq('::Outer::Foo, nil, self, true, _ToS, Boolean, void')
+    %w[nil self true _ToS Boolean void].each do |tag|
+      it "leaves #{tag}, whose name is not a constant, as it is" do
+        expect(constants.qualify_type(described_class.parse(tag), 'Outer').rooted_tags).to eq(tag)
+      end
     end
 
     it 'leaves type parameters as written' do
