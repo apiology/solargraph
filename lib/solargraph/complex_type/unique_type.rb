@@ -326,17 +326,9 @@ module Solargraph
       # @yieldparam candidate_receiver [ComplexType::UniqueType]
       # @yieldparam method_pin [Pin::Method]
       # @yieldreturn [ComplexType]
-      # @return [ComplexType]
+      # @return [ComplexType, ComplexType::UniqueType]
       def call_return_type method_name, api_map, &return_type_on
-        # a constant naming several classes calls the method on each
-        named = api_map.constant_type(namespace_tag, scope: scope)
-        return named.call_return_type(method_name, api_map, &return_type_on) if named
-
-        # A call dispatches only to the first definition in lookup order
-        pin = Pin::Method.with_rbs_overloads(reachable_method_stack(api_map, method_name))
-        return ComplexType::UNDEFINED if pin.nil?
-
-        yield self, pin
+        ComplexType.union(ComplexType.new([self]).call_return_type(method_name, api_map, &return_type_on))
       end
 
       # @param api_map [ApiMap]

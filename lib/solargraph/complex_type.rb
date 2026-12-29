@@ -276,27 +276,12 @@ module Solargraph
     # @yieldparam method_pin [Pin::Method]
     # @yieldreturn [ComplexType]
     # @return [ComplexType]
-    def call_return_type method_name, api_map, &return_type_on
-      # each of @items yields only if it resolves the method; hold the
-      # block until every one has been asked
-      calls = @items.map do |item|
-        # one per class, when an item names a constant of several
-        item_calls = []
-        item.call_return_type(method_name, api_map) do |receiver, method_pin|
-          item_calls.push -> { return_type_on.call(receiver, method_pin) }
-          ComplexType::UNDEFINED
-        end
-        item_calls
+    def call_return_type method_name, api_map
+      result = to_typedef_typeset.call_return_type(method_name, api_map) do |receiver, method_pin|
+        # Typedef yields a Concrete and wants a Typeset; the block works in ComplexType
+        yield(ComplexType.union(receiver.to_complex_type), method_pin).to_typedef_typeset
       end
-      return ComplexType::UNDEFINED if calls.all?(&:empty?)
-      return ComplexType::UNDEFINED if !api_map.loose_unions && calls.any?(&:empty?)
-
-      results = calls.flatten.map(&:call)
-      return ComplexType::UNDEFINED if results.any?(&:undefined?)
-
-      combined = ComplexType.new(results)
-      # Move nil to the end by convention when combining several results
-      results.length > 1 ? combined.order_nil_last : combined
+      result.to_complex_type
     end
 
     # What the variable at +position+ gets when a value of this type is

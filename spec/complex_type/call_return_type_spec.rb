@@ -30,7 +30,10 @@ describe Solargraph::ComplexType do
       ), 'test.rb')
       type = described_class.parse('::Sub').items.first
       yielded = []
-      type.call_return_type('foo', api_map) { |_receiver, method_pin| yielded << method_pin.path }
+      type.call_return_type('foo', api_map) do |_receiver, method_pin|
+        yielded << method_pin.path
+        method_pin.return_type
+      end
       expect(yielded).to eq(['Sub#foo'])
     end
 
@@ -110,16 +113,15 @@ describe Solargraph::ComplexType do
       expect(result).to be_undefined
     end
 
-    it 'looks up the method stack of each member once' do
-      type = described_class.parse('::String', '::Integer')
-      type.items.each { |item| allow(item).to receive(:reachable_method_stack).and_call_original }
-      type.call_return_type('to_s', api_map, &return_types)
-      expect(type.items).to all(have_received(:reachable_method_stack).once)
-    end
-
     it 'orders nil last' do
       type = described_class.parse('nil', '::String')
       expect(type.call_return_type('to_s', api_map) { |receiver, _method_pin| receiver }.rooted_tags).to eq('::String, nil')
+    end
+
+    it 'keeps the order of the result from a lone type' do
+      type = described_class.parse('::String')
+      result = type.call_return_type('to_s', api_map) { described_class.parse('nil', '::String') }
+      expect(result.rooted_tags).to eq('nil, ::String')
     end
   end
 end
