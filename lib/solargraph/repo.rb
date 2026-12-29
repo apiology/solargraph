@@ -82,7 +82,8 @@ module Solargraph
     end
 
     def bundled_directory?
-      directory && File.file?(gemfile) && File.file?(lockfile)
+      # @sg-ignore https://github.com/castwide/solargraph/pull/1258
+      gemfile && lockfile && File.file?(gemfile) && File.file?(lockfile)
     end
 
     # Load bundled metagems by reading the active bundler definition or parsing
@@ -90,12 +91,13 @@ module Solargraph
     #
     # @return [void]
     def build_from_directory
-      return unless bundled_directory?
+      lockfile_path = lockfile
+      return unless lockfile_path && bundled_directory?
 
       if use_bundler?
         build_from_bundler_definition
       else
-        build_from_gemfile_lock
+        build_from_gemfile_lock lockfile_path
       end
     rescue StandardError => e
       Solargraph.logger.warn "Failed to load gems from bundle at #{directory}: #{e}"
@@ -104,6 +106,7 @@ module Solargraph
       nil
     end
 
+    # @return [void]
     def build_from_bundler_definition
       @metagems = Bundler.definition.specs.map do |spec|
         Metagem.from_specification(spec)
@@ -111,12 +114,15 @@ module Solargraph
       groups = Bundler.definition.groups.to_h do |group|
         [group, Bundler.definition.specs_for([group]).map(&:name)]
       end
+      # @sg-ignore Need to resolve @generic T from a block's yieldreturn
       @bundled_group_map = groups.transform_values { |names| names.map { |name| bundled_metagem_name_map[name] } }
     end
 
-    def build_from_gemfile_lock
+    # @param lockfile_path [String]
+    # @return [void]
+    def build_from_gemfile_lock lockfile_path
       require 'bundler'
-      parser = Bundler::LockfileParser.new(File.read(lockfile))
+      parser = Bundler::LockfileParser.new(File.read(lockfile_path))
       metagems = []
       parsed = Set.new
       parser.specs.each do |spec|
@@ -176,6 +182,7 @@ module Solargraph
       remote = options['path'] || options['remote']
       root = File.expand_path(remote.to_s, directory)
       spec_file = File.join(root, "#{spec.name}.gemspec")
+      # @sg-ignore https://github.com/castwide/solargraph/pull/1338
       spec_file = Dir[File.join(root, '*.gemspec')].first unless File.file?(spec_file)
       Metagem.new(name: spec.name,
                   full_path: root,
@@ -194,6 +201,7 @@ module Solargraph
       git_home_paths.each do |home|
         Dir[File.join(home, 'bundler', 'gems', "*#{spec.name}-#{scope}*")].each do |dir|
           spec_file = File.join(dir, "#{spec.name}.gemspec")
+          # @sg-ignore https://github.com/castwide/solargraph/pull/1338
           spec_file = Dir[File.join(dir, '*.gemspec')].first unless File.file?(spec_file)
           next unless spec_file && File.file?(spec_file)
           return Metagem.new(name: spec.name,
@@ -350,7 +358,10 @@ module Solargraph
     # @return [Metagem, nil]
     def system_find_by_path path
       gem = Gem::Specification.find_by_path(path)
-      gem && Metagem.from_specification(gem)
+      return Metagem.from_specification(gem) if gem
+
+      # find_by_path misses gems Bundler loads from git and path sources
+      loaded_metagems.find { |mg| mg.require?(path) }
     end
 
     # @param name [String]
@@ -372,18 +383,26 @@ module Solargraph
              .map { |spec| Metagem.from_specification(spec) }
     end
 
+    # @return [Hash{String => Metagem}]
     def bundled_metagem_name_map
       @bundled_metagem_name_map ||= bundled.to_set
                                            .classify(&:name)
                                            .transform_values(&:first)
     end
 
+    # @return [Hash{String => Metagem, nil}]
     def bundled_metagem_path_map
       @bundled_metagem_path_map ||= Hash.new do |hash, path|
         hash[path] = bundled.find { |mg| mg.require?(path) }
       end
     end
 
+    # @return [Array<Metagem>]
+    def loaded_metagems
+      @loaded_metagems ||= Gem.loaded_specs.values.map { |spec| Metagem.from_specification(spec) }
+    end
+
+    # @return [Hash{Symbol => Array<Metagem>}]
     def bundled_group_map
       @bundled_group_map ||= {}
     end

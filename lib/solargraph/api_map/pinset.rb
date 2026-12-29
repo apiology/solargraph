@@ -3,18 +3,29 @@
 module Solargraph
   class ApiMap
     class Pinset
+      # @!attribute [r] source
+      #   @return [Array<Pin::Base>, External]
+      # @!attribute [r] key
+      #   @return [Integer, Array(Integer, Integer)]
+      # @!attribute [r] pins
+      #   @return [Array<Pin::Base>]
       attr_reader :source, :key, :pins
 
+      # @param source [Array<Pin::Base>, External]
       def initialize source
         @source = source
         set_attributes
       end
 
+      # @param other [Object]
+      # @return [Boolean]
       def == other
         return false unless instance_of?(other.class) && source.instance_of?(other.source.class)
         key == other.key
       end
 
+      # @param object [Pinset, Array<Pin::Base>, External]
+      # @return [Pinset]
       def self.normalize object
         return object if object.is_a?(Pinset)
         new(object)
@@ -22,10 +33,13 @@ module Solargraph
 
       private
 
+      # @return [void]
       def set_attributes
         case source
         when Array
           @key = source.hash
+          # @sg-ignore https://github.com/castwide/solargraph/issues/1241
+          # @type [Array<Pin::Base>]
           @pins = source
         when External
           @key = [source.object_id, source.generation]

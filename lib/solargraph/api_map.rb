@@ -20,10 +20,12 @@ module Solargraph
 
     @@core_pins = Collection::Core.load
 
+    # @return [Array<Pin::Base>]
     def self.core_pins
       @@core_pins
     end
 
+    # @return [Pinset]
     def self.core_pinset
       @@core_pinset ||= Pinset.new(core_pins)
     end
@@ -35,6 +37,7 @@ module Solargraph
     #   the base must be ALL able to independently provide this
     #   type.  The former is useful during completion, but the
     #   latter is best for typechecking at higher levels.
+    # @param store [Store, nil]
     #
     def initialize pins: [], store: nil, loose_unions: true
       @source_map_hash = {}
@@ -53,7 +56,6 @@ module Solargraph
     # @param other [Object]
     def eql? other
       self.class == other.class &&
-        # @sg-ignore flow sensitive typing needs to handle self.class == other.class
         equality_fields == other.equality_fields
     end
 
@@ -116,21 +118,25 @@ module Solargraph
       source_map_hash.each_value do |map|
         conventions_environ.merge map.conventions_environ
       end
-      external.update(bench.external_requires.to_a + conventions_environ.requires, addon.gem_names)
+      # @todo Determine what needs to be sent to global conventions
+      conventions_environ.merge Convention.for_global(nil)
+      requires = bench.external_requires.to_a + conventions_environ.requires
+      # Resolve the workspace's gems first so plugins see them on the first catalog
+      external.update(requires, addon.gem_names)
       if store.update(self.class.core_pinset, external, conventions_environ.pins, addon.pins, iced_pins, live_pins)
         cache.clear
         addon.clear
         Plugin.registry.each do |plugin|
-          panel ||= Plugin::Panel.new(api_map: self, source_maps: bench.source_maps, live_map: bench.live_map, gem_names: external.configured_gem_names)
+          panel ||= Plugin::Panel.new(api_map: self, source_maps: bench.source_maps, live_map: bench.live_map,
+                                      gem_names: external.configured_gem_names | bench.workspace.available_gem_names,
+                                      external_pins: external.pins)
           added = plugin.new(panel).addon
           addon.gem_names.concat added.gem_names
           addon.pins.concat added.pins
         rescue StandardError => e
           Solargraph.logger.warn "#{plugin} failed - [#{e.class}] #{e.message}"
         end
-        # @todo Determine what needs to be sent to global conventions
-        conventions_environ.merge Convention.for_global(nil)
-        external.update(bench.external_requires.to_a + conventions_environ.requires, addon.gem_names)
+        external.update(requires, addon.gem_names)
         cache.clear if store.update(self.class.core_pinset, external, conventions_environ.pins, addon.pins, iced_pins, live_pins)
       end
 
@@ -138,14 +144,17 @@ module Solargraph
       self
     end
 
+    # @return [External]
     def external
       @external ||= External.new(workspace&.directory, [])
     end
 
+    # @return [Array<String>]
     def unresolved_requires
       external.unresolved_requires
     end
 
+    # @return [Set<Metagem>]
     def unloaded_gems
       external.unloaded_gems
     end
@@ -155,18 +164,31 @@ module Solargraph
       @@core_pins
     end
 
+    # @return [Set<String>]
     def macro_method_names
       store.macro_method_names
     end
 
+    # @return [Hash{String => Set<Pin::Method>}]
     def macro_method_name_pins
       store.macro_method_name_pins
+    end
+
+    # Skip alias target checks while the block generates macro pins,
+    # which join the store only after it returns
+    #
+    # @yieldreturn [Array<Pin::Base>]
+    # @return [Array<Pin::Base>]
+    def processing_macros
+      @processing_macros = true
+      yield
+    ensure
+      @processing_macros = false
     end
 
     # @param name [String, nil]
     # @return [Solargraph::YardMap::Macro, nil]
     def named_macro name
-      # @sg-ignore Need to add nil check here
       store.named_macros[name]
     end
 
@@ -180,7 +202,7 @@ module Solargraph
       @conventions_environ ||= Environ.new
     end
 
-    # @param filename [String]
+    # @param filename [String, nil]
     # @param position [Position, Array(Integer, Integer)]
     # @return [Source::Cursor]
     def cursor_at filename, position
@@ -191,7 +213,7 @@ module Solargraph
 
     # Get a clip by filename and position.
     #
-    # @param filename [String]
+    # @param filename [String, nil]
     # @param position [Position, Array(Integer, Integer)]
     # @return [SourceMap::Clip]
     def clip_at filename, position
@@ -228,14 +250,17 @@ module Solargraph
     # @param loose_unions [Boolean] See #initialize
     #
     # @return [ApiMap]
+    # @api Used by solargraph-rails at least
     def self.load_with_cache directory, out = $stderr, loose_unions: true
       api_map = load(directory, loose_unions: loose_unions)
-      return api_map if api_map.external.unloaded_gems.empty?
+      metagems = api_map.external.unloaded_gems
+      return api_map if metagems.empty?
 
-      api_map.external.unloaded_gems.each do |metagem|
-        out&.puts "Caching gem #{metagem.name} (#{metagem.cache_name})"
-        Collection::Gem.load metagem, api_map.workspace.config.plugins
-      end
+      workspace = api_map.workspace
+      raise 'ApiMap.load did not catalog a workspace' unless workspace
+
+      metagems.each { |metagem| out&.puts "Caching gem #{metagem.name} (#{metagem.cache_name})" }
+      Collection::Gem.load_all metagems, plugins: workspace.config.plugins
       load(directory, loose_unions: loose_unions)
     end
 
@@ -313,7 +338,7 @@ module Solargraph
     # Does not recurse into qualifying the type parameters, but
     # returns any which were passed in unchanged.
     #
-    # @param tag [String, nil] The namespace to
+    # @param tag [String] The namespace to
     #   match, complete with generic parameters set to appropriate
     #   values if available
     # @param gates [Array<String>] The fully qualified context in which
@@ -365,7 +390,7 @@ module Solargraph
       result.concat store.get_instance_variables(namespace, scope)
       sc_fqns = namespace
       while (sc = store.get_superclass(sc_fqns))
-        # @sg-ignore flow sensitive typing needs to handle "if foo = bar"
+        # @sg-ignore https://github.com/castwide/solargraph/pull/1338
         sc_fqns = store.constants.dereference(sc)
         result.concat store.get_instance_variables(sc_fqns, scope)
       end
@@ -434,6 +459,24 @@ module Solargraph
     # @return [Enumerable<Solargraph::Pin::GlobalVariable>]
     def get_global_variable_pins
       store.pins_by_class(Pin::GlobalVariable)
+    end
+
+    # Pins that declare the type of a global variable, from the highest
+    # rank that declares one: core (core RBS and Solargraph's core fills),
+    # then non-core RBS (stdlib, gem and RBS collection signatures) and
+    # YARD tags in gem source as equals, whose types are unioned, then the
+    # workspace. Assignments neither widen nor narrow the declared type.
+    # An `untyped` declaration counts as none, so a concrete type of a
+    # lower rank beats it, and without one the assignments decide.
+    #
+    # @param name [String]
+    # @return [Array<Solargraph::Pin::GlobalVariable>]
+    def get_declared_global_variable_pins name
+      declared = get_global_variable_pins.select do |pin|
+        pin.name == name && pin.docstring.has_tag?('type') && !pin.typify(self).undefined?
+      end
+      top_rank = declared.map { |pin| declaration_rank(pin) }.min
+      declared.select { |pin| declaration_rank(pin) == top_rank }
     end
 
     # @return [Enumerable<Solargraph::Pin::Block>]
@@ -591,15 +634,16 @@ module Solargraph
                 else
                   get_methods(rooted_tag, scope: scope, visibility: visibility).select { |p| p.name == name }
                 end
-      methods = erase_generics(namespace_pin, rooted_type, methods) unless preserve_generics
-      methods
+      return methods if preserve_generics || !namespace_pin.is_a?(Pin::Namespace)
+
+      erase_generics(namespace_pin, rooted_type, methods)
     end
 
     # Get an array of all suggestions that match the specified path.
     #
     # @deprecated Use #get_path_pins instead.
     #
-    # @param path [String] The path to find
+    # @param path [String, nil] The path to find
     # @return [Array<Solargraph::Pin::Base>]
     def get_path_suggestions path
       return [] if path.nil?
@@ -611,7 +655,7 @@ module Solargraph
     # @example
     #   api_map.get_pins_by_path('String#split')
     #
-    # @param path [String]
+    # @param path [String, nil]
     # @return [Array<Pin::Base>]
     def get_path_pins path
       get_path_suggestions(path)
@@ -627,6 +671,7 @@ module Solargraph
     def search query
       pins.map(&:path)
           .compact
+          # @sg-ignore https://github.com/castwide/solargraph/pull/1458
           .select { |path| path.downcase.include?(query.downcase) }
     end
 
@@ -682,7 +727,7 @@ module Solargraph
 
     # Get a source map by filename.
     #
-    # @param filename [String]
+    # @param filename [String, nil]
     # @return [SourceMap]
     def source_map filename
       raise FileNotFoundError, "Source map for `#{filename}` not found" unless source_map_hash.key?(filename)
@@ -708,16 +753,16 @@ module Solargraph
       # @todo If two literals are different values of the same type, it would
       #   make more sense for super_and_sub? to return true, but there are a
       #   few callers that currently expect this to be false.
-      # @sg-ignore flow-sensitive typing should be able to handle redefinition
+      # @sg-ignore https://github.com/castwide/solargraph/pull/1338
       return false if sup.literal? && sub.literal? && sup.to_s != sub.to_s
-      # @sg-ignore flow sensitive typing should be able to handle redefinition
+      # @sg-ignore https://github.com/castwide/solargraph/pull/1338
       sup = sup.simplify_literals.to_s
-      # @sg-ignore flow sensitive typing should be able to handle redefinition
+      # @sg-ignore https://github.com/castwide/solargraph/pull/1338
       sub = sub.simplify_literals.to_s
       return true if sup == sub
       sc_fqns = sub
       while (sc = store.get_superclass(sc_fqns))
-        # @sg-ignore flow sensitive typing needs to handle "if foo = bar"
+        # @sg-ignore https://github.com/castwide/solargraph/pull/1338
         sc_new = store.constants.dereference(sc)
         # Cyclical inheritance is invalid
         return false if sc_new == sc_fqns
@@ -735,7 +780,11 @@ module Solargraph
     #
     # @return [Boolean]
     def type_include? host_ns, module_ns
-      store.get_includes(host_ns).map { |inc_tag| inc_tag.type.name }.include?(module_ns)
+      store.get_includes(host_ns).any? do |inc_tag|
+        # `include Mixin` inside `module Outer` names Outer::Mixin
+        qualified = store.constants.qualify_type(inc_tag.type, *inc_tag.reference_gates)
+        (qualified&.name || inc_tag.type.name) == module_ns
+      end
     end
 
     # @param pins [Enumerable<Pin::Base>]
@@ -745,8 +794,7 @@ module Solargraph
       with_resolved_aliases = pins.map do |pin|
         next pin unless pin.is_a?(Pin::MethodAlias)
         resolved = resolve_method_alias(pin)
-        # @sg-ignore Need to add nil check here
-        next nil if resolved.respond_to?(:visibility) && !visibility.include?(resolved.visibility)
+        next nil if resolved.respond_to?(:visibility) && !visibility.include?(resolved&.visibility)
         resolved
       end.compact
       logger.debug do
@@ -761,7 +809,7 @@ module Solargraph
     end
 
     # @param fq_reference_tag [String] A fully qualified whose method should be pulled in
-    # @param namespace_pin [Pin::Base] Namespace pin for the rooted_type
+    # @param namespace_pin [Pin::Base, nil] Namespace pin for the rooted_type
     #   parameter - used to pull generics information
     # @param type [ComplexType] The type which is having its
     #   methods supplemented from fq_reference_tag
@@ -819,6 +867,21 @@ module Solargraph
 
     private
 
+    # @param pin [Pin::GlobalVariable]
+    # @return [Integer] 0 for core, 1 for non-core RBS and gem source,
+    #   2 for the workspace
+    def declaration_rank pin
+      return 0 if core_global_variable_pins.any? { |core_pin| core_pin.equal?(pin) }
+      filename = pin.location&.filename
+      return 1 if filename.nil? || !bundled?(filename)
+      2
+    end
+
+    # @return [Array<Pin::GlobalVariable>]
+    def core_global_variable_pins
+      @core_global_variable_pins ||= core_pins.grep(Pin::GlobalVariable)
+    end
+
     # @param candidates [Array<Pin::BaseVariable>]
     # @param name [String]
     # @param closure [Pin::Closure]
@@ -873,7 +936,10 @@ module Solargraph
       # Store#get_methods doesn't know about full tags, just
       # namespaces; resolving the generics in the method pins is this
       # class' responsibility
-      methods = store.get_methods(fqns, scope: scope, visibility: visibility).sort { |a, b| a.name <=> b.name }
+      store_methods = store.get_methods(fqns, scope: scope, visibility: visibility)
+      # Array#sort is not stable and orders equal names differently by
+      # platform; break ties by store position so every platform agrees
+      methods = store_methods.each_with_index.sort_by { |pin, idx| [pin.name, idx] }.map(&:first)
       logger.info do
         "ApiMap#inner_get_methods(rooted_tag=#{rooted_tag.inspect}, scope=#{scope.inspect}, visibility=#{visibility.inspect}, deep=#{deep.inspect}, skip=#{skip.inspect}, fqns=#{fqns}) - added from store: #{methods}"
       end
@@ -884,7 +950,8 @@ module Solargraph
         if scope == :instance
           store.get_includes(fqns).reverse.each do |ref|
             in_tag = dereference(ref)
-            # @sg-ignore Need to add nil check here
+            next if in_tag.nil?
+
             result.concat inner_get_methods_from_reference(in_tag, namespace_pin, rooted_type, scope, visibility, deep,
                                                            skip, true)
           end
@@ -990,6 +1057,10 @@ module Solargraph
         break if original
       end
       if original.nil?
+        # Macro-generated pins join the store only after process_macros
+        # returns, so an alias to one cannot resolve yet
+        return nil if @processing_macros
+
         # :nocov:
         Solargraph.assert_or_log(:alias_target_missing) do
           "Rejecting alias - target is missing while looking for #{alias_pin.full_context.tag} #{alias_pin.original} in #{alias_pin.scope} scope = #{alias_pin.inspect}"
@@ -998,7 +1069,6 @@ module Solargraph
         # :nocov:
       end
 
-      # @sg-ignore ignore `received nil` for original
       create_resolved_alias_pin(alias_pin, original)
     end
 
@@ -1040,11 +1110,12 @@ module Solargraph
       resolved_pin
     end
 
-    # @param namespace_pin [Pin::Namespace]
+    # @param namespace_pin [Pin::Base, nil]
     # @param rooted_type [ComplexType]
     # @param pins [Enumerable<Pin::Base>]
     # @return [Array<Pin::Base>]
     def erase_generics namespace_pin, rooted_type, pins
+      return pins unless namespace_pin.is_a?(Pin::Namespace)
       return pins unless should_erase_generics_when_done?(namespace_pin, rooted_type)
 
       logger.debug("Erasing generics on namespace_pin=#{namespace_pin} / rooted_type=#{rooted_type}")
@@ -1070,10 +1141,12 @@ module Solargraph
       has_generics?(namespace_pin) && !rooted_type.all_params.empty?
     end
 
+    # @return [Plugin::Addon]
     def addon
       @addon ||= Plugin::Addon.new
     end
 
+    # @return [Plugin::Addon]
     def addon
       @addon ||= Plugin::Addon.new
     end
@@ -1089,8 +1162,7 @@ module Solargraph
     end
 
     # @todo need to model type def statement in chains as a symbol so
-    #   that this overload of 'protected' will typecheck @sg-ignore
-    # @sg-ignore
+    #   that this overload of 'protected' will typecheck
     def equality_fields
       # External is compared by identity and generation instead of by its pins:
       # Chain#infer hashes the ApiMap on every inference, and Array#hash would

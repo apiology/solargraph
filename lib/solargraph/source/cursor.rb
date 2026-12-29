@@ -35,14 +35,12 @@ module Solargraph
       # The part of the word before the current position. Given the text
       # `foo.bar`, the start_of_word at position(0, 6) is `ba`.
       #
-      # @sg-ignore Need to add nil check here
       # @return [String]
       def start_of_word
         @start_of_word ||= begin
           match = source.code[0..(offset - 1)].to_s.match(start_word_pattern)
-          result = (match ? match[0] : '')
+          result = match ? match.to_s : ''
           # Including the preceding colon if the word appears to be a symbol
-          # @sg-ignore Need to add nil check here
           if source.code[0..(offset - result.length - 1)].end_with?(':') && !source.code[0..(offset - result.length - 1)].end_with?('::')
             result = ":#{result}"
           end
@@ -54,7 +52,7 @@ module Solargraph
       # `foo.bar`, the end_of_word at position (0,6) is `r`.
       #
       # @return [String]
-      # @sg-ignore Need to add nil check here
+      # @sg-ignore https://github.com/castwide/solargraph/pull/1338
       def end_of_word
         @end_of_word ||= begin
           match = source.code[offset..].to_s.match(end_word_pattern)
@@ -130,7 +128,7 @@ module Solargraph
       end
       alias receiver recipient
 
-      # @return [AST::Node]
+      # @return [AST::Node, nil]
       def node
         @node ||= source.node_at(position.line, position.column)
       end
@@ -138,11 +136,12 @@ module Solargraph
       # @return [Position]
       def node_position
         @node_position ||= if start_of_word.empty?
-                             # @sg-ignore Need to add nil check here
-                             match = source.code[0, offset].match(/\s*(\.|:+)\s*$/)
+                             before = Solargraph.must(source.code[0, offset]) { 'Offset is past the end of the source' }
+                             # Matching the reversed text from its start runs in linear time
+                             # @sg-ignore https://github.com/apiology/solargraph/pull/557
+                             match = before.reverse[/\A\s*(\.|:+)\s*/]
                              if match
-                               # @sg-ignore Need to add nil check here
-                               Position.from_offset(source.code, offset - match[0].length)
+                               Position.from_offset(source.code, offset - match.length)
                              else
                                position
                              end

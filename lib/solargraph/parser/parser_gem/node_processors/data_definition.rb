@@ -18,11 +18,12 @@ module Solargraph
                 type: :class,
                 location: loc,
                 closure: region.closure,
-                # @sg-ignore flow sensitive typing needs to handle attrs
+                # @sg-ignore https://github.com/castwide/solargraph/pull/1258
                 name: data_definition_node.class_name,
                 comments: comments_for(node),
                 visibility: :public,
-                gates: region.closure.gates.freeze
+                gates: region.closure.gates.freeze,
+                source: :data_definition
               )
               pins.push nspin
 
@@ -34,27 +35,29 @@ module Solargraph
                 location: get_node_location(node),
                 closure: nspin,
                 visibility: :private,
-                comments: comments_for(node)
+                comments: comments_for(node),
+                source: :data_definition
               )
 
               # @todo Support both arg and kwarg initializers for Data.define
               # Solargraph::SourceMap::Clip#complete_keyword_parameters does not seem to currently take into account [Pin::Method#signatures] hence we only one for :kwarg
               pins.push initialize_method_pin
 
-              # @sg-ignore flow sensitive typing needs to handle attrs
+              # @sg-ignore https://github.com/castwide/solargraph/pull/1258
               data_definition_node.attributes.map do |attribute_node, attribute_name|
                 initialize_method_pin.parameters.push(
                   Pin::Parameter.new(
                     name: attribute_name,
                     decl: :kwarg,
                     location: get_node_location(attribute_node),
-                    closure: initialize_method_pin
+                    closure: initialize_method_pin,
+                    source: :data_definition
                   )
                 )
               end
 
               # define attribute readers and instance variables
-              # @sg-ignore flow sensitive typing needs to handle attrs
+              # @sg-ignore https://github.com/castwide/solargraph/pull/1258
               data_definition_node.attributes.each do |attribute_node, attribute_name|
                 name = attribute_name.to_s
                 method_pin = Pin::Method.new(
@@ -64,7 +67,8 @@ module Solargraph
                   location: get_node_location(attribute_node),
                   closure: nspin,
                   comments: attribute_comments(attribute_node, attribute_name),
-                  visibility: :public
+                  visibility: :public,
+                  source: :data_definition
                 )
 
                 pins.push method_pin
@@ -72,7 +76,8 @@ module Solargraph
                 pins.push Pin::InstanceVariable.new(name: "@#{attribute_name}",
                                                     closure: method_pin,
                                                     location: get_node_location(attribute_node),
-                                                    comments: attribute_comments(attribute_node, attribute_name))
+                                                    comments: attribute_comments(attribute_node, attribute_name),
+                                                    source: :data_definition)
               end
 
               process_children region.update(closure: nspin, visibility: :public)

@@ -10,6 +10,8 @@ task :console do
   sh 'pry -I lib -r solargraph.rb'
 end
 
+# `vernier` is an optional dependency typecheck needs; CI adds it before every run, so do the same locally:
+#   echo "gem 'vernier', '>1.0', '<2'" >> .Gemfile && bundle install
 desc 'Run the type checker'
 task typecheck: [:typecheck_strong]
 
@@ -34,22 +36,63 @@ task :typecheck_alpha do
 end
 
 desc 'Run RSpec tests, starting with the ones that failed last time'
-task spec: %i[spec_failed undercover_no_fail full_spec] do
+task spec: %i[spec_failed full_spec] do
   undercover
 end
 
-desc 'Run all RSpec tests'
-task :full_spec do
-  warn 'starting spec'
-  sh 'TEST_COVERAGE_COMMAND_NAME=full-new bundle exec rspec' #  --profile'
-  warn 'ending spec'
-  # move coverage/full-new to coverage/full on success so that we
-  # always have the last successful run's 'coverage info
-  FileUtils.rm_rf('coverage/full')
-  FileUtils.mv('coverage/full-new', 'coverage/full')
+# spec_helper installs the same fixtures, except under parallel_tests:
+# Bundler truncates Gemfile.lock before rewriting it, so workers each
+# installing would empty a lockfile another worker is reading.
+desc 'Install the fixture bundles that specs read'
+task :fixture_bundles do
+  require 'solargraph'
+  %w[external_bundled_gem external_gemspec].each do |dir|
+    Solargraph.with_clean_env do
+      sh 'bundle install', chdir: File.join('spec', 'fixtures', dir)
+    end
+  end
 end
 
-# @sg-ignore #undercover return type could not be inferred
+desc 'Run all RSpec tests'
+task full_spec: :fixture_bundles do
+  warn 'starting spec'
+  # Build the pins the suite leans on hardest before forking. Four
+  # workers racing to generate the same ones is what takes
+  # rbs_map/conversions_spec from 17s to over four minutes.
+  #
+  # The specs cache any gem they need themselves, so this only saves
+  # time. It only warns on a name it cannot find, so check for a
+  # Caching line per gem when editing this list.
+  #
+  # The specs map gems both with no workspace and with the repo-root
+  # one, so cache once after loading each.
+  require 'solargraph'
+  puts 'Caching core'
+  Solargraph::Collection::Core.load
+  ['', Dir.pwd].each do |directory|
+    repo = Solargraph::Repo.new(Solargraph::Workspace.new(directory).directory_or_nil)
+    metagems = %w[ast parser backport reverse_markdown yard kramdown-parser-gfm].filter_map do |name|
+      repo.find_by_name(name) || warn("Gem #{name} not found")
+    end
+    metagems.each { |metagem| puts "Caching #{metagem.name} #{metagem.version}" }
+    Solargraph::Collection::Gem.load_all metagems
+  end
+  # rubocop_helpers needs rubocop unloaded, and RSpec requires every
+  # file in a group before running any example, so protocol_spec's
+  # top-level `require 'rubocop'` has to land in a different worker.
+  # --isolate is what keeps it out.
+  sh 'TEST_COVERAGE_COMMAND_NAME=full-new bundle exec parallel_rspec --runtime-log spec/parallel_runtime_rspec.log ' \
+     '--single "spec/diagnostics/rubocop_helpers_spec\.rb" --isolate ' \
+     '--verbose-command spec/' #  --profile'
+  # clear now-outdated coverage
+  FileUtils.rm_rf('coverage/full')
+  # move coverage/full-new to coverage/full on success so that we
+  # always have the last successful run's coverage info
+  unless ENV['SIMPLECOV_DISABLED']
+    FileUtils.mv('coverage/full-new', 'coverage/full')
+  end
+end
+
 # @return [Process::Status]
 def undercover
   simplecov_collate
@@ -65,7 +108,7 @@ def undercover
   status
 rescue StandardError => e
   warn "hit error: #{e.message}"
-  # @sg-ignore Need to add nil check here
+  # @sg-ignore Need intersection type support
   warn "Backtrace:\n#{e.backtrace.join("\n")}"
   warn "output: #{output}"
   puts 'Flushing'
@@ -90,6 +133,8 @@ desc 'Re-run failed specs.  Add --fail-fast in your .rspec-local file if desired
 task :spec_failed do
   # allow user to check out any persistent failures while looking for
   # more in the whole test suite
+  #
+  # Note: prspec doesn't support --only-failures, so we have to use rspec directly here.
   sh 'TEST_COVERAGE_COMMAND_NAME=next-failure bundle exec rspec --only-failures || true'
 end
 

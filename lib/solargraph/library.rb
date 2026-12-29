@@ -33,6 +33,11 @@ module Solargraph
       # @type [Source, nil]
       @current = nil
       @sync_count = 0
+      @stopped = false
+      # @type [Thread, nil]
+      @cache_thread = nil
+      @mutex = Mutex.new
+      @api_map_mutex = Mutex.new
     end
 
     def inspect
@@ -46,6 +51,21 @@ module Solargraph
     # @return [Boolean]
     def synchronized?
       @sync_count < 2
+    end
+
+    # Stop caching gems in the background. A gem already being cached
+    # finishes, but nothing gets cataloged or cached after it.
+    #
+    # @return [void]
+    def stop
+      @stopped = true
+    end
+
+    # True if no background gem caching is still running.
+    #
+    # @return [Boolean]
+    def fully_stopped?
+      @stopped && !@cache_thread&.alive?
     end
 
     # Attach a source to the library.
@@ -189,7 +209,7 @@ module Solargraph
         # @type [MatchData, nil]
         rgt = source.code[offset..]&.match(/^([a-z0-9_]*)(:[a-z0-9_:]*)?[\]>, ]/i)
         if lft && rgt
-          # @sg-ignore lft and rgt are checked for nil above
+          # @sg-ignore Unresolved call to + on String, nil
           tag = (lft[1] + rgt[1]).sub(/:+$/, '')
           clip = mutex.synchronize { api_map.clip(cursor) }
           clip.translate tag
@@ -262,12 +282,13 @@ module Solargraph
       files.uniq(&:filename).each do |source|
         found = source.references(pin.name)
         found.select! do |loc|
+          # @sg-ignore Need to add nil check here
           referenced = definitions_at(loc.filename, loc.range.ending.line, loc.range.ending.character)&.first
           referenced&.path == pin.path
         end
         if pin.path == 'Class#new'
           caller = cursor.chain.base.infer(api_map, clip.send(:closure), clip.locals).first
-          if caller.defined?
+          if caller&.defined?
             found.select! do |loc|
               clip = api_map.clip_at(loc.filename, loc.range.start)
               other = clip.send(:cursor).chain.base.infer(api_map, clip.send(:closure), clip.locals).first
@@ -280,7 +301,7 @@ module Solargraph
         # HACK: for language clients that exclude special characters from the start of variable names
         if strip && (match = cursor.word.match(/^[^a-z0-9_]+/i))
           found.map! do |loc|
-            # @sg-ignore Unresolved call to []
+            # @sg-ignore https://github.com/castwide/solargraph/pull/1338
             Solargraph::Location.new(loc.filename, Solargraph::Range.from_to(loc.range.start.line, loc.range.start.column + match[0].length, loc.range.ending.line, loc.range.ending.column))
           end
         end
@@ -417,16 +438,16 @@ module Solargraph
         else
           args = line.split(':').map(&:strip)
           name = args.shift
+          raise DiagnosticsError, "Invalid diagnostics reporter entry #{line.inspect}" if name.nil?
+
           reporter = Diagnostics.reporter(name)
           raise DiagnosticsError, "Diagnostics reporter #{name} does not exist" if reporter.nil?
-          # @sg-ignore Hash errors
           repargs[reporter] ||= []
-          # @sg-ignore Hash errors
           repargs[reporter].concat args
         end
       end
       repargs.each_pair do |reporter, args|
-        result.concat reporter.new(*args.uniq).diagnose(source, api_map)
+        result.concat reporter.new(*args.uniq).diagnose(source, api_map, workspace: workspace)
       end
       result
     end
@@ -444,7 +465,6 @@ module Solargraph
         source_maps: source_map_hash.values,
         workspace: workspace,
         external_requires: external_requires,
-        # @sg-ignore OK if @current.filename is nil
         live_map: @current ? source_map_hash[@current.filename] : nil
       )
     end
@@ -481,22 +501,20 @@ module Solargraph
     # @return [SourceMap, Boolean]
     def next_map
       return false if mapped?
-      src = workspace.sources.find { |s| !source_map_hash.key?(s.filename) }
-      return false if src.nil?
-      Logging.logger.debug "Mapping #{src.filename}"
-      # @sg-ignore OK if src.filename is nil
-      mutex.synchronize { source_map_hash[src.filename] = Solargraph::SourceMap.map(src) }
-      # @sg-ignore OK if src.filename is nil
-      source_map_hash[src.filename]
+      mutex.synchronize do
+        # maybe_map stores under this lock too, so a map of newer text for the
+        # same file is never overwritten with a map of the text picked here
+        src = workspace.sources.find { |s| !source_map_hash.key?(s.filename) }
+        return false if src.nil?
+        Logging.logger.debug "Mapping #{src.filename}"
+        source_map_hash[src.filename!] = Solargraph::SourceMap.map(src)
+      end
     end
 
     # @return [self]
     def map!
       workspace.sources.each do |src|
-        # @sg-ignore OK if src.filename is nil
-        source_map_hash[src.filename] = Solargraph::SourceMap.map(src)
-        # @sg-ignore OK if src.filename is nil
-        find_external_requires source_map_hash[src.filename]
+        find_external_requires(source_map_hash[src.filename!] = Solargraph::SourceMap.map(src))
       end
       self
     end
@@ -525,8 +543,7 @@ module Solargraph
       new_set = source_map.requires.to_set(&:name)
       _filenames = nil
       filenames = -> { _filenames ||= workspace.filenames.to_set }
-      # @sg-ignore OK if source_map.filename is nil
-      source_map_external_require_hash[source_map.filename] = new_set.reject do |path|
+      source_map_external_require_hash[source_map.source.filename!] = new_set.reject do |path|
         workspace.require_paths.any? do |base|
           full = File.join(base, path)
           filenames[].include?(full) or filenames[].include?(full << '.rb')
@@ -536,13 +553,11 @@ module Solargraph
     end
 
     # @return [Thread::Mutex]
-    def mutex
-      @mutex ||= Mutex.new
-    end
+    attr_reader :mutex
 
     # @return [ApiMap]
     def api_map
-      @api_map ||= Solargraph::ApiMap.new
+      @api_map_mutex.synchronize { @api_map ||= Solargraph::ApiMap.new }
     end
 
     # Get the source for an open file or create a new source if the file
@@ -553,6 +568,7 @@ module Solargraph
     # @raise [FileNotFoundError] if the file does not exist
     # @param filename [String]
     # @return [Solargraph::Source]
+    # @sg-ignore https://github.com/castwide/solargraph/pull/1258
     def read filename
       return @current if @current && @current.filename == filename
       raise FileNotFoundError, "File not found: #{filename}" unless workspace.has_file?(filename)
@@ -572,20 +588,19 @@ module Solargraph
     # @return [void]
     def maybe_map source
       return unless source
-      # @sg-ignore Wrong argument type for Solargraph::Workspace#has_file?: filename expected String, received String, nil
       return unless @current == source || workspace.has_file?(source.filename)
-      # @sg-ignore OK if source.filename is nil
-      source_map_hash[source.filename] = Solargraph::SourceMap.map(source)
+      map = Solargraph::SourceMap.map(source)
+      mutex.synchronize { source_map_hash[source.filename!] = map }
     end
 
-    # @return [Set<Gem::Specification>]
+    # @return [Set<Metagem>]
     def cache_errors
       @cache_errors ||= Set.new
     end
 
     # @return [void]
     def cache_next_gemspec
-      return if @cache_progress
+      return if @stopped || @cache_progress
 
       spec = (api_map.unloaded_gems - cache_errors).first
       return end_cache_progress unless spec
@@ -593,7 +608,7 @@ module Solargraph
       pending = api_map.unloaded_gems.length - cache_errors.length - 1
 
       logger.info "Caching #{spec.name} #{spec.version}"
-      Thread.new do
+      @cache_thread = Thread.new do
         report_cache_progress spec.name, pending
 
         cmd = [workspace.command_path, 'cache', spec.name]
@@ -611,6 +626,8 @@ module Solargraph
           logger.warn e
         end
         end_cache_progress
+        next if @stopped
+
         catalog
         sync_catalog
       rescue StandardError => e
@@ -629,15 +646,11 @@ module Solargraph
     # @return [void]
     def report_cache_progress gem_name, pending
       @total ||= pending
-      # @sg-ignore Wrong argument type for Integer#>: arg_0 expected Numeric, received Integer, nil
       @total = pending if pending > @total
-      # @sg-ignore Unresolved call to - on Integer, nil
       finished = @total - pending
-      # @sg-ignore @total should always be an Integer
       pct = if @total.zero?
               0
             else
-              # @sg-ignore Unresolved call to to_f
               ((finished.to_f / @total) * 100).to_i
             end
       message = "#{gem_name}#{" (+#{pending})" if pending.positive?}"
@@ -646,12 +659,12 @@ module Solargraph
         @cache_progress = LanguageServer::Progress.new('Caching gem')
         # If we don't send both a begin and a report, the progress notification
         # might get stuck in the status bar forever
-        # @sg-ignore Unresolved call to begin
+        # @sg-ignore https://github.com/castwide/solargraph/pull/1338
         @cache_progress.begin(message, pct)
         changed
         notify_observers @cache_progress
       end
-      # @sg-ignore Unresolved call to report
+      # @sg-ignore https://github.com/castwide/solargraph/pull/1338
       @cache_progress.report(message, pct)
       changed
       notify_observers @cache_progress

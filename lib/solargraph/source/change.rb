@@ -31,11 +31,11 @@ module Solargraph
         if nullable && !range.nil? && new_text.match(/[.\[{(@$:]$/)
           [':', '@'].each do |dupable|
             next unless new_text == dupable
-            # @sg-ignore flow sensitive typing needs to handle attrs
+            # @sg-ignore https://github.com/castwide/solargraph/pull/1258
             offset = Position.to_offset(text, range.start)
             if text[offset - 1] == dupable
               p = Position.from_offset(text, offset - 1)
-              # @sg-ignore flow sensitive typing needs to handle attrs
+              # @sg-ignore https://github.com/castwide/solargraph/pull/1258
               r = Change.new(Range.new(p, range.start), ' ')
               text = r.write(text)
             end
@@ -56,31 +56,37 @@ module Solargraph
       # @return [String] The updated text.
       def repair text
         fixed = new_text.gsub(/[^\s]/, ' ')
-        if range.nil?
-          fixed
-        else
-          result = commit text, fixed
-          # @sg-ignore flow sensitive typing needs to handle attrs
-          off = Position.to_offset(text, range.start)
-          # @sg-ignore Need to add nil check here
-          match = result[0, off].match(/[.:]+\z/)
-          if match
-            # @sg-ignore flow sensitive typing should be able to handle redefinition
-            result = result[0, off].sub(/#{match[0]}\z/, ' ' * match[0].length) + result[off..]
-          end
-          result
-        end
+        return fixed if range.nil?
+
+        result = commit text, fixed
+        # @sg-ignore flow sensitive typing needs to handle attrs
+        off = Position.to_offset(text, range.start)
+        before = Solargraph.must(result[0, off]) { 'Offset is past the end of the repaired text' }
+        after = Solargraph.must(result[off..]) { 'Offset is past the end of the repaired text' }
+        blank_trailing_operator(before, after)
       end
 
       private
+
+      # @param before [String] The text before the change
+      # @param after [String] The text from the change on
+      # @return [String] Both texts, with spaces for any . or : ending before
+      def blank_trailing_operator before, after
+        # Matching the reversed text from its start runs in linear time
+        # @sg-ignore https://github.com/apiology/solargraph/pull/557
+        match = before.reverse[/\A[.:]+/]
+        return before + after unless match
+
+        before.delete_suffix(match) + (' ' * match.length) + after
+      end
 
       # @param text [String]
       # @param insert [String]
       # @return [String]
       def commit text, insert
-        # @sg-ignore Need to add nil check here
+        # @sg-ignore Unresolved call to start on Solargraph::Range, nil
         start_offset = Position.to_offset(text, range.start)
-        # @sg-ignore Need to add nil check here
+        # @sg-ignore Unresolved call to ending on Solargraph::Range, nil
         end_offset = Position.to_offset(text, range.ending)
         (start_offset.zero? ? '' : text[0..(start_offset - 1)].to_s) + normalize(insert) + text[end_offset..].to_s
       end

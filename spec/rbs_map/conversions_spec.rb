@@ -352,11 +352,70 @@ describe Solargraph::RbsMap::Conversions do
         expect(prepend_pin.name).to eq('Bar')
       end
     end
+
+    # RBS added singleton(...) self types in 4.3.0
+    if Gem::Version.new(RBS::VERSION) >= Gem::Version.new('4.3.0')
+      context 'with a module whose self type is a singleton' do
+        let(:rbs) do
+          <<~RBS
+            class Bar
+              def self.make: () -> Bar
+            end
+
+            module Foo : singleton(Bar)
+              def build: () -> Bar
+            end
+          RBS
+        end
+
+        it 'maps the module methods' do
+          expect(api_map.get_method_stack('Foo', 'build').first).to be_a(Solargraph::Pin::Method)
+        end
+
+        it 'does not include the instance methods of the singleton self type' do
+          expect(api_map.get_includes('Foo')).to be_empty
+        end
+      end
+    end
+
+    context 'with a module alias declared inside a class, with asserts on' do
+      around do |example|
+        old_asserts = ENV.fetch('SOLARGRAPH_ASSERTS', nil)
+        ENV['SOLARGRAPH_ASSERTS'] = 'on'
+        example.run
+      ensure
+        ENV['SOLARGRAPH_ASSERTS'] = old_asserts
+      end
+
+      let(:rbs) do
+        <<~RBS
+          module Outer
+            module Inner
+            end
+          end
+
+          class Outer::Host
+            module UP = Outer::Inner
+          end
+        RBS
+      end
+
+      it 'maps the alias under its enclosing class' do
+        expect(conversions.pins.map(&:path)).to include('Outer::Host::UP')
+      end
+    end
   end
 
   context 'with standard loads for solargraph project' do
     before :all do # rubocop:disable RSpec/BeforeAfterAll
-      @api_map = Solargraph::ApiMap.load_with_cache('.')
+      @api_map = Solargraph::ApiMap.load('.')
+      gems = %w[parser ast open3]
+      bench = Solargraph::Bench.new(workspace: @api_map.workspace, external_requires: gems)
+      # Catalog leaves uncached gems in unloaded_gems with no pins, so
+      # cache just the gems these requires need (far cheaper than
+      # load_with_cache, which caches the whole bundle) and catalog again.
+      @api_map.catalog(bench)
+      cache_unloaded_gems(@api_map, bench)
     end
 
     let(:api_map) { @api_map }
@@ -419,7 +478,9 @@ describe Solargraph::RbsMap::Conversions do
   if Gem::Version.new(RBS::VERSION) >= Gem::Version.new('3.9.1')
     context 'with method pin for Open3.capture2e' do
       it 'accepts chdir kwarg' do
-        api_map = Solargraph::ApiMap.load_with_cache('.', $stdout)
+        api_map = Solargraph::ApiMap.load('.')
+        bench = Solargraph::Bench.new(external_requires: ['open3'])
+        api_map.catalog(bench)
 
         method_pin = api_map.pins.find do |pin|
           pin.is_a?(Solargraph::Pin::Method) && pin.path == 'Open3.capture2e'

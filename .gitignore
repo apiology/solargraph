@@ -15,4 +15,6 @@ coverage
 /.pryrc
 /.rspec-local
 vendor/cache
+/vendor/bundle/
+/.bundle/
 /spec/fixtures/**/Gemfile.lock
