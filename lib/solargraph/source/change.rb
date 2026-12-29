@@ -62,11 +62,12 @@ module Solargraph
           result = commit text, fixed
           # @sg-ignore https://github.com/castwide/solargraph/pull/1258
           off = Position.to_offset(text, range.start)
-          # @sg-ignore Unresolved call to match on String, nil
-          match = result[0, off].match(/[.:]+\z/)
+          # @sg-ignore Need to add nil check here
+          # Matching the reversed text from its start runs in linear time
+          match = result[0, off].reverse[/\A[.:]+/]
           if match
-            # @sg-ignore Unresolved call to sub on String, nil
-            result = result[0, off].sub(/#{match[0]}\z/, ' ' * match[0].length) + result[off..]
+            # @sg-ignore flow sensitive typing should be able to handle redefinition
+            result = result[0, off - match.length] + (' ' * match.length) + result[off..]
           end
           result
         end
