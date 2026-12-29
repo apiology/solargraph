@@ -298,7 +298,8 @@ module Solargraph
         end
         return [] if undefined? || void?
 
-        api_map.get_methods(namespace == '' ? '' : tag, scope: scope, visibility: %i[public protected private])
+        # Class<Foo> by its namespace, so get_methods hands back the stored pins
+        api_map.get_methods(namespace == '' || scope == :class ? namespace : tag, scope: scope, visibility: %i[public protected private])
       end
 
       # @param api_map [ApiMap]

@@ -49,6 +49,18 @@ describe Solargraph::Type do
       expect(Solargraph::Typedef::Concrete::UNDEFINED.reachable_methods(api_map)).to eq([])
     end
 
+    it 'gives a UniqueType and a Concrete for Class<Foo> the same pin for a class method' do
+      api_map.map Solargraph::Source.load_string(%(
+        class Foo
+          def self.mk; end
+        end
+      ))
+      by_unique = Solargraph::ComplexType.parse('Class<::Foo>').first.reachable_methods(api_map).find { |pin| pin.name == 'mk' }
+      by_concrete = concrete('Class', '::Foo').reachable_methods(api_map).find { |pin| pin.name == 'mk' }
+      expect(by_concrete.path).to eq('Foo.mk')
+      expect(by_unique).to equal(by_concrete)
+    end
+
     it 'pools the methods of every type in a union' do
       pins = union(concrete('::String'), concrete('::Symbol')).reachable_methods(api_map)
       expect(pins.map(&:path)).to include('String#upcase', 'Symbol#to_proc')
