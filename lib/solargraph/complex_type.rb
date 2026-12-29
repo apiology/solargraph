@@ -272,14 +272,13 @@ module Solargraph
     private :duck_type_provides?
 
     # The instance variables visible from code whose self is any type in
-    # the union; a variable visible from several of them appears once for
-    # each.
+    # the union, each pin once even when several of those types see it.
     #
     # @param api_map [ApiMap]
     # @param ivar_name [String, nil] only variables with this name, such as "@foo"; nil for all
     # @return [Array<Pin::InstanceVariable>]
     def reachable_instance_variables api_map, ivar_name = nil
-      @items.flat_map { |item| item.reachable_instance_variables(api_map, ivar_name) }
+      @items.flat_map { |item| item.reachable_instance_variables(api_map, ivar_name) }.uniq
     end
 
     # @return [String]
