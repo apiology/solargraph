@@ -89,11 +89,11 @@ module Solargraph
     #   Every definition of +method_name+ reachable on a value of this
     #   type, of any visibility. For a single type, in method lookup order
     #   (prepended modules, the class, included modules, then
-    #   superclasses): a call runs the first, and callers read later ones
-    #   for a superclass's @param tag or an RBS `| ...` overload's types.
-    #
-    #   For a union, in no specified order; use #call_return_type for the
-    #   definition a call on each type runs.
+    #   superclasses): a call runs the first, and callers that need a
+    #   @param or @return tag or an RBS `| ...` overload it lacks take
+    #   them from the nearest later one. A union has no one definition a
+    #   call runs, so its order is unspecified; use #call_return_type for
+    #   the definition a call on each type in it runs.
     #
     #   @param api_map [ApiMap]
     #   @param method_name [String]
