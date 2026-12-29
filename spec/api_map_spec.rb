@@ -413,11 +413,27 @@ describe Solargraph::ApiMap do
     foo = Solargraph::ComplexType.parse('::Foo')
     paths = lambda do |self_tag, self_receiver|
       self_type = Solargraph::ComplexType.parse(self_tag)
-      foo.callable_methods(@api_map, self_type, self_receiver: self_receiver).map(&:path) & %w[Foo#pub Foo#prot Foo#priv]
+      foo.callable_methods(@api_map, self_type, self_receiver: self_receiver).values.flat_map(&:to_a).map(&:path) & %w[Foo#pub Foo#prot Foo#priv]
     end
     expect(paths.call('::Bar', false)).to eq(['Foo#pub'])
     expect(paths.call('::Sub', false)).to contain_exactly('Foo#pub', 'Foo#prot')
     expect(paths.call('::Foo', true)).to contain_exactly('Foo#pub', 'Foo#prot', 'Foo#priv')
+  end
+
+  it 'leaves out a name whose overriding definition the call may not use' do
+    code = %(
+      class Foo
+        def pub; end
+      end
+      class Sub < Foo
+        private
+        def pub; end
+      end
+    )
+    @api_map.map Solargraph::Source.load_string(code)
+    sub = Solargraph::ComplexType.parse('::Sub')
+    expect(sub.callable_methods(@api_map, Solargraph::ComplexType::ROOT, self_receiver: false)).not_to have_key('pub')
+    expect(sub.callable_methods(@api_map, sub, self_receiver: true)['pub'].map(&:path)).to eq(['Sub#pub'])
   end
 
   describe 'protected methods called where self is a union' do

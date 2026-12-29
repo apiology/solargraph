@@ -537,7 +537,7 @@ module Solargraph
     # @return [Array<Solargraph::Pin::Base>]
     def get_complex_type_methods complex_type, context = '', internal = false
       self_type = context.empty? ? ComplexType::ROOT : ComplexType.parse("::#{context}")
-      complex_type.callable_methods(self, self_type, self_receiver: internal).uniq
+      complex_type.callable_methods(self, self_type, self_receiver: internal).values.flat_map(&:to_a)
     end
 
     # Whether a call made from +context+ may use +pin+, per Ruby's rules:

@@ -99,13 +99,16 @@ module Solargraph
 
     # @!method callable_methods(api_map, self_type, self_receiver:)
     #   @abstract
-    #   The methods of #reachable_methods that a call made where self is
-    #   +self_type+ may use, per ApiMap#callable_from?.
+    #   The methods that a call made where self is +self_type+ may make on
+    #   a value of this type, by name, each with the definition the call
+    #   runs. For a union, each name with the definitions from every type
+    #   that has one.
     #
     #   @param api_map [ApiMap]
     #   @param self_type [ComplexType, ComplexType::UniqueType] What self is where the call is made
     #   @param self_receiver [Boolean] True when the receiver is self
-    #   @return [Array<Pin::Method>]
+    #   @return [Hash{String => Set<Pin::Method>}] names in the order Ruby
+    #     looks them up
 
     # @!method definition_pins(api_map)
     #   @abstract

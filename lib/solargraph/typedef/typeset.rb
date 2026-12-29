@@ -107,9 +107,11 @@ module Solargraph
       # @param api_map [ApiMap]
       # @param self_type [ComplexType, ComplexType::UniqueType]
       # @param self_receiver [Boolean]
-      # @return [Array<Pin::Method>]
+      # @return [Hash{String => Set<Pin::Method>}]
       def callable_methods api_map, self_type, self_receiver:
-        reachable_methods(api_map).select { |pin| api_map.callable_from?(pin, self_type, self_receiver: self_receiver) }
+        types.map { |type| type.callable_methods(api_map, self_type, self_receiver: self_receiver) }
+             # @sg-ignore https://github.com/castwide/solargraph/pull/1326
+             .reduce({}) { |all, one| all.merge(one) { |_name, mine, theirs| mine | theirs } }
       end
 
       # The definition pins of every type in the union.

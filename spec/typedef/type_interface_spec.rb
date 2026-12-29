@@ -65,14 +65,30 @@ describe Solargraph::Type do
       'UniqueType' => -> { Solargraph::ComplexType.parse('::String').first }
     }.each do |kind, type|
       it "leaves out private methods called on another object for a #{kind}" do
-        paths = instance_exec(&type).callable_methods(api_map, root, self_receiver: false).map(&:path)
-        expect(paths).to include('String#upcase')
-        expect(paths).not_to include('Kernel#puts')
+        methods = instance_exec(&type).callable_methods(api_map, root, self_receiver: false)
+        expect(methods['upcase'].map(&:path)).to eq(['String#upcase'])
+        expect(methods).not_to have_key('puts')
       end
 
       it "keeps private methods called on self for a #{kind}" do
-        paths = instance_exec(&type).callable_methods(api_map, root, self_receiver: true).map(&:path)
-        expect(paths).to include('String#upcase', 'Kernel#puts')
+        methods = instance_exec(&type).callable_methods(api_map, root, self_receiver: true)
+        expect(methods['puts'].map(&:path)).to eq(['Kernel#puts'])
+      end
+    end
+
+    it 'gives each name of a concrete type the one definition a call runs' do
+      methods = concrete('::String').callable_methods(api_map, root, self_receiver: false)
+      expect(methods['to_s'].map(&:path)).to eq(['String#to_s'])
+    end
+
+    {
+      'Typeset' => -> { union(concrete('::String'), concrete('::Symbol')) },
+      'ComplexType' => -> { Solargraph::ComplexType.parse('::String, ::Symbol') }
+    }.each do |kind, type|
+      it "pools the definitions of every type in a #{kind}" do
+        methods = instance_exec(&type).callable_methods(api_map, root, self_receiver: false)
+        expect(methods['to_s'].map(&:path)).to contain_exactly('String#to_s', 'Symbol#to_s')
+        expect(methods.keys).to include('upcase', 'to_proc')
       end
     end
   end

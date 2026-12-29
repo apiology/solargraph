@@ -304,9 +304,11 @@ module Solargraph
       # @param api_map [ApiMap]
       # @param self_type [ComplexType, ComplexType::UniqueType]
       # @param self_receiver [Boolean]
-      # @return [Array<Pin::Method>]
+      # @return [Hash{String => Set<Pin::Method>}]
       def callable_methods api_map, self_type, self_receiver:
-        reachable_methods(api_map).select { |pin| api_map.callable_from?(pin, self_type, self_receiver: self_receiver) }
+        reachable_methods(api_map).uniq(&:name)
+                                  .select { |pin| api_map.callable_from?(pin, self_type, self_receiver: self_receiver) }
+                                  .to_h { |pin| [pin.name, Set[pin]] }
       end
 
       # @param api_map [ApiMap]
