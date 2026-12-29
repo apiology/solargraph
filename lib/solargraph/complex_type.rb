@@ -274,7 +274,7 @@ module Solargraph
     # The methods of any visibility that a value of this union might
     # respond to: those of every type in the union, not only those they
     # all share, since completion and macro lookup both want every candidate.
-    # A pin several types share may repeat; callers dedupe as they need.
+    # A pin several types share may repeat.
     #
     # @param api_map [ApiMap]
     # @return [Array<Pin::Method>]

@@ -14,7 +14,7 @@ module Solargraph
     autoload :VariableFlow, 'solargraph/typedef/variable_flow'
 
     # Convert a String to a Path or Token, build a Concrete from an Array,
-    # and pass any other type part through.
+    # and return a Path, Token, Concrete or Typeset as given.
     #
     # @overload tokenize(value)
     #   @param value [String, Path, Token]

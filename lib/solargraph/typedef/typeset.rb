@@ -96,7 +96,7 @@ module Solargraph
 
       # The methods of any visibility that a value of this union might
       # respond to: those of every type in the union. A pin several types
-      # share may repeat; callers dedupe as they need.
+      # share may repeat.
       #
       # @param api_map [ApiMap]
       # @return [Array<Pin::Method>]
