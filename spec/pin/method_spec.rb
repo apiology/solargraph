@@ -153,7 +153,7 @@ describe Solargraph::Pin::Method do
       end
     end
 
-    it 'folds an untyped signature into the one typed signature' do
+    it 'merges an untyped signature with a typed one, keeping both return types' do
       expect(combined([signature_taking('undefined', 'String'), signature_taking('Integer', 'Symbol')]))
         .to eq([[['Integer'], %w[String Symbol]]])
     end
