@@ -144,6 +144,11 @@ describe Solargraph::Type do
       expect(result.to_s).to eq('String | Integer')
     end
 
+    it 'keeps the order of the result from a lone type' do
+      result = union(concrete('::String')).call_return_type('to_s', api_map) { union(concrete('nil'), concrete('::String')) }
+      expect(result.to_s).to eq('nil | String')
+    end
+
     it 'skips a member that does not resolve the method under loose unions' do
       result = union(concrete('::String'), concrete('::Integer')).call_return_type('upcase', api_map) { |receiver, _| receiver }
       expect(result.to_s).to eq('String')

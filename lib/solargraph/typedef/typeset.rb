@@ -125,7 +125,9 @@ module Solargraph
         results = calls.flatten.map(&:call)
         return UNDEFINED if results.any?(&:undefined?)
 
-        Typeset.new(results).order_nil_last
+        combined = Typeset.new(results)
+        # Move nil to the end by convention when combining several results
+        results.length > 1 ? combined.order_nil_last : combined
       end
 
       def combine_via(other, &)
