@@ -86,19 +86,16 @@ module Solargraph
 
     # @!method reachable_method_stack(api_map, method_name)
     #   @abstract
-    #   Every definition of +method_name+ reachable on a value of this
-    #   type, of any visibility. For a single type, in method lookup order
-    #   (prepended modules, the class, included modules, then
-    #   superclasses): a call runs the first, and callers that need a
-    #   @param or @return tag or an RBS `| ...` overload it lacks take
-    #   them from the nearest later one. A union has no one definition a
-    #   call runs, so its order is unspecified; use #call_return_type for
-    #   the definition a call on each type in it runs.
+    #   The definitions of +method_name+, of any visibility, on the one
+    #   class a value of this type is an instance of, in the order Ruby
+    #   looks them up: a call runs the first, and callers take a @param
+    #   or @return tag or an RBS `| ...` overload it lacks from the later
+    #   ones.
     #
     #   @param api_map [ApiMap]
     #   @param method_name [String]
-    #   @return [Array<Pin::Method>] empty when none is found, or, for a
-    #     union with ApiMap#loose_unions off, when any type in it lacks one
+    #   @return [Array<Pin::Method>] empty when the class has none, and for
+    #     a union, which is not one class (see #call_return_type)
 
     # @!method call_return_type(method_name, api_map, &return_type_on)
     #   @abstract
@@ -106,9 +103,11 @@ module Solargraph
     #   receiver) of the type you call this method on.
     #
     #   That receiver type may be built from several candidate receiver
-    #   types, e.g. each type in a union. This method yields each candidate
-    #   that defines +method_name+ to the block, which knows the call's
-    #   arguments and resolves the candidate's return type.
+    #   types, e.g. each type in a union, or each class a constant names
+    #   (A and B for Foo, given `Foo = rand > 0.5 ? A : B`). This method
+    #   yields each candidate that defines +method_name+ to the block,
+    #   which knows the call's arguments and resolves the candidate's
+    #   return type.
     #
     #   @param method_name [String]
     #   @param api_map [ApiMap]

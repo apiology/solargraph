@@ -6,6 +6,27 @@ describe Solargraph::TypeChecker do
       Solargraph::TypeChecker.load_string(code, 'test.rb', :strong)
     end
 
+    it 'infers String, Integer for x.foo on x typed Foo, a constant naming A or B' do
+      checker = type_checker(%(
+        class A
+          # @return [String]
+          def foo; 'a'; end
+        end
+        class B
+          # @return [Integer]
+          def foo; 1; end
+        end
+        # @type [Class<A>, Class<B>]
+        Foo = rand > 0.5 ? A : B
+        # @param x [Foo]
+        # @return [Integer]
+        def f(x)
+          x.foo
+        end
+      ))
+      expect(checker.problems.map(&:message)).to eq(['Declared return type ::Integer does not match inferred type ::String, ::Integer for #f'])
+    end
+
     it 'requires strict return tags for attributes when nil is involved' do
       checker = type_checker(%(
         class Foo

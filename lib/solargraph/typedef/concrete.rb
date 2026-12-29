@@ -114,7 +114,8 @@ module Solargraph
 
       # Yields this type and its definition of +method_name+, and returns what
       # the block gives; undefined, without yielding, when this type does
-      # not resolve +method_name+.
+      # not resolve +method_name+. A type naming a constant of several
+      # classes yields each of them instead (see Type#call_return_type).
       #
       # @param method_name [String]
       # @param api_map [ApiMap]
@@ -122,7 +123,12 @@ module Solargraph
       # @yieldparam method_pin [Pin::Method]
       # @yieldreturn [Type]
       # @return [Type]
-      def call_return_type method_name, api_map
+      def call_return_type method_name, api_map, &return_type_on
+        # a constant naming several classes calls the method on each
+        receiver = class_object_of || self
+        named = api_map.constant_type(receiver.base.to_s, scope: receiver.equal?(self) ? :instance : :class)
+        return named.to_typedef_typeset.call_return_type(method_name, api_map, &return_type_on) if named
+
         # A call dispatches only to the first definition in lookup order
         pin = Pin::Method.with_rbs_overloads(reachable_method_stack(api_map, method_name))
         return Typeset::UNDEFINED if pin.nil?

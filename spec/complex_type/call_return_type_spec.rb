@@ -34,6 +34,51 @@ describe Solargraph::ComplexType do
       expect(yielded).to eq(['Sub#foo'])
     end
 
+    context 'with constants naming A or B' do
+      let(:source) do
+        Solargraph::Source.load_string(%(
+          class A
+            # @return [String]
+            def foo; end
+          end
+          class B
+            # @return [Integer]
+            def foo; end
+            # @return [Integer]
+            def only_b; end
+          end
+          # @type [Class<A>, Class<B>]
+          Foo = rand > 0.5 ? A : B
+          # @type [Class<B>, Class<A>]
+          Bar = rand > 0.5 ? B : A
+        ), 'test.rb')
+      end
+
+      before { api_map.map source }
+
+      it 'infers String, Integer for foo on Foo' do
+        type = described_class.parse('::Foo').items.first
+        expect(type.call_return_type('foo', api_map, &return_types).to_s).to eq('String, Integer')
+      end
+
+      it 'infers Integer, String for foo on Bar' do
+        type = described_class.parse('::Bar').items.first
+        expect(type.call_return_type('foo', api_map, &return_types).to_s).to eq('Integer, String')
+      end
+
+      it 'infers Integer for only_b on Foo' do
+        type = described_class.parse('::Foo').items.first
+        expect(type.call_return_type('only_b', api_map, &return_types).to_s).to eq('Integer')
+      end
+
+      it 'infers undefined for only_b on Foo with strict unions' do
+        strict_map = Solargraph::ApiMap.new(loose_unions: false)
+        strict_map.map source
+        type = described_class.parse('::Foo').items.first
+        expect(type.call_return_type('only_b', strict_map) { raise 'yielded' }).to be_undefined
+      end
+    end
+
     it 'answers undefined without yielding when the type does not resolve the method' do
       type = described_class.parse('::String').items.first
       expect(type.call_return_type('frobnicate', api_map) { raise 'yielded' }).to be_undefined

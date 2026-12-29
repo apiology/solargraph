@@ -265,22 +265,14 @@ module Solargraph
     end
     private :duck_type_provides?
 
-    # Every definition of +method_name+ on any type in @items, of any
-    # visibility, duplicates dropped, in no specified order (see
-    # Type#reachable_method_stack). Empty when a type in @items does not
-    # resolve the method and ApiMap#loose_unions is off.
-    #
+    # @see Type#reachable_method_stack
     # @param api_map [ApiMap]
     # @param method_name [String]
     # @return [Array<Pin::Method>]
     def reachable_method_stack api_map, method_name
-      stacks = @items.map { |item| item.reachable_method_stack(api_map, method_name) }
-      return [] if !api_map.loose_unions && stacks.any?(&:empty?)
+      return [] unless @items.one?
 
-      # Dedup on path *and* return type: alternatives can share a
-      # path (e.g. same generic method on different instantiations).
-      # @param p [Pin::Base]
-      stacks.flatten.uniq { |p| [p.path, p.return_type.rooted_tags] }
+      @items.flat_map { |item| item.reachable_method_stack(api_map, method_name) }
     end
 
     # The union of what a call to +method_name+ returns on each of @items
@@ -297,18 +289,19 @@ module Solargraph
     def call_return_type method_name, api_map, &return_type_on
       # each of @items yields only if it resolves the method; hold the
       # block until every one has been asked
-      calls = @items.filter_map do |item|
-        call = nil
+      calls = @items.map do |item|
+        # one per class, when an item names a constant of several
+        item_calls = []
         item.call_return_type(method_name, api_map) do |receiver, method_pin|
-          call = -> { return_type_on.call(receiver, method_pin) }
+          item_calls.push -> { return_type_on.call(receiver, method_pin) }
           ComplexType::UNDEFINED
         end
-        call
+        item_calls
       end
-      return ComplexType::UNDEFINED if calls.empty?
-      return ComplexType::UNDEFINED if !api_map.loose_unions && calls.length < @items.length
+      return ComplexType::UNDEFINED if calls.all?(&:empty?)
+      return ComplexType::UNDEFINED if !api_map.loose_unions && calls.any?(&:empty?)
 
-      results = calls.map(&:call)
+      results = calls.flatten.map(&:call)
       return ComplexType::UNDEFINED if results.any?(&:undefined?)
 
       combined = ComplexType.new(results)

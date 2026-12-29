@@ -36,25 +36,9 @@ describe Solargraph::ComplexType do
   end
 
   describe '#reachable_method_stack' do
-    it 'gathers the pins of every member of a union' do
+    it 'answers empty for String, Symbol' do
       type = described_class.parse('::String', '::Symbol')
-      expect(type.reachable_method_stack(api_map, 'upcase').map(&:path)).to contain_exactly('String#upcase', 'Symbol#upcase')
-    end
-
-    it 'keeps the pins of the members that resolve under loose unions' do
-      type = described_class.parse('::String', '::Integer')
-      expect(type.reachable_method_stack(api_map, 'upcase').map(&:path)).to eq(['String#upcase'])
-    end
-
-    it 'answers empty when a member does not resolve and unions are strict' do
-      strict_map = Solargraph::ApiMap.new(loose_unions: false)
-      type = described_class.parse('::String', '::Integer')
-      expect(type.reachable_method_stack(strict_map, 'upcase')).to eq([])
-    end
-
-    it 'answers empty when no member resolves' do
-      type = described_class.parse('::String', '::Integer')
-      expect(type.reachable_method_stack(api_map, 'frobnicate')).to eq([])
+      expect(type.reachable_method_stack(api_map, 'upcase')).to eq([])
     end
   end
 end

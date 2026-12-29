@@ -312,13 +312,13 @@ module Solargraph
           return [Pin::DuckMethod.new(name: method_name, source: :chain, explicit: false)]
         end
 
-        ns_tag = namespace == '' ? '' : namespace_type.tag
-        api_map.get_method_stack(ns_tag, method_name, scope: scope)
+        api_map.get_method_stack(namespace_tag, method_name, scope: scope)
       end
 
       # Yields this type and its definition of +method_name+, and returns what
       # the block gives; undefined, without yielding, when this type does
-      # not resolve +method_name+.
+      # not resolve +method_name+. A type naming a constant of several
+      # classes yields each of them instead (see Type#call_return_type).
       #
       # @param method_name [String]
       # @param api_map [ApiMap]
@@ -326,7 +326,11 @@ module Solargraph
       # @yieldparam method_pin [Pin::Method]
       # @yieldreturn [ComplexType]
       # @return [ComplexType]
-      def call_return_type method_name, api_map
+      def call_return_type method_name, api_map, &return_type_on
+        # a constant naming several classes calls the method on each
+        named = api_map.constant_type(namespace_tag, scope: scope)
+        return named.call_return_type(method_name, api_map, &return_type_on) if named
+
         # A call dispatches only to the first definition in lookup order
         pin = Pin::Method.with_rbs_overloads(reachable_method_stack(api_map, method_name))
         return ComplexType::UNDEFINED if pin.nil?
@@ -745,6 +749,13 @@ module Solargraph
 
       def equality_fields
         [@name, @all_params, @subtypes, @key_types]
+      end
+
+      private
+
+      # @return [String]
+      def namespace_tag
+        namespace == '' ? '' : namespace_type.tag
       end
     end
   end

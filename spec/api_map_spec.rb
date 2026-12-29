@@ -787,6 +787,32 @@ describe Solargraph::ApiMap do
     expect(baz.path).to eq('Foo#baz')
   end
 
+  it 'answers an empty method stack for Foo, a constant naming A or B' do
+    api_map = described_class.new
+    api_map.map Solargraph::Source.load_string(%(
+      class A
+        def foo; end
+      end
+      class B
+        def foo; end
+      end
+      # @type [Class<A>, Class<B>]
+      Foo = rand > 0.5 ? A : B
+    ), 'test.rb')
+    expect(api_map.get_method_stack('Foo', 'foo')).to be_empty
+  end
+
+  it 'answers the method stack of A for Foo, a constant naming A' do
+    api_map = described_class.new
+    api_map.map Solargraph::Source.load_string(%(
+      class A
+        def foo; end
+      end
+      Foo = A
+    ), 'test.rb')
+    expect(api_map.get_method_stack('Foo', 'foo').map(&:path)).to eq(['A#foo'])
+  end
+
   it 'ignores malformed mixins' do
     closure = Solargraph::Pin::Namespace.new(name: 'Foo', closure: Solargraph::Pin::ROOT_PIN, type: :class)
     mixin = Solargraph::Pin::Reference::Include.new(

@@ -96,20 +96,10 @@ module Solargraph
         types.map(&:to_s_for_complex_type).join(', ')
       end
 
-      # Every definition of +method_name+ on any type in #types, of any
-      # visibility, duplicates dropped, in no specified order (see
-      # Type#reachable_method_stack). Empty when a type in #types does not
-      # resolve the method and ApiMap#loose_unions is off.
-      #
-      # @param api_map [ApiMap]
-      # @param method_name [String]
-      # @return [Array<Pin::Method>]
       def reachable_method_stack api_map, method_name
-        stacks = types.map { |type| type.reachable_method_stack(api_map, method_name) }
-        return [] if !api_map.loose_unions && stacks.any?(&:empty?)
+        return [] unless types.one?
 
-        # @param pin [Pin::Base]
-        stacks.flatten.uniq { |pin| [pin.path, pin.return_type.rooted_tags] }
+        types.flat_map { |type| type.reachable_method_stack(api_map, method_name) }
       end
 
       # The union of what a call to +method_name+ returns on each of #types
@@ -126,18 +116,19 @@ module Solargraph
       def call_return_type method_name, api_map, &return_type_on
         # each of #types yields only if it resolves the method; hold the
         # block until every one has been asked
-        calls = types.filter_map do |type|
-          call = nil
+        calls = types.map do |type|
+          # one per class, when a type names a constant of several
+          type_calls = []
           type.call_return_type(method_name, api_map) do |receiver, method_pin|
-            call = -> { return_type_on.call(receiver, method_pin) }
+            type_calls.push -> { return_type_on.call(receiver, method_pin) }
             UNDEFINED
           end
-          call
+          type_calls
         end
-        return UNDEFINED if calls.empty?
-        return UNDEFINED if !api_map.loose_unions && calls.length < types.length
+        return UNDEFINED if calls.all?(&:empty?)
+        return UNDEFINED if !api_map.loose_unions && calls.any?(&:empty?)
 
-        results = calls.map(&:call)
+        results = calls.flatten.map(&:call)
         return UNDEFINED if results.any?(&:undefined?)
 
         Typeset.new(results).order_nil_last

@@ -78,23 +78,12 @@ describe Solargraph::Type do
       expect(concrete('::String').reachable_method_stack(api_map, 'frobnicate')).to eq([])
     end
 
-    it 'gathers the pins of every member of a union' do
-      pins = union(concrete('::String'), concrete('::Symbol')).reachable_method_stack(api_map, 'upcase')
-      expect(pins.map(&:path)).to contain_exactly('String#upcase', 'Symbol#upcase')
+    it 'answers with the stack of String for a typeset of String alone' do
+      expect(union(concrete('::String')).reachable_method_stack(api_map, 'upcase').map(&:path)).to eq(['String#upcase'])
     end
 
-    it 'keeps the pins of the members that resolve under loose unions' do
-      pins = union(concrete('::String'), concrete('::Integer')).reachable_method_stack(api_map, 'upcase')
-      expect(pins.map(&:path)).to eq(['String#upcase'])
-    end
-
-    it 'answers empty when a member does not resolve and unions are strict' do
-      strict_map = Solargraph::ApiMap.new(loose_unions: false)
-      expect(union(concrete('::String'), concrete('::Integer')).reachable_method_stack(strict_map, 'upcase')).to eq([])
-    end
-
-    it 'answers empty when no member of a union resolves' do
-      expect(union(concrete('::String'), concrete('::Integer')).reachable_method_stack(api_map, 'frobnicate')).to eq([])
+    it 'answers empty for String | Symbol' do
+      expect(union(concrete('::String'), concrete('::Symbol')).reachable_method_stack(api_map, 'upcase')).to eq([])
     end
   end
 
@@ -126,6 +115,23 @@ describe Solargraph::Type do
         concrete('::Symbol')
       end
       expect([yielded, result.to_s]).to eq([[['String', 'String#upcase']], 'Symbol'])
+    end
+
+    it 'combines the result for each class for foo on Foo, a constant naming A or B' do
+      api_map.map Solargraph::Source.load_string(%(
+        class A
+          # @return [String]
+          def foo; end
+        end
+        class B
+          # @return [Integer]
+          def foo; end
+        end
+        # @type [Class<A>, Class<B>]
+        Foo = rand > 0.5 ? A : B
+      ), 'test.rb')
+      result = concrete('::Foo').call_return_type('foo', api_map) { |_receiver, method_pin| method_pin.typedef_typeset }
+      expect(result.to_s).to eq('String | Integer')
     end
 
     it 'answers undefined without yielding when a concrete type does not resolve the method' do
