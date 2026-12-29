@@ -77,6 +77,15 @@ describe Solargraph::Type do
     it 'answers empty when the type does not define the method' do
       expect(concrete('::String').reachable_method_stack(api_map, 'frobnicate')).to eq([])
     end
+
+    it 'answers with a duck method for the method a duck type names' do
+      expect(concrete('#frobnicate').reachable_method_stack(api_map, 'frobnicate').map(&:name)).to eq(['frobnicate'])
+    end
+
+    it 'resolves generics from the type parameters' do
+      pin = concrete('::Array', union(concrete('::String'))).reachable_method_stack(api_map, 'delete_at').first
+      expect(pin.return_type.to_s).to eq('String, nil')
+    end
   end
 
   describe '#self_for' do

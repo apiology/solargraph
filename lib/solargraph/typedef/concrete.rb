@@ -108,9 +108,11 @@ module Solargraph
       # @param method_name [String]
       # @return [Array<Pin::Method>]
       def reachable_method_stack api_map, method_name
-        receiver = class_object_of || self
-        api_map.get_method_stack(receiver.base.to_s, method_name,
-                                 scope: receiver.equal?(self) ? :instance : :class)
+        # explicit: false skips arity checking; the duck type
+        # only tells us the method exists, not its signature
+        return [Pin::DuckMethod.new(name: method_name, source: :chain, explicit: false)] if duck_method?(method_name)
+
+        api_map.get_method_stack(namespace_tag, method_name, scope: lookup_scope)
       end
 
       # Yields this type and its definition of +method_name+, and returns what
@@ -126,8 +128,7 @@ module Solargraph
       # @return [Type]
       def call_return_type method_name, api_map, &return_type_on
         # a constant naming several classes calls the method on each
-        receiver = class_object_of || self
-        named = api_map.constant_type(receiver.base.to_s, scope: receiver.equal?(self) ? :instance : :class)
+        named = api_map.constant_type(namespace_tag, scope: lookup_scope)
         return named.to_typedef_typeset.call_return_type(method_name, api_map, &return_type_on) if named
 
         # A call dispatches only to the first definition in lookup order
@@ -182,6 +183,32 @@ module Solargraph
 
         members = param.flat_types
         members.first if members.length == 1
+      end
+
+      # The tag of the class whose methods a value of this type answers,
+      # with its type parameters so ApiMap can resolve their generics:
+      # 'Array<String>' for Array[String], 'Foo' for Class[Foo].
+      #
+      # @return [String]
+      def namespace_tag
+        return 'Object' if duck_type?
+
+        # ApiMap#get_method_stack finds no namespace by a rooted name
+        (class_object_of || self).to_s_for_complex_type.delete_prefix('::')
+      end
+
+      # @return [Symbol]
+      def lookup_scope
+        class_object_of ? :class : :instance
+      end
+
+      def duck_type?
+        base.to_s.start_with?('#')
+      end
+
+      # @param method_name [String]
+      def duck_method? method_name
+        duck_type? && base.to_s[1..] == method_name
       end
 
       # @return [String]
