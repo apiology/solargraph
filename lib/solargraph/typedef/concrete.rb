@@ -84,11 +84,6 @@ module Solargraph
         [self]
       end
 
-      # Writes the constant names in this type's base and type parameters
-      # in full from the root namespace.
-      #
-      # @see Type#qualify
-      # @return [Typeset]
       def qualify api_map, *gates
         to_complex_type.qualify(api_map, *gates).to_typedef_typeset
       end

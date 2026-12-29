@@ -68,11 +68,6 @@ module Solargraph
         types.any?(&:nullable?)
       end
 
-      # Writes the constant names in every type in the union in full from
-      # the root namespace.
-      #
-      # @see Type#qualify
-      # @return [Typeset]
       def qualify api_map, *gates
         to_complex_type.qualify(api_map, *gates).to_typedef_typeset
       end
