@@ -67,7 +67,8 @@ module Solargraph
       end
 
       def to_s_for_complex_type
-        to_s
+        # ComplexType spells a tuple as an Array with fixed parameters
+        name == 'Tuple' ? '::Array' : to_s
       end
     end
   end

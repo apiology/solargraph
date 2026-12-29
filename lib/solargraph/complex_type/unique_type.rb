@@ -712,16 +712,15 @@ module Solargraph
         # @todo Quick and dirty hack
         return Typedef::Concrete.new(Typedef.tokenize(to_s)) if to_s.start_with?('generic<')
 
+        return tuple_to_typedef_typeset if fixed_parameters? && !value_types.empty?
+        return hash_to_typedef_typeset if hash_parameters? || (name == 'Hash' && !all_params.empty?)
+
         base = name
         base = "::#{base}" if rooted? && base =~ /^[A-Z]/
         if all_params.empty?
           Typedef::Concrete.new(base)
         else
-          params = if name == 'Hash'
-                     all_params.map(&:to_typedef_typeset)
-                   else
-                     [Typedef::Typeset.new([all_params.map(&:to_typedef_typeset)])]
-                   end
+          params = [Typedef::Typeset.new([all_params.map(&:to_typedef_typeset)])]
           Typedef::Typeset.new([Typedef::Concrete.new(base, *params)])
         end
       end
@@ -753,6 +752,29 @@ module Solargraph
       end
 
       private
+
+      # A tuple holds one type per position.
+      #
+      # @return [Typedef::Typeset]
+      def tuple_to_typedef_typeset
+        tuple = Typedef::Concrete.new(Typedef::Token.new('Tuple'), *value_types.map(&:to_typedef_typeset))
+        Typedef::Typeset.new([tuple])
+      end
+
+      # Hash{K => V} and Hash<K, V> both become Hash[K, V].
+      #
+      # @return [Typedef::Typeset]
+      def hash_to_typedef_typeset
+        params = if hash_parameters?
+                   keys = Typedef::Typeset.new(key_types.map(&:to_typedef_typeset))
+                   values = Typedef::Typeset.new(value_types.map(&:to_typedef_typeset))
+                   [keys, values]
+                 else
+                   all_params.map(&:to_typedef_typeset)
+                 end
+        hash = Typedef::Concrete.new(Typedef::Path.new(name, rooted: rooted?), *params, angled: list_parameters?)
+        Typedef::Typeset.new([hash])
+      end
 
       # @return [String]
       def namespace_tag

@@ -7,10 +7,13 @@ module Solargraph
 
       # @param base [Path, Token]
       # @param params [Array<Path, Token, Typeset>]
-      def initialize base, *params
+      # @param angled [Boolean] ComplexType spelled this Hash Hash<K, V>
+      #   rather than Hash{K => V}; both mean the same
+      def initialize base, *params, angled: false
         super()
         @base = Typedef.tokenize(base)
         @params = params.map { |par| Typedef.tokenize(par) }
+        @angled = angled
       end
 
       # @return [Concrete]
@@ -139,13 +142,10 @@ module Solargraph
       end
 
       def to_complex_type
-        if params.empty?
-          ComplexType.try_parse(base.to_s_for_complex_type)
-        elsif base.to_s == 'Hash'
-          ComplexType.try_parse("#{base.to_s_for_complex_type}{#{params.first.to_s_for_complex_type} => #{params.last.to_s_for_complex_type}}")
-        else
-          ComplexType.try_parse("#{base.to_s_for_complex_type}<#{params.map(&:to_s_for_complex_type).join(', ')}>")
-        end
+        # ComplexType's tag for the root namespace is Class<>
+        return ComplexType::ROOT if base.is_a?(Path) && base.root?
+
+        ComplexType.try_parse(to_s_for_complex_type)
       end
 
       def to_s_for_complex_type
@@ -190,10 +190,19 @@ module Solargraph
         "#{brackets.first}#{params.join(', ')}#{brackets.last}"
       end
 
+      # The params in ComplexType syntax: Hash{K => V} for a Hash unless
+      # it was spelled Hash<K, V>, and Array(A, B) for a Tuple, which
+      # ComplexType spells as an Array.
+      #
       # @return [String]
       def params_to_s_for_complex_type
         return '' if @params.empty?
-        "<#{params.map(&:to_s_for_complex_type).join(', ')}>"
+
+        tags = params.map(&:to_s_for_complex_type)
+        return "{#{tags.first} => #{tags.last}}" if base.to_s == 'Hash' && !@angled
+        return "(#{tags.join(', ')})" if base.to_s == 'Tuple'
+
+        "<#{tags.join(', ')}>"
       end
     end
   end
