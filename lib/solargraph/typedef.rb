@@ -34,6 +34,7 @@ module Solargraph
       when Array
         Typedef::Concrete.new(*value)
       else
+        # @sg-ignore Need to type a method's parameters from its @overload tags
         raise "Invalid value #{value.inspect}"
       end
     end
