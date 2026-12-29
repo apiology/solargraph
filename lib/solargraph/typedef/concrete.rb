@@ -129,6 +129,14 @@ module Solargraph
                             visibility: %i[public protected private])
       end
 
+      # @param api_map [ApiMap]
+      # @param self_type [ComplexType, ComplexType::UniqueType]
+      # @param self_receiver [Boolean]
+      # @return [Array<Pin::Method>]
+      def callable_methods api_map, self_type, self_receiver:
+        reachable_methods(api_map).select { |pin| api_map.callable_from?(pin, self_type, self_receiver: self_receiver) }
+      end
+
       # Foo's for Class[Foo] and for Foo alike; NilClass's for nil,
       # Object's for a duck type and Array's for a tuple.
       #

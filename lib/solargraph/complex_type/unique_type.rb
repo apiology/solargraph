@@ -302,6 +302,14 @@ module Solargraph
       end
 
       # @param api_map [ApiMap]
+      # @param self_type [ComplexType, ComplexType::UniqueType]
+      # @param self_receiver [Boolean]
+      # @return [Array<Pin::Method>]
+      def callable_methods api_map, self_type, self_receiver:
+        reachable_methods(api_map).select { |pin| api_map.callable_from?(pin, self_type, self_receiver: self_receiver) }
+      end
+
+      # @param api_map [ApiMap]
       # @return [Set<Pin::Base>]
       def definition_pins api_map
         api_map.get_path_pins(namespace).to_set

@@ -55,6 +55,28 @@ describe Solargraph::Type do
     end
   end
 
+  describe '#callable_methods' do
+    let(:root) { Solargraph::ComplexType::ROOT }
+
+    {
+      'Concrete' => -> { concrete('::String') },
+      'Typeset' => -> { union(concrete('::String')) },
+      'ComplexType' => -> { Solargraph::ComplexType.parse('::String') },
+      'UniqueType' => -> { Solargraph::ComplexType.parse('::String').first }
+    }.each do |kind, type|
+      it "leaves out private methods called on another object for a #{kind}" do
+        paths = instance_exec(&type).callable_methods(api_map, root, self_receiver: false).map(&:path)
+        expect(paths).to include('String#upcase')
+        expect(paths).not_to include('Kernel#puts')
+      end
+
+      it "keeps private methods called on self for a #{kind}" do
+        paths = instance_exec(&type).callable_methods(api_map, root, self_receiver: true).map(&:path)
+        expect(paths).to include('String#upcase', 'Kernel#puts')
+      end
+    end
+  end
+
   describe '#definition_pins' do
     it 'answers with the pins of the class a concrete type names' do
       expect(concrete('::String').definition_pins(api_map).map(&:path)).to eq(['String'])

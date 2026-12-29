@@ -413,7 +413,7 @@ describe Solargraph::ApiMap do
     foo = Solargraph::ComplexType.parse('::Foo')
     paths = lambda do |self_tag, self_receiver|
       self_type = Solargraph::ComplexType.parse(self_tag)
-      @api_map.callable_methods(foo, self_type, self_receiver: self_receiver).map(&:path) & %w[Foo#pub Foo#prot Foo#priv]
+      foo.callable_methods(@api_map, self_type, self_receiver: self_receiver).map(&:path) & %w[Foo#pub Foo#prot Foo#priv]
     end
     expect(paths.call('::Bar', false)).to eq(['Foo#pub'])
     expect(paths.call('::Sub', false)).to contain_exactly('Foo#pub', 'Foo#prot')

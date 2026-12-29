@@ -522,7 +522,7 @@ module Solargraph
     # Get an array of method pins for a complex type: those a call from
     # +context+ may use, per #callable_from?.
     #
-    # @deprecated Use #callable_methods instead; kept for plugins that call
+    # @deprecated Use Type#callable_methods instead; kept for plugins that call
     #   it.
     #
     # @example
@@ -537,18 +537,7 @@ module Solargraph
     # @return [Array<Solargraph::Pin::Base>]
     def get_complex_type_methods complex_type, context = '', internal = false
       self_type = context.empty? ? ComplexType::ROOT : ComplexType.parse("::#{context}")
-      callable_methods(complex_type, self_type, self_receiver: internal).uniq
-    end
-
-    # The methods of +type+ that a call made where self is +self_type+
-    # may use, per #callable_from?.
-    #
-    # @param type [Type, ComplexType, ComplexType::UniqueType] The type of the receiver
-    # @param self_type [ComplexType, ComplexType::UniqueType] What self is where the call is made
-    # @param self_receiver [Boolean] True when the receiver is self
-    # @return [Array<Pin::Method>]
-    def callable_methods type, self_type, self_receiver:
-      type.reachable_methods(self).select { |pin| callable_from?(pin, self_type, self_receiver: self_receiver) }
+      complex_type.callable_methods(self, self_type, self_receiver: internal).uniq
     end
 
     # Whether a call made from +context+ may use +pin+, per Ruby's rules:
