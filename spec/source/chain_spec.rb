@@ -9,6 +9,11 @@ describe Solargraph::Source::Chain do
     expect(chain.infer(nil, nil, [])).to be_undefined
   end
 
+  it 'defines a lone &block argument with no closure pin' do
+    chain = described_class.new([Solargraph::Source::Chain::BlockVariable.new('&blk')])
+    expect(chain.define(Solargraph::ApiMap.new, nil, []).map { |pin| pin.return_type.to_s }).to eq(['Proc'])
+  end
+
   it "calls itself undefined if any of its links are undefined" do
     chain = described_class.new([Solargraph::Source::Chain::Link.new])
     expect(chain).to be_undefined

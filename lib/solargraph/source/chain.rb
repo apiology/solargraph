@@ -106,11 +106,10 @@ module Solargraph
       # @return [::Array<Pin::Base>] Pins representing possible return
       #   types of this method.
       def define api_map, name_pin, locals
-        pin = last_link_pin(api_map, name_pin, locals)
-        return [] unless pin
-
+        pins = []
         # @sg-ignore https://github.com/castwide/solargraph/pull/1392
-        links.last.resolve(api_map, pin, locals)
+        on_last_link(api_map, name_pin, locals) { |pin| pins = links.last.resolve(api_map, pin, locals) }
+        pins
       end
 
       # @param api_map [ApiMap]
@@ -140,13 +139,11 @@ module Solargraph
       # @param locals [::Array<Pin::LocalVariable>]
       # @return [ComplexType, ComplexType::UniqueType]
       def infer_uncached api_map, name_pin, locals
-        pin = last_link_pin(api_map, name_pin, locals)
-        type = if pin
-                 # @sg-ignore https://github.com/castwide/solargraph/pull/1392
-                 links.last.infer_type(api_map, pin, locals, &definitions_type(api_map, locals))
-               else
-                 ComplexType::UNDEFINED
-               end
+        type = ComplexType::UNDEFINED
+        on_last_link(api_map, name_pin, locals) do |pin|
+          # @sg-ignore https://github.com/castwide/solargraph/pull/1392
+          type = links.last.infer_type(api_map, pin, locals, &definitions_type(api_map, locals))
+        end
         out = maybe_nil(type, api_map)
         logger.debug do
           "Chain#infer_uncached(links=#{links.map(&:desc)}, locals=#{locals.map(&:desc)}, " \
@@ -233,16 +230,19 @@ module Solargraph
 
       private
 
-      # The pin to evaluate the last link with: the closure +name_pin+,
-      # with the binder replaced by the type of everything before the
-      # last link; nil when that type is undefined.
+      # Yields the pin to evaluate the last link with: the closure
+      # +name_pin+, with the binder replaced by the type of everything
+      # before the last link. Does not yield when that type is undefined.
+      # Yields rather than returns because nil is a pin to evaluate with:
+      # a lone `&block` argument link is defined with no closure pin.
       #
       # @param api_map [ApiMap]
-      # @param name_pin [Pin::Base]
+      # @param name_pin [Pin::Base, nil]
       # @param locals [::Array<Pin::LocalVariable>]
-      # @return [Pin::Base, nil]
-      def last_link_pin api_map, name_pin, locals
-        return nil if undefined?
+      # @yieldparam pin [Pin::Base, nil]
+      # @return [void]
+      def on_last_link api_map, name_pin, locals
+        return if undefined?
 
         # working_pin is the surrounding closure pin for the link
         # being processed, whose #binder method will provide the LHS /
@@ -272,7 +272,7 @@ module Solargraph
         end
         # @sg-ignore https://github.com/castwide/solargraph/pull/1392
         links.last.last_context = working_pin
-        working_pin
+        yield working_pin
       end
 
       # The block Link#infer_type takes, giving the type of a link's pins
