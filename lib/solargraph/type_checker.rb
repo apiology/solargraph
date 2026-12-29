@@ -401,10 +401,6 @@ module Solargraph
         pin = first_pin
         ap = if base.links.last.is_a?(Solargraph::Source::Chain::ZSuper)
                arity_problems_for(pin, fake_args_for(closure_pin), location)
-             elsif pin.path == 'Class#new' && base.links.one?
-               # self is a Class here, so what new builds, and its
-               # constructor, are unknown
-               []
              elsif pin.path == 'Class#new'
                instance_type = base.base.infer(api_map, closure_pin, locals).reduce_class_type
                initialize_arity_problems(instance_type, arguments, location)
