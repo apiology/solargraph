@@ -77,14 +77,6 @@ describe Solargraph::Type do
     it 'answers empty when the type does not define the method' do
       expect(concrete('::String').reachable_method_stack(api_map, 'frobnicate')).to eq([])
     end
-
-    it 'answers with the stack of String for a typeset of String alone' do
-      expect(union(concrete('::String')).reachable_method_stack(api_map, 'upcase').map(&:path)).to eq(['String#upcase'])
-    end
-
-    it 'answers empty for String | Symbol' do
-      expect(union(concrete('::String'), concrete('::Symbol')).reachable_method_stack(api_map, 'upcase')).to eq([])
-    end
   end
 
   describe '#self_for' do

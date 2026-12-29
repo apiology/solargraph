@@ -84,19 +84,6 @@ module Solargraph
     #   @abstract
     #   @return [Boolean]
 
-    # @!method reachable_method_stack(api_map, method_name)
-    #   @abstract
-    #   The definitions of +method_name+, of any visibility, on the one
-    #   class a value of this type is an instance of, in the order Ruby
-    #   looks them up: a call runs the first, and callers take a @param
-    #   or @return tag or an RBS `| ...` overload it lacks from the later
-    #   ones.
-    #
-    #   @param api_map [ApiMap]
-    #   @param method_name [String]
-    #   @return [Array<Pin::Method>] empty when the class has none, and for
-    #     a union, which is not one class (see #call_return_type)
-
     # @!method call_return_type(method_name, api_map, &return_type_on)
     #   @abstract
     #   The return type of calling +method_name+ on an object (the

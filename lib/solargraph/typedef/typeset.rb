@@ -96,12 +96,6 @@ module Solargraph
         types.map(&:to_s_for_complex_type).join(', ')
       end
 
-      def reachable_method_stack api_map, method_name
-        return [] unless types.one?
-
-        types.flat_map { |type| type.reachable_method_stack(api_map, method_name) }
-      end
-
       # The union of what a call to +method_name+ returns on each of #types
       # that resolves it; undefined if the call is undefined on any of them.
       # Undefined, without yielding, when none of #types resolves

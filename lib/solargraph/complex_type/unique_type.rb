@@ -298,13 +298,14 @@ module Solargraph
         end
       end
 
-      # Every definition of +method_name+ on this type, of any visibility,
-      # in method lookup order (prepended modules, the class, included
-      # modules, then superclasses); empty when the method does not resolve.
+      # The definitions of +method_name+, of any visibility, on the class a
+      # value of this type is an instance of, in the order Ruby looks them
+      # up: a call runs the first, and callers take a @param or @return tag
+      # or an RBS `| ...` overload it lacks from the later ones.
       #
       # @param api_map [ApiMap]
       # @param method_name [String]
-      # @return [::Array<Pin::Method>]
+      # @return [::Array<Pin::Method>] empty when the class has none
       def reachable_method_stack api_map, method_name
         # explicit: false skips arity checking; the duck type
         # only tells us the method exists, not its signature

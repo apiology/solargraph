@@ -290,7 +290,9 @@ module Solargraph
       # @param api_map [ApiMap]
       # @return [ComplexType]
       def typify_method_param api_map
-        meths = closure.full_context.reachable_method_stack(api_map, closure.name)
+        # a context of several classes has no one stack to take tags from
+        items = closure.full_context.items
+        meths = items.one? ? items.fetch(0).reachable_method_stack(api_map, closure.name) : []
         # meths.shift # Ignore the first one
         meths.each do |meth|
           found = nil

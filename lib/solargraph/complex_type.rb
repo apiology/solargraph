@@ -265,16 +265,6 @@ module Solargraph
     end
     private :duck_type_provides?
 
-    # @see Type#reachable_method_stack
-    # @param api_map [ApiMap]
-    # @param method_name [String]
-    # @return [Array<Pin::Method>]
-    def reachable_method_stack api_map, method_name
-      return [] unless @items.one?
-
-      @items.flat_map { |item| item.reachable_method_stack(api_map, method_name) }
-    end
-
     # The union of what a call to +method_name+ returns on each of @items
     # that resolves it; undefined if the call is undefined on any of them.
     # Undefined, without yielding, when none of @items resolves

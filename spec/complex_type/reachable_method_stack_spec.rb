@@ -34,11 +34,4 @@ describe Solargraph::ComplexType do
       expect(type.reachable_method_stack(api_map, 'frobnicate').map(&:name)).to eq(['frobnicate'])
     end
   end
-
-  describe '#reachable_method_stack' do
-    it 'answers empty for String, Symbol' do
-      type = described_class.parse('::String', '::Symbol')
-      expect(type.reachable_method_stack(api_map, 'upcase')).to eq([])
-    end
-  end
 end

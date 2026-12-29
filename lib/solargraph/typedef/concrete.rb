@@ -99,9 +99,7 @@ module Solargraph
         to_s_for_complex_type == enclosing ? SELF : self
       end
 
-      # Every definition of +method_name+ on this type, of any visibility,
-      # in method lookup order (prepended modules, the class, included
-      # modules, then superclasses); empty when the method does not resolve.
+      # (see ComplexType::UniqueType#reachable_method_stack)
       #
       # @param api_map [ApiMap]
       # @param method_name [String]
