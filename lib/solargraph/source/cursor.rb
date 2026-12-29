@@ -138,11 +138,10 @@ module Solargraph
       # @return [Position]
       def node_position
         @node_position ||= if start_of_word.empty?
-                             # @sg-ignore Unresolved call to match on String, nil
-                             match = source.code[0, offset].match(/\s*(\.|:+)\s*$/)
+                             # Matching the reversed text from its start runs in linear time
+                             match = source.code[0, offset].to_s.reverse[/\A\s*(\.|:+)\s*/]
                              if match
-                               # @sg-ignore Wrong argument type for Solargraph::Position.from_offset: offset expected Integer, received BigDecimal; Unresolved call to []
-                               Position.from_offset(source.code, offset - match[0].length)
+                               Position.from_offset(source.code, offset - match.length)
                              else
                                position
                              end

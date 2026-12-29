@@ -116,9 +116,8 @@ module Solargraph
     # @return [void]
     def uncache *gems
       raise ArgumentError, 'No gems specified.' if gems.empty?
-      require_plugins
+      plugins = require_plugins
       repo = Solargraph::Repo.new(options[:directory])
-
       gems.each do |gem|
         if gem == 'core'
           Solargraph::Collection::Core.uncache
@@ -126,7 +125,7 @@ module Solargraph
           FileUtils.rm_rf CacheDir.stdlib_dir
         else
           metagem = repo.find_by_name(gem)
-          Solargraph::Collection::Gem.uncache(metagem) if metagem
+          Solargraph::Collection::Gem.uncache(metagem, plugins) if metagem
         end
       end
     end
@@ -162,7 +161,7 @@ module Solargraph
     # @param gem_names [Array<String>]
     # @return [void]
     def cache *gem_names
-      require_plugins
+      plugins = require_plugins
       repo = Solargraph::Repo.new(options[:directory])
       metagems = if gem_names.empty?
                    if repo.bundled?
@@ -192,10 +191,25 @@ module Solargraph
                    end
                  end
       metagems.each { |metagem| puts "Caching #{metagem.name} #{metagem.version} (#{metagem.cache_name})" }
-      Collection::Gem.load_all metagems, out: $stdout, rebuild: options[:rebuild]
+      Collection::Gem.load_all metagems, out: $stdout, plugins: plugins, rebuild: options[:rebuild]
       puts "Documentation cached for #{metagems.count} gems."
     end
     map 'gems' => :cache
+
+    desc 'bundle', 'Cache all bundled gems'
+    option :directory, type: :string, desc: 'Workspace directory', default: Dir.pwd
+    def bundle
+      repo = Solargraph::Repo.new(options[:directory])
+      raise "Bundle not found in #{options[:directory]}" unless repo.bundled?
+
+      plugins = require_directory_plugins
+      repo.bundled.each do |metagem|
+        next if Collection::Gem.cached?(metagem, plugins) || !Collection::Gem.new(metagem, plugins).cacheable?
+
+        puts "Caching #{metagem.name} #{metagem.version}"
+        Collection::Gem.load(metagem, plugins)
+      end
+    end
 
     desc 'reporters', 'Get a list of diagnostics reporters'
     # @return [void]
@@ -538,7 +552,7 @@ module Solargraph
     # Plugins change the pins mapped from gem source and the gem cache
     # directory, so the language server's cache subprocess needs them too.
     #
-    # @return [void]
+    # @return [Array<String>] the names of the plugins in effect
     def require_plugins
       return Workspace::Config.new(options[:directory] || Dir.pwd).require_plugins if options[:plugins].nil?
 
@@ -588,6 +602,21 @@ module Solargraph
       else
         puts pin.inspect
       end
+    end
+
+    # @return [Array<String>] Configured plugin names
+    def require_directory_plugins
+      plugins = if options[:directory]
+                  Solargraph::Workspace::Config.new(options[:directory]).plugins
+                else
+                  []
+                end
+      plugins.each do |plugin|
+        require plugin
+      rescue LoadError => e
+        Solargraph.logger.warn "Error loading plugin #{plugin}: [#{e.class}] #{e.message}"
+      end
+      plugins
     end
   end
 end
