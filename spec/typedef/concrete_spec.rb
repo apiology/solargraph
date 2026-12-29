@@ -2,7 +2,7 @@
 
 describe Solargraph::Typedef::Concrete do
   describe '#expand' do
-    it 'folds a Concrete that a base token expands to into the result' do
+    it 'uses the base and params of the Concrete a base token expands to' do
       type = described_class.new('foo', 'Integer').expand('foo' => described_class.new('Array'))
       expect(type.base).to be_a(Solargraph::Typedef::Path)
       expect(type.to_s).to eq('Array[Integer]')
