@@ -8,7 +8,7 @@ describe Solargraph::TypeChecker do
     source = Solargraph::Source.load_string(%(
       module Outer
         class Foo; end
-        Made = Struct.new(:a)
+        Made = Class.new
         class Host
           # @return [#{return_tag}]
           def m; end
@@ -20,10 +20,10 @@ describe Solargraph::TypeChecker do
   end
 
   it 'accepts a union whose types qualify or name constants' do
-    expect(problems_for('Foo, Made, nil')).not_to include(a_string_starting_with('Unresolved return type'))
+    expect(problems_for('Foo, Made, nil')).to be_empty
   end
 
   it 'rejects a union with a type whose name does not resolve' do
-    expect(problems_for('Foo, Missing')).to include('Unresolved return type Foo, Missing for Outer::Host#m')
+    expect(problems_for('Foo, Missing')).to eq(['Unresolved return type Foo, Missing for Outer::Host#m'])
   end
 end
