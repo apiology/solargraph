@@ -86,12 +86,16 @@ module Solargraph
 
     # @!method reachable_methods(api_map)
     #   @abstract
-    #   The methods of any visibility that a value of this type might
-    #   respond to. For a union, the methods of every type in it.
+    #   The methods, of any visibility, that a value of this type has:
+    #   for a Foo, Foo's instance methods; for a Class<Foo>, Foo's class
+    #   methods. They come in the order Ruby looks them up, so for each
+    #   name the first is the one a call runs. For a union, each type's
+    #   methods in turn, the first type's first; a method several types
+    #   share may repeat. ApiMap#callable_methods narrows them to those
+    #   a given call may use.
     #
     #   @param api_map [ApiMap]
-    #   @return [Array<Pin::Method>] the class methods of Foo for
-    #     Class<Foo>; none for undefined or void
+    #   @return [Array<Pin::Method>] empty for undefined or void
 
     # @!method definition_pins(api_map)
     #   @abstract
