@@ -87,7 +87,7 @@ module Solargraph
     # @!method qualify(api_map, *gates)
     #   @abstract
     #   This type with each constant name in it, type parameters included,
-    #   written in full from the root namespace, following constant aliases:
+    #   written in full from the root namespace and following constant aliases:
     #   +Foo+ looked up from the gates ['Outer'] becomes +::Outer::Foo+ when
     #   Outer defines Foo.
     #
