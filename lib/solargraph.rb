@@ -64,7 +64,6 @@ module Solargraph
 
   def self.asserts_on?
     # @sg-ignore https://github.com/castwide/solargraph/pull/1258
-    #   pure calls need https://github.com/apiology/solargraph/tree/narrow-pure-rbs-calls on top
     if ENV['SOLARGRAPH_ASSERTS'].nil? || ENV['SOLARGRAPH_ASSERTS'].empty?
       false
     elsif ENV['SOLARGRAPH_ASSERTS'] == 'on'
@@ -104,6 +103,18 @@ module Solargraph
     logger.info msg, &block
   end
 
+  # Return a value the caller knows is set, raising if it is nil.
+  #
+  # @generic T
+  # @param value [generic<T>, nil]
+  # @yieldreturn [String] The error message, built only when value is nil
+  # @return [generic<T>]
+  def self.must value
+    return value unless value.nil?
+
+    raise yield
+  end
+
   # A convenience method for Solargraph::Logging.logger.
   #
   # @return [Logger]
@@ -116,15 +127,13 @@ module Solargraph
   #
   # @generic T
   # @yieldreturn [generic<T>]
-  # @sg-ignore Solargraph.with_clean_env return type could not be inferred
   # @return [generic<T>]
   def self.with_clean_env(&)
-    meth = if Bundler.respond_to?(:with_original_env)
-             :with_original_env
-           else
-             :with_clean_env
-           end
-    Bundler.send(meth, &)
+    if Bundler.respond_to?(:with_original_env)
+      Bundler.with_original_env(&)
+    else
+      Bundler.with_clean_env(&)
+    end
   end
 end
 

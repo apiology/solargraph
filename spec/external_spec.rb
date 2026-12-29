@@ -5,27 +5,19 @@ describe Solargraph::External do
   let(:requires) { ['backport', 'gem/with/yard/macros', 'reverse_markdown', 'addressable'] }
   let(:external) { described_class.new(directory, requires) }
 
-  before(:all) do # rubocop:disable RSpec/BeforeAfterAll
-    FileUtils.rm_f File.join('spec', 'fixtures', 'external_bundled_gem', 'Gemfile.lock')
-    Solargraph.with_clean_env do
-      `cd #{File.join('spec', 'fixtures', 'external_bundled_gem')} && bundle install`
-    end
-  end
-
-  after(:all) do # rubocop:disable RSpec/BeforeAfterAll
-    FileUtils.rm_f File.join('spec', 'fixtures', 'external_bundled_gem', 'Gemfile.lock')
-  end
-
   context 'with uncached sources' do
-    let(:metagem) { Solargraph::Metagem.from_specification(Gem::Specification.find_by_name('backport')) }
+    let(:directory) { PROJECT_DIRECTORY }
+    let(:requires) { ['rainbow'] }
+    let(:metagem) { Solargraph::Metagem.from_specification(Gem::Specification.find_by_name('rainbow')) }
+    let(:plugins) { Solargraph::Workspace::Config.new(directory).plugins }
 
     it 'tracks and updates unloaded gems' do
-      Solargraph::Collection::Gem.uncache(metagem)
-      expect(external.unloaded_gems.map(&:name)).to include('backport')
-      Solargraph::Collection::Gem.load(metagem)
+      Solargraph::Collection::Gem.uncache(metagem, plugins)
+      expect(external.unloaded_gems.map(&:name)).to include('rainbow')
+      Solargraph::Collection::Gem.load(metagem, plugins)
       expect(external.update(requires)).to be(true)
-      expect(external.unloaded_gems.map(&:name)).not_to include('backport')
-      expect(external.loaded_gems.map(&:name)).to include('backport')
+      expect(external.unloaded_gems.map(&:name)).not_to include('rainbow')
+      expect(external.loaded_gems.map(&:name)).to include('rainbow')
     end
   end
 
@@ -82,12 +74,29 @@ describe Solargraph::External do
     expect(external.unfound_gem_names).to eq(['not_a_valid_gem'])
   end
 
+  context 'with a default gem whose signatures are in stdlib RBS' do
+    let(:directory) { Dir.pwd }
+
+    it 'types the gem methods from the stdlib signatures' do
+      metagem = Solargraph::Metagem.from_specification(Gem::Specification.find_by_name('benchmark'))
+      Solargraph::Collection::Gem.load(metagem)
+      external = described_class.new(directory, ['benchmark'], ['benchmark'])
+      pins = external.pins.select { |pin| pin.path == 'Benchmark::Tms#real' }
+      expect(pins.map { |pin| pin.return_type.to_s }.uniq).to eq(['Float'])
+    end
+  end
+
   it 'tracks unresolved requires' do
     external = described_class.new(directory, ['not_a_valid_path'])
     expect(external.unresolved_requires).to eq(['not_a_valid_path'])
   end
 
   it 'imports all gems when bundler/require is required' do
+    %w[backport reverse_markdown].each do |gem|
+      metagem = Solargraph::Metagem.from_specification(Gem::Specification.find_by_name(gem))
+      Solargraph::Collection::Gem.load(metagem)
+    end
+
     external = described_class.new(directory, ['bundler/require'])
     external.unloaded_gems.each { |metagem| Solargraph::Collection::Gem.load(metagem) }
     external.update(['bundler/require'])

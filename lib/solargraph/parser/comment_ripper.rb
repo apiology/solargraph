@@ -26,8 +26,7 @@ module Solargraph
       def on_comment *args
         # @type [Array(Symbol, String, Array(Integer, Integer))]
         result = super
-        # @sg-ignore https://github.com/castwide/solargraph/pull/1494
-        if @buffer_lines[result[2][0]][0..result[2][1]].strip =~ /^#/
+        if @buffer_lines.fetch(result[2][0])[0..result[2][1]].strip =~ /^#/
           chomped = result[1].chomp
           if result[2][0].zero? && chomped.encode('UTF-8', 'binary', invalid: :replace, undef: :replace,
                                                                      replace: '').match(/^#\s*frozen_string_literal:/)

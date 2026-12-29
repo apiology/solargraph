@@ -81,15 +81,15 @@ describe Solargraph::Pin::Base do
   describe '#macro_names' do
     it 'returns names' do
       pin = described_class.new(name: 'Example', comments: "@macro addcomment\n@macro returnself")
-      expect(pin.macro_names).to eq(%w[addcomment returnself])
+      expect(pin.macro_names).to eq(['addcomment', 'returnself'])
     end
   end
 
   describe '#nearly?' do
     it 'avoids recursion when two pins have the same closure' do
-      pin1 = described_class.new(name: 'foo')
+      pin1 = Solargraph::Pin::Base.new(name: 'foo')
       pin1.closure = pin1
-      pin2 = described_class.new(name: 'foo', closure: pin1)
+      pin2 = Solargraph::Pin::Base.new(name: 'foo', closure: pin1)
       expect { pin1.nearly?(pin2) }.not_to raise_error
     end
   end
@@ -176,5 +176,12 @@ describe Solargraph::Pin::Base do
 
       expect(spilled.map(&:class).uniq).to be_empty
     end
+  end
+
+  it 'raises TypeError when a combined name is not a String' do
+    pin1 = described_class.new(name: 'foo')
+    pin2 = described_class.new(name: 'foo')
+    allow(pin1).to receive(:assert_same).with(pin2, :name).and_return(nil)
+    expect { pin1.combine_name(pin2) }.to raise_error(TypeError, /name must be a String/)
   end
 end

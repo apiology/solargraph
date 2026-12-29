@@ -17,3 +17,4 @@ coverage
 vendor/cache
 /vendor/bundle/
 /.bundle/
+/spec/fixtures/**/Gemfile.lock

@@ -179,23 +179,28 @@ module Solargraph
       # @param scope [Pin::Closure, nil]
       # @param namespace [Pin::Closure, nil]
       # @return [Pin::Namespace, nil] namespace, if scope is a singleton class
-      #   or block directly inside it
+      #   or block directly inside it, or a block that binds it
       def namespace_enclosing scope, namespace
         return unless namespace.is_a?(Pin::Namespace)
         return unless scope.is_a?(Pin::Singleton) || scope.is_a?(Pin::Block)
 
-        namespace if scope&.closure&.path == namespace.path
+        return namespace if scope&.closure&.path == namespace.path
+
+        # A block such as `Foo.class_eval do` can sit outside the namespace it binds
+        namespace if scope.is_a?(Pin::Block) && scope.binder.namespace == namespace.path
       end
 
       # @param other [self]
-      # @sg-ignore dynamic send has no inferable return type
       # @return [String]
       def combine_name other
-        if needs_consistent_name? || other.needs_consistent_name?
-          assert_same(other, :name)
-        else
-          choose(other, :name)
-        end
+        result = if needs_consistent_name? || other.needs_consistent_name?
+                   assert_same(other, :name)
+                 else
+                   choose(other, :name)
+                 end
+        return result if result.is_a?(String)
+
+        raise TypeError, "name must be a String, got #{result.inspect}"
       end
 
       # @return [void]
@@ -267,7 +272,7 @@ module Solargraph
         # true and false are different classes and can't be sorted
 
         return results.include?(true) if results.intersect?([true, false])
-        return results.first if results.any? { |r| r.is_a? AST::Node }
+        return results.first if results.any?(AST::Node)
         results.min
       rescue StandardError
         warn("Problem handling #{attr} for \n#{inspect}\n and \n#{other.inspect}\n\n#{send(attr).inspect} vs #{other.send(attr).inspect}")
@@ -672,6 +677,30 @@ module Solargraph
         result
       end
 
+      # The source locations this pin stands for in go-to-definition.
+      #
+      # A pin that merges several definitions, such as a variable assigned
+      # in more than one place, can override this to list each of them.
+      #
+      # @return [::Array<Location>]
+      def definition_locations
+        [location].compact
+      end
+
+      # Return a copy of this pin at another location, for go-to-definition
+      # to list each of #definition_locations as its own pin.
+      #
+      # @param location [Location]
+      # @return [self]
+      def at_location location
+        return self if location == self.location
+
+        result = dup
+        result.location = location
+        result.instance_variable_set(:@identity, nil)
+        result
+      end
+
       # @deprecated
       # @return [String]
       def identity
@@ -758,6 +787,9 @@ module Solargraph
       attr_writer :return_type
 
       attr_writer :docstring, :directives
+
+      # @return [Location, nil]
+      attr_writer :location
 
       private
 
