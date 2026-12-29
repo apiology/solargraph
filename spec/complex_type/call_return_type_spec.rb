@@ -123,5 +123,11 @@ describe Solargraph::ComplexType do
       result = type.call_return_type('to_s', api_map) { described_class.parse('nil', '::String') }
       expect(result.rooted_tags).to eq('nil, ::String')
     end
+
+    it 'keeps each type parameter of the block result' do
+      type = described_class.parse('::String')
+      result = type.call_return_type('to_s', api_map) { described_class.parse('::Enumerator<::String, ::String, nil>') }
+      expect(result.rooted_tags).to eq('::Enumerator<::String, ::String, nil>')
+    end
   end
 end

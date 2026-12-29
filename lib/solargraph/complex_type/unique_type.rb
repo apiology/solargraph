@@ -712,7 +712,7 @@ module Solargraph
         if all_params.empty?
           Typedef::Concrete.new(base)
         else
-          params = [Typedef::Typeset.new([all_params.map(&:to_typedef_typeset)])]
+          params = list_params_to_typedef
           Typedef::Typeset.new([Typedef::Concrete.new(base, *params)])
         end
       end
@@ -751,6 +751,17 @@ module Solargraph
       def tuple_to_typedef_typeset
         tuple = Typedef::Concrete.new(Typedef::Token.new('Tuple'), *value_types.map(&:to_typedef_typeset))
         Typedef::Typeset.new([tuple])
+      end
+
+      # One Typeset per type parameter, except that Array<A, B> and the other
+      # #implicit_union? types mean one parameter of A or B; Class<A> and
+      # Module<A> keep one parameter for Typedef::Concrete#class_object_of.
+      #
+      # @return [Array<Typedef::Typeset>]
+      def list_params_to_typedef
+        return all_params.map(&:to_typedef_typeset) unless implicit_union? || %w[Class Module].include?(name)
+
+        [Typedef::Typeset.new([all_params.map(&:to_typedef_typeset)])]
       end
 
       # Hash{K => V} and Hash<K, V> both become Hash[K, V].

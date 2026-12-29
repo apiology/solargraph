@@ -12,7 +12,11 @@ describe Solargraph::ComplexType do
       '::Hash{::Symbol => ::String, ::Integer}, nil',
       '::Array<::Hash{::String => ::Integer}>',
       '::Hash<::String, ::Integer>',
-      '::Class<>'
+      '::Class<>',
+      '::Enumerator<::String, ::String, nil>',
+      '::Array<::Enumerator<::String, ::String>>',
+      '::Hash{::String => ::Enumerator<::String, ::String>}',
+      'Foo<Bar, Bar>'
     ].each do |tag|
       it "comes back from Typedef as #{tag}" do
         expect(described_class.parse(tag).to_typedef_typeset.to_complex_type.rooted_tags).to eq(tag)
