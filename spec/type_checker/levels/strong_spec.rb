@@ -1127,6 +1127,30 @@ describe Solargraph::TypeChecker do
       expect(checker.problems.map(&:message)).to eq([])
     end
 
+    it 'reports a call on an ivar that only one type in a self union assigns' do
+      pending 'a strong rule for an ivar that not every type in a self union has'
+
+      checker = type_checker(%(
+        class Foo; end
+        class Bar
+          # @return [void]
+          def init
+            @bar_only = :sym
+          end
+        end
+        class Runner
+          # @yieldreceiver [Foo, Bar]
+          # @return [void]
+          def self.run; end
+        end
+        Runner.run do
+          @bar_only.to_proc
+        end
+      ))
+
+      expect(checker.problems.map(&:message)).to eq(['Unresolved call to @bar_only'])
+    end
+
     it 'resolves an ivar type across files when it is assigned only in an ancestor class method' do
       base = Solargraph::Source.load_string(%(
         class WidgetBase
