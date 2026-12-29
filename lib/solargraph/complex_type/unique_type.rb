@@ -282,9 +282,7 @@ module Solargraph
         end
       end
 
-      # Whether this type's name can be looked up as a constant; false for
-      # self, nil, a literal, void, a generic, a duck type, an RBS
-      # interface and Boolean.
+      # Whether this type's name can be looked up as a constant.
       #
       # @return [Boolean]
       def constant_name?
