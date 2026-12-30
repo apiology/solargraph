@@ -1128,8 +1128,6 @@ describe Solargraph::TypeChecker do
     end
 
     it 'reports a call on an ivar that only one type in a self union assigns' do
-      pending 'a strong rule for an ivar that not every type in a self union has'
-
       checker = type_checker(%(
         class Foo; end
         class Bar
