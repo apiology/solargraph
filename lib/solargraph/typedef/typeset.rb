@@ -101,6 +101,12 @@ module Solargraph
         !undefined?
       end
 
+      # @param type [Typeset, Type]
+      def self.normalize type
+        return type if type.is_a?(Type)
+        Typeset.new([type])
+      end
+
       protected
 
       # The types of this typeset, with nested typesets' types in their place.
