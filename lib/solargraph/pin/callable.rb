@@ -118,9 +118,11 @@ module Solargraph
       #   information mapping specific parameter types to specific
       #   return types.
       #
+      # @yieldparam [ComplexType, ComplexType::UniqueType] a parameter type
+      # @yieldreturn [ComplexType, ComplexType::UniqueType] the type to compare it as
       # @return [Array<Array, nil>]
-      def type_arity
-        [generics, blockless_parameters.map(&:type_arity_decl), block&.type_arity]
+      def type_arity &type_key
+        [generics, blockless_parameters.map { |param| param.type_arity_decl(&type_key) }, block&.type_arity(&type_key)]
       end
 
       # @param generics_to_resolve [Enumerable<String>]

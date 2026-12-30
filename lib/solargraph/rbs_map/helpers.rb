@@ -7,8 +7,10 @@ module Solargraph
 
       # @param  orig_pins [Array<Pin::Base>]
       # @param rbs_pins [Array<Pin::Base>]
+      # @param api_map [ApiMap] holds both sides' pins and their dependencies',
+      #   to qualify parameter types with when matching signatures
       # @return [Array<Pin::Base>]
-      def combine orig_pins, rbs_pins
+      def combine orig_pins, rbs_pins, api_map
         in_orig = Set.new
         # @todo There's gotta be a better way!
         rbs_api_map = Solargraph::ApiMap.new(pins: rbs_pins)
@@ -23,7 +25,7 @@ module Solargraph
             next orig_pin
           end
 
-          out = combine_method_pins(rbs_pin, orig_pin)
+          out = combine_method_pins(rbs_pin, orig_pin, api_map: api_map, gates: orig_pin.gates)
           Solargraph.logger.debug { "GemPins.combine: Combining yard.path=#{orig_pin.path} - rbs=#{rbs_pin.inspect} with yard=#{orig_pin.inspect} into #{out}" }
           out
         end
@@ -36,8 +38,10 @@ module Solargraph
       end
 
       # @param pins [Array<Pin::Method>]
+      # @param api_map [ApiMap, nil] see Pin::Method#combine_with
+      # @param gates [Array<String>]
       # @return [Pin::Method, nil]
-      def combine_method_pins(*pins)
+      def combine_method_pins *pins, api_map: nil, gates: []
         # @type [Pin::Method, nil]
         combined_pin = nil
         # @param memo [Pin::Method, nil]
@@ -51,7 +55,7 @@ module Solargraph
           #   #   this is an efficiency workaround for now
           #   next memo
           # end
-          memo.combine_with(pin)
+          memo.combine_with(pin, api_map: api_map, gates: gates)
         end
         Solargraph.logger.debug { "GemPins.combine_method_pins(pins.length=#{pins.length}, pins=#{pins}) => #{out.inspect}" }
         out

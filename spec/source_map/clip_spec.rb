@@ -1193,6 +1193,27 @@ describe Solargraph::SourceMap::Clip do
     expect(clip.infer.to_s).to eq('String, nil')
   end
 
+  it 'offers one signature help entry when pins spelling one parameter type rooted and unrooted are combined' do
+    namespace = Solargraph::Pin::Namespace.new(name: 'Widget', type: :class)
+    rooted_pin = Solargraph::Pin::Method.new(closure: namespace, name: 'scan', scope: :instance, comments: %(
+@overload scan(count)
+  @param count [::Integer]
+  @return [::String]
+    ))
+    unrooted_pin = Solargraph::Pin::Method.new(closure: namespace, name: 'scan', scope: :instance, comments: %(
+@overload scan(count)
+  @param count [Integer]
+  @return [String]
+    ))
+    api_map = Solargraph::ApiMap.new(pins: [namespace, rooted_pin, unrooted_pin])
+    combined = rooted_pin.combine_with(unrooted_pin, api_map: api_map, gates: unrooted_pin.gates)
+    source_map = Solargraph::SourceMap.map(Solargraph::Source.load_string('Widget.new.scan()', 'test.rb'))
+    api_map.index([namespace, combined] + source_map.pins)
+    api_map.send(:source_map_hash)['test.rb'] = source_map
+    clip = api_map.clip_at('test.rb', [0, 16])
+    expect(clip.signify.flat_map(&:signature_help).map { |help| help[:label] }).to eq(['scan(count)'])
+  end
+
   it 'infers overloads with splats' do
     source = Solargraph::Source.load_string(%(
       class Foo

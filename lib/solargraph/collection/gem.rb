@@ -65,7 +65,7 @@ module Solargraph
         code_objects = Yardoc.load!(metagem)
         yard_pins = YardMap::Mapper.new(code_objects, metagem).map
         rbs_pins = RbsMap::Gem.pins(metagem)
-        RbsMap::Helpers.combine(yard_pins, rbs_pins)
+        RbsMap::Helpers.combine(yard_pins, rbs_pins, ApiMap.new(pins: yard_pins + rbs_pins))
       end
 
       def without_yard
@@ -78,7 +78,8 @@ module Solargraph
         source_pins = api_map.pins - ApiMap.core_pins - api_map.external.pins
 
         rbs_pins = RbsMap::Gem.pins(metagem)
-        RbsMap::Helpers.combine(source_pins, rbs_pins)
+        combined_map = ApiMap.new(pins: source_pins + api_map.external.pins + rbs_pins)
+        RbsMap::Helpers.combine(source_pins, rbs_pins, combined_map)
       end
     end
   end

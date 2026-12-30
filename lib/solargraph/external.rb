@@ -155,7 +155,8 @@ module Solargraph
         if rbsc_pins.empty?
           pins.concat base_pins
         else
-          pins.concat RbsMap::Helpers.combine(base_pins, rbsc_pins)
+          combined_map = ApiMap.new(pins: base_pins + rbsc_pins + dependency_pins(metagem))
+          pins.concat RbsMap::Helpers.combine(base_pins, rbsc_pins, combined_map)
         end
         # Gems might not declare stdlib dependencies as gem dependencies
         # (e.g., `activesupport` requires `date`)
@@ -165,6 +166,20 @@ module Solargraph
                  end
       end
       load_dependencies metagem
+    end
+
+    # The pins of each of +metagem+'s dependencies that can load without
+    # generating a cache.
+    #
+    # @param metagem [Metagem]
+    # @return [Array<Pin::Base>]
+    def dependency_pins metagem
+      metagem.dependencies.flat_map do |name|
+        dependency = @repo.find_by_name(name)
+        next [] if dependency.nil? || (dependency.cacheable? && !Collection::Gem.cached?(dependency, @plugins))
+
+        Collection::Gem.load(dependency, @plugins)
+      end
     end
 
     def load_dependencies parent

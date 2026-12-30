@@ -119,7 +119,8 @@ describe Solargraph::RbsMap::Conversions do
 
       it 'binds the parameter on a pin combined with Ruby source' do
         source = Solargraph::SourceMap.load_string("module Boxy\n  def declared_second; end\nend\n", 'boxy.rb')
-        api_map.index Solargraph::RbsMap::Helpers.combine(source.pins, conversions.pins)
+        api_map.index Solargraph::RbsMap::Helpers.combine(source.pins, conversions.pins,
+                                                          Solargraph::ApiMap.new(pins: source.pins + conversions.pins))
 
         expect(method_pin.return_type.tag).to eq('Array<String>')
       end
@@ -195,11 +196,125 @@ describe Solargraph::RbsMap::Conversions do
             end
           end
         ), 'foo.rb')
-        api_map.index Solargraph::RbsMap::Helpers.combine(source.pins, conversions.pins)
+        api_map.index Solargraph::RbsMap::Helpers.combine(source.pins, conversions.pins,
+                                                          Solargraph::ApiMap.new(pins: source.pins + conversions.pins))
         call = Solargraph::Source.load_string('Foo.new.bar(1)', 'test.rb')
         chain = Solargraph::Source::SourceChainer.chain(call, Solargraph::Position.new(0, 9))
 
         expect(chain.infer(api_map, Solargraph::Pin::ROOT_PIN, []).to_s).to eq('Integer')
+      end
+    end
+
+    context 'with Ruby source and RBS naming parameter types from different gates' do
+      # @param ruby [String]
+      # @param path [String]
+      # @return [Array<Pin::Signature>] the combined pin's signatures
+      def combined_signatures ruby, path
+        source = Solargraph::SourceMap.load_string(ruby, 'source.rb')
+        combined_map = Solargraph::ApiMap.new(pins: source.pins + conversions.pins)
+        pin = Solargraph::RbsMap::Helpers.combine(source.pins, conversions.pins, combined_map)
+                                         .find { |combined| combined.path == path }
+        pin.signatures
+      end
+
+      context 'when the source names a class nested where RBS names its own class' do
+        let(:rbs) do
+          <<~RBS
+            module Parser
+              module Source
+                class Range
+                  def join: (Range other) -> Range
+                end
+              end
+            end
+          RBS
+        end
+
+        it 'merges the signatures' do
+          expect(combined_signatures(%(
+            module Parser
+              module Source
+                class Range
+                  # @param other [Range]
+                  # @return [Range]
+                  def join other; end
+                end
+              end
+            end
+          ), 'Parser::Source::Range#join').map { |sig| sig.return_type.rooted_tags }).to eq(['::Parser::Source::Range'])
+        end
+      end
+
+      context 'when the source name resolves to a class nested in its namespace' do
+        let(:rbs) do
+          <<~RBS
+            class HighLine
+              def color: (::String string) -> ::String
+            end
+          RBS
+        end
+
+        it 'merges the signatures while the namespace defines no such class' do
+          expect(combined_signatures(%(
+            class HighLine
+              # @param string [String]
+              # @return [String]
+              def color string; end
+            end
+          ), 'HighLine#color').length).to eq(1)
+        end
+
+        it 'keeps the signatures apart' do
+          expect(combined_signatures(%(
+            class HighLine
+              class String < ::String; end
+
+              # @param string [String]
+              # @return [String]
+              def color string; end
+            end
+          ), 'HighLine#color').length).to eq(2)
+        end
+      end
+
+      context 'when the parameter types are different classes' do
+        let(:rbs) do
+          <<~RBS
+            class Foo
+              def bar: (Integer a) -> Integer
+            end
+          RBS
+        end
+
+        it 'keeps the signatures apart' do
+          expect(combined_signatures(%(
+            class Foo
+              # @param a [String]
+              # @return [String]
+              def bar a; end
+            end
+          ), 'Foo#bar').length).to eq(2)
+        end
+      end
+
+      context 'when neither parameter type resolves' do
+        let(:rbs) do
+          <<~RBS
+            class Foo
+              def bar: (Bar a) -> Integer
+            end
+          RBS
+        end
+
+        it 'keeps the signatures apart' do
+          expect(combined_signatures(%(
+            class Foo
+              # @param a [Baz]
+              # @return [String]
+              def bar a; end
+            end
+          ), 'Foo#bar').length).to eq(2)
+        end
       end
     end
 
