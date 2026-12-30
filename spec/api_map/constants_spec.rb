@@ -156,11 +156,66 @@ describe Solargraph::ApiMap::Constants do
   end
 
   describe '#qualify' do
-    it 'keeps the name of a constant that has no assignment to follow' do
+    let(:constants) do
+      source_map = Solargraph::SourceMap.load_string(%(
+        module Foo
+          class Real; end
+          ALIAS = Real
+          CHAIN = ALIAS
+          Klass = Class.new(Real)
+          Mod = Module.new
+          Called = Real.itself
+          LOST = Missing
+          NUM = 1
+        end
+      ), 'test.rb')
+      described_class.new(Solargraph::ApiMap::Store.new(source_map.pins + source_map.convention_pins))
+    end
+
+    it 'follows an alias to the class it names' do
+      expect(constants.qualify('ALIAS', 'Foo')).to eq('Foo::Real')
+    end
+
+    it 'follows an alias of an alias' do
+      pending 'following more than one alias'
+      expect(constants.qualify('CHAIN', 'Foo')).to eq('Foo::Real')
+    end
+
+    it 'qualifies a constant assigned from Class.new' do
+      expect(constants.qualify('Klass', 'Foo')).to eq('Foo::Klass')
+    end
+
+    it 'qualifies a constant assigned from Module.new' do
+      pending 'treating Module.new as a module definition'
+      expect(constants.qualify('Mod', 'Foo')).to eq('Foo::Mod')
+    end
+
+    it 'follows a constant to the class a method call returns' do
+      pending 'inferring the class an assigned method call returns'
+      expect(constants.qualify('Called', 'Foo')).to eq('Foo::Real')
+    end
+
+    it 'is nil for an alias of a constant that does not exist' do
+      expect(constants.qualify('LOST', 'Foo')).to be_nil
+    end
+
+    it 'is nil for a constant that holds a value' do
+      expect(constants.qualify('NUM', 'Foo')).to be_nil
+    end
+
+    it 'is nil for a constant with no assignment' do
       foo = Solargraph::Pin::Namespace.new(name: 'Foo', closure: Solargraph::Pin::ROOT_PIN)
       bar = Solargraph::Pin::Constant.new(name: 'BAR', closure: foo)
       constants = described_class.new(Solargraph::ApiMap::Store.new([foo, bar]))
-      expect(constants.qualify('BAR', 'Foo')).to eq('BAR')
+      expect(constants.qualify('BAR', 'Foo')).to be_nil
+    end
+
+    it 'is nil for a name that does not exist' do
+      expect(constants.qualify('Missing', 'Foo')).to be_nil
+    end
+
+    it 'is nil for a union with a name that does not exist' do
+      expect(constants.qualify('Real, Missing', 'Foo')).to be_nil
     end
   end
 

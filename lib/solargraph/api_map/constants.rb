@@ -109,7 +109,8 @@ module Solargraph
       # @param name [String] a constant name, with a leading :: when rooted
       # @param gates [Array<String>]
       # @return [String, nil] the fully qualified name, following a constant
-      #   alias; nil if it does not resolve
+      #   alias; nil if it does not resolve, or names a constant that is
+      #   neither a known class or module nor an alias, such as NUM = 1
       def qualify_name name, gates
         fqns = resolve(name, *gates)
         return unless fqns
@@ -118,12 +119,12 @@ module Solargraph
         return fqns unless pin.is_a?(Pin::Constant)
 
         assignment = pin.assignment
-        return name.delete_prefix('::') unless assignment
+        return unless assignment
 
         const = Solargraph::Parser::NodeMethods.unpack_name(assignment)
         return unless const
 
-        resolve(const, *pin.gates) || name.delete_prefix('::')
+        resolve(const, *pin.gates)
       end
 
       # @return [Store]
