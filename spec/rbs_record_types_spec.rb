@@ -110,6 +110,29 @@ describe Solargraph::RbsTranslator do
                 'received Hash{Symbol => String, Integer}'])
     end
 
+    it 'rejects a YARD record where a Hash with other key types is expected' do
+      pending 'https://github.com/castwide/solargraph/pull/1451'
+      expect(messages(%(
+        class Server
+          # @return [Hash{:name => String; :port => Integer}]
+          def options
+            { name: 'web', port: 80 }
+          end
+
+          # @param settings [Hash{String => String}]
+          # @return [void]
+          def apply(settings); end
+
+          # @return [void]
+          def run
+            apply(options)
+          end
+        end
+      )))
+        .to eq(['Wrong argument type for Server#apply: settings expected Hash{String => String}, ' \
+                'received Hash{:name, :port => String, Integer}'])
+    end
+
     it 'rejects the record at alpha level where a Hash of narrower values is expected' do
       # Strong level allows this downcast; alpha does not.
       expect(messages(%(
