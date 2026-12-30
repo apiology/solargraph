@@ -83,5 +83,32 @@ module Solargraph
     # @!method defined?
     #   @abstract
     #   @return [Boolean]
+
+    # @!method combine_via(other, &block)
+    #   @abstract
+    #   Merges the type you call this method on with +other+, with the
+    #   block deciding the merged type for each pair drawn from the two.
+    #
+    #   If either side is a single type, the two whole types make the one
+    #   pair. Otherwise the types of the two unions (a ComplexType's
+    #   @items, a Typeset's #types) that both have pair up first, and the
+    #   rest pair in order.
+    #
+    #   @param other [Type]
+    #   @yieldparam mine [Type] one type, or several gathered into one,
+    #     from the type you call this method on
+    #   @yieldparam theirs [Type] its counterpart from +other+
+    #   @yieldreturn [Type] the merged type for that pair
+    #   @return [Type] the union of the block's results and any types
+    #     left unpaired
+
+    # @!method self_for(enclosing)
+    #   The type with self in place of +enclosing+ wherever this type, or
+    #   a type in its union, names it: the inverse of #self_to_type. Type
+    #   parameters are not visited.
+    #
+    #   @param enclosing [String] the rooted tag of the class self stands
+    #     for, e.g. '::Foo'
+    #   @return [Type]
   end
 end

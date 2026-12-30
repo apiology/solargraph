@@ -3,6 +3,7 @@
 module Solargraph
   module Typedef
     class Typeset < Type
+      # @return [Array<Type>]
       attr_reader :types
 
       # @param types [Array<Typeset, Concrete>]
@@ -93,6 +94,20 @@ module Solargraph
 
       def to_s_for_complex_type
         types.map(&:to_s_for_complex_type).join(', ')
+      end
+
+      def combine_via(other, &)
+        theirs = other.is_a?(Typeset) ? other.types : [other]
+        # @param members [Array<Type>]
+        gather = ->(members) { members.length == 1 ? members.fetch(0) : Typeset.new(members) }
+        key = lambda(&:to_s)
+        Typeset.new(Pairing.combine_members(types, theirs, gather, key, &))
+      end
+
+      # @param enclosing [String]
+      # @return [Typeset]
+      def self_for enclosing
+        Typeset.new(types.map { |type| type.self_for(enclosing) })
       end
 
       def undefined?

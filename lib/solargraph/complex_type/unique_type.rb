@@ -166,6 +166,16 @@ module Solargraph
         @non_literal_name ||= determine_non_literal_name
       end
 
+      # @see Type#combine_via
+      # @param other [ComplexType, ComplexType::UniqueType]
+      # @yieldparam mine [self]
+      # @yieldparam theirs [ComplexType, ComplexType::UniqueType]
+      # @yieldreturn [ComplexType, ComplexType::UniqueType]
+      # @return [ComplexType, ComplexType::UniqueType]
+      def combine_via other
+        yield self, other
+      end
+
       # @return [self]
       def without_nil
         return UniqueType::UNDEFINED if nil_type?
@@ -595,6 +605,12 @@ module Solargraph
           next t if t.name != 'self'
           object_type_dst
         end
+      end
+
+      # @param enclosing [String]
+      # @return [ComplexType, ComplexType::UniqueType]
+      def self_for enclosing
+        rooted_tag == enclosing ? ComplexType::SELF : self
       end
 
       # @yieldreturn [Boolean]
