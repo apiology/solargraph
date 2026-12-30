@@ -101,6 +101,7 @@ module Solargraph
       def callable_methods api_map, self_type, self_receiver:
         types.map { |type| type.callable_methods(api_map, self_type, self_receiver: self_receiver) }
              # @sg-ignore https://github.com/castwide/solargraph/pull/1326
+             #   Need Hash#merge block params typed from the receiver
              .reduce({}) { |all, one| all.merge(one) { |_name, mine, theirs| mine | theirs } }
       end
 
