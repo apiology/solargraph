@@ -7,6 +7,16 @@ require 'timeout'
 describe Solargraph::Library do
   let(:filename) { "file#{rand(1000)}.rb" }
 
+  # Stop the library's background gem caching and wait for it to end, so
+  # its calls to Open3.capture3 cannot land in a later example
+  #
+  # @param library [Solargraph::Library]
+  # @return [void]
+  def fully_stop library
+    library.stop
+    Timeout.timeout(60) { sleep 0.1 until library.fully_stopped? }
+  end
+
   it 'does not open created files in the workspace' do
     Dir.mktmpdir do |temp_dir_path|
       # Ensure we resolve any symlinks to their real path
@@ -56,6 +66,7 @@ describe Solargraph::Library do
         expect(completion).to be_a(Solargraph::SourceMap::Completion)
         expect(completion.pins.map(&:name)).to include('diff')
       end
+      fully_stop library
     end
   end
 
@@ -85,6 +96,7 @@ describe Solargraph::Library do
         sleep 0.25 while (completion = library.completions_at('file.rb', 3, 20)).pins.empty?
         expect(completion.pins.map(&:name)).to include('diff')
       end
+      fully_stop library
     end
   end
 
@@ -109,6 +121,7 @@ describe Solargraph::Library do
       completion = library.completions_at(filename, 5, 19)
       expect(completion).to be_a(Solargraph::SourceMap::Completion)
       expect(completion.pins.map(&:name)).to include('remote')
+      fully_stop library
     end
   end
 
