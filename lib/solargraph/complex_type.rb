@@ -271,17 +271,6 @@ module Solargraph
     end
     private :duck_type_provides?
 
-    # The methods of any visibility that a value of this union might
-    # respond to: those of every type in the union, not only those they
-    # all share, since completion and macro lookup both want every candidate.
-    # A pin several types share may repeat.
-    #
-    # @param api_map [ApiMap]
-    # @return [Array<Pin::Method>]
-    def reachable_methods api_map
-      @items.flat_map { |item| item.reachable_methods(api_map) }
-    end
-
     # @param api_map [ApiMap]
     # @param self_type [ComplexType, ComplexType::UniqueType]
     # @param self_receiver [Boolean]

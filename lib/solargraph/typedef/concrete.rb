@@ -114,19 +114,21 @@ module Solargraph
         [self]
       end
 
-      # Every method reachable on a value of this type, of any visibility:
-      # the class methods of Foo for Class[Foo], otherwise the instance
-      # methods of this type.
+      # The methods, of any visibility, that a value of this type has, by
+      # name, each with the definition a call runs.
       #
+      # @api private
       # @param api_map [ApiMap]
-      # @return [Array<Pin::Method>]
+      # @return [Hash{String => Pin::Method}] names in the order Ruby looks
+      #   them up; empty for undefined or void
       def reachable_methods api_map
-        return [] if undefined? || void?
+        return {} if undefined? || void?
 
         receiver = class_object_of || self
         api_map.get_methods(receiver.base.namespace,
                             scope: receiver.equal?(self) ? :instance : :class,
                             visibility: %i[public protected private])
+               .uniq(&:name).to_h { |pin| [pin.name, pin] }
       end
 
       # @param api_map [ApiMap]
@@ -134,9 +136,8 @@ module Solargraph
       # @param self_receiver [Boolean]
       # @return [Hash{String => Set<Pin::Method>}]
       def callable_methods api_map, self_type, self_receiver:
-        reachable_methods(api_map).uniq(&:name)
-                                  .select { |pin| api_map.callable_from?(pin, self_type, self_receiver: self_receiver) }
-                                  .to_h { |pin| [pin.name, Set[pin]] }
+        reachable_methods(api_map).select { |_name, pin| api_map.callable_from?(pin, self_type, self_receiver: self_receiver) }
+                                  .transform_values { |pin| Set[pin] }
       end
 
       # Foo's for Class[Foo] and for Foo alike; NilClass's for nil,

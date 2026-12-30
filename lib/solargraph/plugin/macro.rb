@@ -17,8 +17,11 @@ module Solargraph
             closure = source_map.locate_closure_pin(node.location.line, node.location.column)
             chain = Solargraph::Parser::ParserGem::NodeChainer.chain(node)
             next unless node.children[0].nil? && panel.api_map.macro_method_name_pins.key?(node.children[1].to_s)
+            self_type = closure.return_type
+            definitions = self_type.callable_methods(panel.api_map, self_type, self_receiver: true)
+                                   .fetch(node.children[1].to_s, Set.new)
             match = panel.api_map.macro_method_name_pins[node.children[1].to_s].find do |pin|
-              closure.return_type.reachable_methods(panel.api_map).include?(pin)
+              definitions.include?(pin)
             end
             next unless match
             match.macros.each do |macro|

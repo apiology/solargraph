@@ -84,19 +84,6 @@ module Solargraph
     #   @abstract
     #   @return [Boolean]
 
-    # @!method reachable_methods(api_map)
-    #   @abstract
-    #   The methods, of any visibility, that a value of this type has:
-    #   for a Foo, Foo's instance methods; for a Class<Foo>, Foo's class
-    #   methods. They come in the order Ruby looks them up, so for each
-    #   name the first is the one a call runs. For a union, each type's
-    #   methods in turn, the first type's first; a method several types
-    #   share may repeat. #callable_methods narrows them to those
-    #   a given call may use.
-    #
-    #   @param api_map [ApiMap]
-    #   @return [Array<Pin::Method>] empty for undefined or void
-
     # @!method callable_methods(api_map, self_type, self_receiver:)
     #   @abstract
     #   The methods that a call made where self is +self_type+ may make on

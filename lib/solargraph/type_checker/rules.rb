@@ -115,6 +115,7 @@ module Solargraph
       # @todo 1: flow sensitive typing needs to eliminate literal from union with return if foo == :bar
       # @todo 5: Array#flatten returns a bare Array
       # @todo 1: Need to type a method's parameters from its @overload tags
+      # @todo 1: Need element types inferred for array literals
       def require_all_unique_types_match_expected?
         report?(:require_all_unique_types_match_expected, :strong)
       end

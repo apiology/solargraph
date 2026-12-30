@@ -249,7 +249,7 @@ module Solargraph
             result.concat locals
             result.concat file_global_methods unless closure.binder.namespace.empty?
             result.concat api_map.get_constants(context_pin.context.namespace, *gates)
-            result.concat closure.binder.reachable_methods(api_map)
+            result.concat closure.binder.callable_methods(api_map, closure.binder, self_receiver: true).values.flat_map(&:to_a)
             result.concat api_map.get_methods('Kernel')
             result.concat api_map.keyword_pins.to_a
           end

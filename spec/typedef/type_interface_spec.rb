@@ -18,35 +18,35 @@ describe Solargraph::Type do
 
   describe '#reachable_methods' do
     it 'offers the instance methods of a concrete type' do
-      pins = concrete('::String').reachable_methods(api_map)
+      pins = concrete('::String').reachable_methods(api_map).values
       expect(pins.map(&:path)).to include('String#upcase')
     end
 
     it 'offers the class methods of the class a Class type names' do
-      pins = concrete('Class', union(concrete('::String'))).reachable_methods(api_map)
+      pins = concrete('Class', union(concrete('::String'))).reachable_methods(api_map).values
       expect(pins.map(&:path)).to include('String.try_convert')
     end
 
     it 'offers the class methods of a class named by a bare path' do
-      pins = concrete('Class', '::String').reachable_methods(api_map)
+      pins = concrete('Class', '::String').reachable_methods(api_map).values
       expect(pins.map(&:path)).to include('String.try_convert')
     end
 
     it 'offers the instance methods of Class for a bare Class' do
-      pins = concrete('::Class').reachable_methods(api_map)
+      pins = concrete('::Class').reachable_methods(api_map).values
       expect(pins.map(&:path)).to include('Class#new')
     end
 
     it 'offers the methods of NilClass for nil' do
-      expect(concrete('nil').reachable_methods(api_map).map(&:path)).to include('NilClass#nil?')
+      expect(concrete('nil').reachable_methods(api_map).values.map(&:path)).to include('NilClass#nil?')
     end
 
     it 'offers the methods of Array for a tuple' do
-      expect(concrete('Tuple').reachable_methods(api_map).map(&:path)).to include('Array#first')
+      expect(concrete('Tuple').reachable_methods(api_map).values.map(&:path)).to include('Array#first')
     end
 
     it 'offers nothing for an undefined type' do
-      expect(Solargraph::Typedef::Concrete::UNDEFINED.reachable_methods(api_map)).to eq([])
+      expect(Solargraph::Typedef::Concrete::UNDEFINED.reachable_methods(api_map)).to eq({})
     end
 
     it 'gives a UniqueType and a Concrete for Class<Foo> the same pin for a class method' do
@@ -55,15 +55,14 @@ describe Solargraph::Type do
           def self.mk; end
         end
       ))
-      by_unique = Solargraph::ComplexType.parse('Class<::Foo>').first.reachable_methods(api_map).find { |pin| pin.name == 'mk' }
-      by_concrete = concrete('Class', '::Foo').reachable_methods(api_map).find { |pin| pin.name == 'mk' }
+      by_unique = Solargraph::ComplexType.parse('Class<::Foo>').first.reachable_methods(api_map).fetch('mk')
+      by_concrete = concrete('Class', '::Foo').reachable_methods(api_map).fetch('mk')
       expect(by_concrete.path).to eq('Foo.mk')
       expect(by_unique).to equal(by_concrete)
     end
 
-    it 'pools the methods of every type in a union' do
-      pins = union(concrete('::String'), concrete('::Symbol')).reachable_methods(api_map)
-      expect(pins.map(&:path)).to include('String#upcase', 'Symbol#to_proc')
+    it 'gives each name the definition a call runs' do
+      expect(concrete('::String').reachable_methods(api_map).fetch('to_s').path).to eq('String#to_s')
     end
   end
 

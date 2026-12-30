@@ -282,24 +282,25 @@ module Solargraph
         end
       end
 
-      # Every method reachable on a value of this type, of any visibility.
-      # A duck type contributes the one method it names, over everything
-      # public on Object; a type with no methods to offer contributes none.
+      # The methods, of any visibility, that a value of this type has, by
+      # name, each with the definition a call runs.
       #
-      # The namespace is not qualified here, since that can confuse similar
-      # names, e.g., `Foo` vs. `Other::Foo`.
-      #
+      # @api private
       # @param api_map [ApiMap]
-      # @return [Array<Pin::Method>]
+      # @return [Hash{String => Pin::Method}] names in the order Ruby looks
+      #   them up; empty for undefined or void
       def reachable_methods api_map
         if duck_type?
-          return [Pin::DuckMethod.new(name: to_s[1..], source: :api_map)] +
-                 api_map.get_methods('Object')
+          return ([Pin::DuckMethod.new(name: to_s[1..], source: :api_map)] + api_map.get_methods('Object'))
+                 # @sg-ignore Need element types inferred for array literals
+                 .uniq(&:name).to_h { |pin| [pin.name, pin] }
         end
-        return [] if undefined? || void?
+        return {} if undefined? || void?
 
+        # Unqualified, so `Foo` is not confused with `Other::Foo`;
         # Class<Foo> by its namespace, so get_methods hands back the stored pins
         api_map.get_methods(namespace == '' || scope == :class ? namespace : tag, scope: scope, visibility: %i[public protected private])
+               .uniq(&:name).to_h { |pin| [pin.name, pin] }
       end
 
       # @param api_map [ApiMap]
@@ -307,9 +308,8 @@ module Solargraph
       # @param self_receiver [Boolean]
       # @return [Hash{String => Set<Pin::Method>}]
       def callable_methods api_map, self_type, self_receiver:
-        reachable_methods(api_map).uniq(&:name)
-                                  .select { |pin| api_map.callable_from?(pin, self_type, self_receiver: self_receiver) }
-                                  .to_h { |pin| [pin.name, Set[pin]] }
+        reachable_methods(api_map).select { |_name, pin| api_map.callable_from?(pin, self_type, self_receiver: self_receiver) }
+                                  .transform_values { |pin| Set[pin] }
       end
 
       # @param api_map [ApiMap]

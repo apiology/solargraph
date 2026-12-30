@@ -94,16 +94,6 @@ module Solargraph
         types.map(&:to_s_for_complex_type).join(', ')
       end
 
-      # The methods of any visibility that a value of this union might
-      # respond to: those of every type in the union. A pin several types
-      # share may repeat.
-      #
-      # @param api_map [ApiMap]
-      # @return [Array<Pin::Method>]
-      def reachable_methods api_map
-        types.flat_map { |type| type.reachable_methods(api_map) }
-      end
-
       # @param api_map [ApiMap]
       # @param self_type [ComplexType, ComplexType::UniqueType]
       # @param self_receiver [Boolean]

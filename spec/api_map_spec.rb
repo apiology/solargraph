@@ -158,7 +158,7 @@ describe Solargraph::ApiMap do
   it 'gets instance methods for complex types' do
     @api_map.index []
     type = Solargraph::ComplexType.parse('String')
-    pins = type.reachable_methods(@api_map)
+    pins = type.callable_methods(@api_map, Solargraph::ComplexType::ROOT, self_receiver: false).values.flat_map(&:to_a)
     expect(pins.map(&:path)).to include('String#upcase')
   end
 
@@ -190,9 +190,9 @@ describe Solargraph::ApiMap do
       end
     ))
     @api_map.index map.pins
-    pins = Solargraph::ComplexType.parse('Foo').reachable_methods(@api_map)
+    foo = Solargraph::ComplexType.parse('::Foo')
     callable = lambda do |self_receiver|
-      pins.select { |pin| @api_map.callable_from?(pin, Solargraph::ComplexType.parse('::Foo'), self_receiver: self_receiver) }.map(&:path)
+      foo.callable_methods(@api_map, foo, self_receiver: self_receiver).values.flat_map(&:to_a).map(&:path)
     end
     expect(callable.call(false)).to include('Foo#prot')
     expect(callable.call(false)).not_to include('Foo#priv')
@@ -203,22 +203,21 @@ describe Solargraph::ApiMap do
   it 'finds methods for duck types' do
     @api_map.index []
     type = Solargraph::ComplexType.parse('#foo, #bar')
-    pins = type.reachable_methods(@api_map)
-    expect(pins.map(&:name)).to include('foo')
-    expect(pins.map(&:name)).to include('bar')
+    methods = type.callable_methods(@api_map, Solargraph::ComplexType::ROOT, self_receiver: false)
+    expect(methods.keys).to include('foo', 'bar')
   end
 
   it 'adds Object instance methods to duck types' do
     api_map = described_class.new
     type = Solargraph::ComplexType.parse('#foo')
-    pins = type.reachable_methods(api_map)
+    pins = type.callable_methods(api_map, Solargraph::ComplexType::ROOT, self_receiver: false).values.flat_map(&:to_a)
     expect(pins.any? { |p| p.namespace == 'BasicObject' }).to be(true)
   end
 
   it 'finds methods for parametrized class types' do
     @api_map.index []
     type = Solargraph::ComplexType.parse('Class<String>')
-    pins = type.reachable_methods(@api_map)
+    pins = type.callable_methods(@api_map, Solargraph::ComplexType::ROOT, self_receiver: false).values.flat_map(&:to_a)
     expect(pins.map(&:path)).to include('String.try_convert')
   end
 
@@ -370,9 +369,9 @@ describe Solargraph::ApiMap do
     source = Solargraph::Source.load_string(code)
     @api_map.map source
     callable = lambda do |tag, context|
-      Solargraph::ComplexType.parse(tag).reachable_methods(@api_map).select do |pin|
-        @api_map.callable_from?(pin, context.empty? ? Solargraph::ComplexType::ROOT : Solargraph::ComplexType.parse("::#{context}"), self_receiver: false)
-      end.map(&:path)
+      self_type = context.empty? ? Solargraph::ComplexType::ROOT : Solargraph::ComplexType.parse("::#{context}")
+      methods = Solargraph::ComplexType.parse(tag).callable_methods(@api_map, self_type, self_receiver: false)
+      methods.values.flat_map(&:to_a).map(&:path)
     end
     expect(callable.call('Sub', 'Sub')).to include('Sup#bar')
     expect(callable.call('Sub2', 'Sub2')).to include('Sup#bar')
@@ -391,9 +390,7 @@ describe Solargraph::ApiMap do
     source = Solargraph::Source.load_string(code)
     @api_map.map source
     expect do
-      Solargraph::ComplexType.parse('Sub').reachable_methods(@api_map).each do |pin|
-        @api_map.callable_from?(pin, Solargraph::ComplexType.parse('::Sub2'), self_receiver: false)
-      end
+      Solargraph::ComplexType.parse('Sub').callable_methods(@api_map, Solargraph::ComplexType.parse('::Sub2'), self_receiver: false)
     end.not_to raise_error
   end
 
