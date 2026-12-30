@@ -197,18 +197,11 @@ module Solargraph
         #   multiple assignments
         unless @mass_assignment.nil?
           mass_node, index = @mass_assignment
-          types = return_types_from_node(mass_node, api_map)
-          types.map! do |type|
-            if type.tuple?
-              type.all_params[index]
-            elsif ['::Array', '::Set', '::Enumerable'].include?(type.rooted_name)
-              type.all_params.first
-            end
-          end.compact!
-
+          # @sg-ignore https://github.com/castwide/solargraph/pull/1461
+          types = return_types_from_node(mass_node, api_map).map { |type| type.destructured_type(api_map, index) }
           return ComplexType::UNDEFINED if types.empty?
 
-          return adjust_type api_map, ComplexType.new(types.uniq).qualify(api_map, *gates)
+          return adjust_type api_map, ComplexType.union(*types).qualify(api_map, *gates)
         end
 
         ComplexType::UNDEFINED

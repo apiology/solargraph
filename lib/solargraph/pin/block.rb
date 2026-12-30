@@ -41,15 +41,27 @@ module Solargraph
         super
       end
 
-      # @param yield_types [::Array<ComplexType>]
+      # @param api_map [ApiMap]
+      # @param yield_types [::Array<ComplexType, ComplexType::UniqueType>]
       # @param parameters [::Array<Parameter>]
       #
-      # @return [::Array<ComplexType>]
-      def destructure_yield_types yield_types, parameters
-        # yielding a tuple into a block will destructure the tuple
-        if yield_types.length == 1
-          yield_type = yield_types.first
-          return yield_type.all_params if yield_type.tuple? && yield_type.all_params.length == parameters.length
+      # @return [::Array<ComplexType, ComplexType::UniqueType>]
+      # @sg-ignore https://github.com/castwide/solargraph/pull/1415
+      def destructure_yield_types api_map, yield_types, parameters
+        # Ruby splats a single yielded value across several positional
+        # parameters, or across one and a *rest
+        positional = parameters.count { |param| param.arg? || param.optarg? }
+        rest_index = parameters.index(&:restarg?)
+        if yield_types.length == 1 && (positional > 1 || (positional == 1 && rest_index))
+          return parameters.each_with_index.map do |param, idx|
+            # keyword and block parameters take no element, and a
+            # *rest's elements, or one after it, are not tracked here
+            # @sg-ignore https://github.com/castwide/solargraph/pull/1461
+            next ComplexType::UNDEFINED unless (param.arg? || param.optarg?) && (rest_index.nil? || idx < rest_index)
+
+            # @sg-ignore https://github.com/castwide/solargraph/pull/1415
+            yield_types.fetch(0).destructured_type(api_map, idx)
+          end
         end
         parameters.map.with_index { |_, idx| yield_types[idx] || ComplexType::UNDEFINED }
       end
@@ -68,13 +80,17 @@ module Solargraph
         meths.each do |meth|
           next if meth.block.nil?
 
+          # a yielded self is the receiver, which destructuring needs to see
+          receiver_type = chain.base.infer(api_map, self, locals)
           # @sg-ignore flow sensitive typing needs to handle attrs
-          yield_types = meth.block.parameters.map(&:return_type)
+          yield_types = meth.block.parameters.map { |param| param.return_type.self_to_type(receiver_type) }
           # 'arguments' is what the method says it will yield to the
           # block; 'parameters' is what the block accepts
-          argument_types = destructure_yield_types(yield_types, parameters)
+          argument_types = destructure_yield_types(api_map, yield_types, parameters)
           param_types = argument_types.each_with_index.map do |arg_type, idx|
-            param = parameters[idx]
+            param = parameters.fetch(idx)
+            # @sg-ignore https://github.com/castwide/solargraph/pull/1415
+            #   https://github.com/castwide/solargraph/pull/1461
             param_type = chain.base.infer(api_map, param, locals)
             unless arg_type.nil?
               if arg_type.generic? && param_type.defined?
@@ -82,11 +98,18 @@ module Solargraph
                 namespace_pin = api_map.get_namespace_pins(meth.namespace, closure.namespace).first
                 arg_type.resolve_generics(namespace_pin, param_type)
               else
-                arg_type.self_to_type(chain.base.infer(api_map, self, locals)).qualify(api_map, *meth.gates)
+                # @sg-ignore https://github.com/castwide/solargraph/pull/1461
+                arg_type.self_to_type(receiver_type).qualify(api_map, *meth.gates)
               end
             end
           end
-          return param_types if param_types.all?(&:defined?)
+          # keyword, *rest, **rest and &block parameters fall back to
+          # their own types
+          return param_types if param_types.each_with_index.all? do |param_type, idx|
+            param = parameters.fetch(idx)
+            # @sg-ignore https://github.com/castwide/solargraph/pull/1461
+            param_type.defined? || !(param.arg? || param.optarg?)
+          end
         end
         parameters.map { ComplexType::UNDEFINED }
       end

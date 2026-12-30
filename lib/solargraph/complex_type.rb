@@ -271,6 +271,17 @@ module Solargraph
     end
     private :duck_type_provides?
 
+    # What the variable at +position+ gets when a value of this type is
+    # destructured, as in `a, b = value`: the union of what each of @items
+    # destructures to.
+    #
+    # @param api_map [ApiMap]
+    # @param position [Integer]
+    # @return [ComplexType, ComplexType::UniqueType]
+    def destructured_type api_map, position
+      ComplexType.union(*@items.map { |item| item.destructured_type(api_map, position) })
+    end
+
     # @return [String]
     def rooted_tags
       map(&:rooted_tag).join(', ')
@@ -555,6 +566,19 @@ module Solargraph
         result = partial ? types : ComplexType.new(types)
         @cache[strings] = result unless partial
         result
+      end
+
+      # Builds a union of the given types, dropping duplicates. A lone
+      # type comes back as itself rather than as a union of one, so
+      # union(A, A) is A.
+      #
+      # @param types [Array<ComplexType, ComplexType::UniqueType>]
+      # @return [ComplexType, ComplexType::UniqueType]
+      def union *types
+        members = types.flat_map(&:items).uniq(&:rooted_tags)
+        return members.fetch(0) if members.length == 1
+
+        ComplexType.new(members)
       end
 
       # @param strings [Array<String>]
