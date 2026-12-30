@@ -55,7 +55,6 @@ module Solargraph
         super(other, new_attrs.merge(attrs))
       end
 
-      # @return [ComplexType, ComplexType::UniqueType, nil]
       def combine_return_type other
         out = super
         if out&.undefined?

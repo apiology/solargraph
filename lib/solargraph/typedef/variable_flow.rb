@@ -45,7 +45,6 @@ module Solargraph
         condition, polarity = condition_and_polarity(node, position)
         return typeset if condition.nil? || polarity.nil?
 
-        # @sg-ignore https://github.com/castwide/solargraph/pull/1461
         check = narrowing_check(condition)
         return typeset unless check
 

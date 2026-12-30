@@ -222,7 +222,7 @@ module Solargraph
       end
 
       # @param other [self]
-      # @return [ComplexType, ComplexType::UniqueType]
+      # @return [ComplexType]
       def combine_return_type other
         if return_type.undefined?
           other.return_type
@@ -237,19 +237,14 @@ module Solargraph
         elsif other.dodgy_return_type_source? && !dodgy_return_type_source?
           return_type
         else
-          self_tags = context.reduce_class_type.rooted_tags
-          return_type.combine_via(other.return_type) do |mine, theirs|
-            # a declaration naming both self and the enclosing class meant self
-            if mine.rooted_tags == theirs.rooted_tags
-              mine
-            elsif mine.selfy?
-              ComplexType.union(mine, theirs.self_for(self_tags))
-            elsif theirs.selfy?
-              ComplexType.union(mine.self_for(self_tags), theirs)
-            else
-              ComplexType.union(mine, theirs)
-            end
+          all_items = return_type.items + other.return_type.items
+          if all_items.any?(&:selfy?) && all_items.any? do |item|
+            item.rooted_tag == context.reduce_class_type.rooted_tag
           end
+            # assume this was a declaration that should have said 'self'
+            all_items.delete_if { |item| item.rooted_tag == context.reduce_class_type.rooted_tag }
+          end
+          ComplexType.new(all_items)
         end
       end
 

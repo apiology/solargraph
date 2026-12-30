@@ -141,7 +141,6 @@ module Solargraph
         code_lines = @code.lines
         @source.associated_comments.each do |line, comments|
           src_pos = if line
-                      # @sg-ignore https://github.com/castwide/solargraph/pull/1461
                       Position.new(line,
                                    code_lines[line].to_s.chomp.index(/[^\s]/) || 0)
                     else

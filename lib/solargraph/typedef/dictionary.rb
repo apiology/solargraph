@@ -84,7 +84,6 @@ module Solargraph
           break closure.binder.to_typedef_typeset if chain.links.one?
 
           _pins, receiver = define_from_chain
-          # @sg-ignore https://github.com/castwide/solargraph/pull/1461
           Filter.new(api_map, [receiver], receiver, infer: true).typeset
         end
       end
@@ -111,7 +110,7 @@ module Solargraph
               .resolve_rooted(api_map, receiver&.gates || [''])
       end
 
-      # @return [Array(Array<Pin::Base>, Pin::Closure)]
+      # @return [Array<Pin::Base>, Pin::Closure)]
       def define_from_chain
         return [[], nil] if closure.nil? && chain.undefined?
         return [[closure], closure.closure] if chain.links.first.undefined?

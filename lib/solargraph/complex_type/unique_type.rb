@@ -166,16 +166,6 @@ module Solargraph
         @non_literal_name ||= determine_non_literal_name
       end
 
-      # @see Type#combine_via
-      # @param other [ComplexType, ComplexType::UniqueType]
-      # @yieldparam mine [self]
-      # @yieldparam theirs [ComplexType, ComplexType::UniqueType]
-      # @yieldreturn [ComplexType, ComplexType::UniqueType]
-      # @return [ComplexType, ComplexType::UniqueType]
-      def combine_via other
-        yield self, other
-      end
-
       # @return [self]
       def without_nil
         return UniqueType::UNDEFINED if nil_type?
@@ -329,24 +319,6 @@ module Solargraph
       # @return [ComplexType, ComplexType::UniqueType]
       def call_return_type method_name, api_map, &return_type_on
         ComplexType.union(ComplexType.new([self]).call_return_type(method_name, api_map, &return_type_on))
-      end
-
-      # @param api_map [ApiMap]
-      # @param position [Integer]
-      # @return [ComplexType, ComplexType::UniqueType]
-      def destructured_type api_map, position
-        # what a value of unknown type destructures to is unknown too
-        return ComplexType::UNDEFINED if undefined? || name == GENERIC_TAG_NAME
-        return all_params.fetch(position, ComplexType::NIL) if tuple?
-
-        splatted = call_return_type('to_ary', api_map) do |self_type, method_pin|
-          ComplexType.union(method_pin.return_type.self_to_type(self_type))
-        end
-        return position.zero? ? self : ComplexType::NIL if splatted.undefined?
-        # Array#to_ary returns self, so its elements are what a and b get
-        return subtypes.empty? ? ComplexType::UNDEFINED : ComplexType.union(*subtypes) if splatted == self
-
-        splatted.destructured_type(api_map, position)
       end
 
       def hash
@@ -662,12 +634,6 @@ module Solargraph
           next t if t.name != 'self'
           object_type_dst
         end
-      end
-
-      # @param enclosing [String]
-      # @return [ComplexType, ComplexType::UniqueType]
-      def self_for enclosing
-        rooted_tag == enclosing ? ComplexType::SELF : self
       end
 
       # @yieldreturn [Boolean]

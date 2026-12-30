@@ -130,23 +130,9 @@ module Solargraph
         results.length > 1 ? combined.order_nil_last : combined
       end
 
-      def combine_via(other, &)
-        theirs = other.is_a?(Typeset) ? other.types : [other]
-        # @param members [Array<Type>]
-        gather = ->(members) { members.length == 1 ? members.fetch(0) : Typeset.new(members) }
-        key = lambda(&:to_s)
-        Typeset.new(Pairing.combine_members(types, theirs, gather, key, &))
-      end
-
       def order_nil_last
         nils, rest = types.partition(&:nullable?)
         Typeset.new(rest + nils)
-      end
-
-      # @param enclosing [String]
-      # @return [Typeset]
-      def self_for enclosing
-        Typeset.new(types.map { |type| type.self_for(enclosing) })
       end
 
       def undefined?

@@ -87,19 +87,8 @@ module Solargraph
         [self]
       end
 
-      # @yieldreturn [Type]
-      def combine_via other
-        yield self, other
-      end
-
       def order_nil_last
         self
-      end
-
-      # @param enclosing [String]
-      # @return [Concrete]
-      def self_for enclosing
-        to_s_for_complex_type == enclosing ? SELF : self
       end
 
       # (see ComplexType::UniqueType#reachable_method_stack)
@@ -164,7 +153,6 @@ module Solargraph
       end
 
       ROOT = Concrete.new(Path::ROOT)
-      SELF = Concrete.new(Token.new('self'))
       UNDEFINED = Concrete.new(Typedef.tokenize('undefined'))
 
       private

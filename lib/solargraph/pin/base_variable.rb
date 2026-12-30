@@ -189,7 +189,7 @@ module Solargraph
       # @return [ComplexType, ComplexType::UniqueType]
       def probe api_map
         assignment_types = assignments.flat_map { |node| return_types_from_node(node, api_map) }
-        type_from_assignment = ComplexType.new(assignment_types) unless assignment_types.empty?
+        type_from_assignment = ComplexType.new(assignment_types.flat_map(&:items).uniq) unless assignment_types.empty?
         return adjust_type api_map, type_from_assignment unless type_from_assignment.nil?
 
         # @todo should handle merging types from mass assignments as
@@ -197,11 +197,18 @@ module Solargraph
         #   multiple assignments
         unless @mass_assignment.nil?
           mass_node, index = @mass_assignment
-          # @sg-ignore https://github.com/castwide/solargraph/pull/1461
-          types = return_types_from_node(mass_node, api_map).map { |type| type.destructured_type(api_map, index) }
+          types = return_types_from_node(mass_node, api_map)
+          types.map! do |type|
+            if type.tuple?
+              type.all_params[index]
+            elsif ['::Array', '::Set', '::Enumerable'].include?(type.rooted_name)
+              type.all_params.first
+            end
+          end.compact!
+
           return ComplexType::UNDEFINED if types.empty?
 
-          return adjust_type api_map, ComplexType.union(*types).qualify(api_map, *gates)
+          return adjust_type api_map, ComplexType.new(types.uniq).qualify(api_map, *gates)
         end
 
         ComplexType::UNDEFINED
@@ -358,7 +365,8 @@ module Solargraph
         # @type [ComplexType, nil]
         type2 = other.send(attr)
         if type1 && type2
-          ComplexType.new([type1, type2])
+          types = (type1.items + type2.items).uniq
+          ComplexType.new(types)
         else
           type1 || type2
         end

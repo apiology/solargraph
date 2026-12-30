@@ -79,12 +79,6 @@ module Solargraph
       end
     end
 
-    # @param enclosing [String]
-    # @return [ComplexType, ComplexType::UniqueType]
-    def self_for enclosing
-      ComplexType.union(*@items.map { |item| item.self_for(enclosing) })
-    end
-
     # @yieldparam [UniqueType]
     # @yieldreturn [UniqueType]
     # @return [Array<UniqueType>]
@@ -284,17 +278,6 @@ module Solargraph
       result.to_complex_type
     end
 
-    # What the variable at +position+ gets when a value of this type is
-    # destructured, as in `a, b = value`: the union of what each of @items
-    # destructures to.
-    #
-    # @param api_map [ApiMap]
-    # @param position [Integer]
-    # @return [ComplexType, ComplexType::UniqueType]
-    def destructured_type api_map, position
-      ComplexType.union(*@items.map { |item| item.destructured_type(api_map, position) })
-    end
-
     # @return [String]
     def rooted_tags
       map(&:rooted_tag).join(', ')
@@ -357,51 +340,6 @@ module Solargraph
 
     def nullable?
       @items.any?(&:nil_type?)
-    end
-
-    # Whether every value of this type is nil: true when each of @items
-    # is nil. A type that merely allows nil is #nullable?.
-    #
-    # @return [Boolean]
-    def nil_type?
-      !@items.empty? && @items.all?(&:nil_type?)
-    end
-
-    # Whether this type is void: true when any of @items is void, since a
-    # value of the union may then be void.
-    #
-    # @return [Boolean]
-    def void?
-      @items.any?(&:void?)
-    end
-
-    # Whether this type failed to resolve: true when any of @items is
-    # undefined, since a value of the union may be the one that failed.
-    #
-    # @return [Boolean]
-    def undefined?
-      @items.any?(&:undefined?)
-    end
-
-    # Whether this type resolved, the opposite of #undefined?. An empty
-    # union is the bottom type, which is resolved, so it is defined.
-    #
-    # @return [Boolean]
-    def defined?
-      !undefined?
-    end
-
-    # @see Type#combine_via
-    # @param other [ComplexType, ComplexType::UniqueType]
-    # @yieldparam mine [ComplexType, ComplexType::UniqueType]
-    # @yieldparam theirs [ComplexType, ComplexType::UniqueType]
-    # @yieldreturn [ComplexType, ComplexType::UniqueType]
-    # @return [ComplexType, ComplexType::UniqueType]
-    def combine_via other, &block
-      # @param members [Array<ComplexType::UniqueType>]
-      gather = ->(members) { ComplexType.union(*members) }
-      key = lambda(&:rooted_tags)
-      ComplexType.union(*Typedef::Pairing.combine_members(items, other.items, gather, key, &block))
     end
 
     # @return [ComplexType]
