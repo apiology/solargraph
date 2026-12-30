@@ -188,7 +188,7 @@ describe Solargraph::Library do
       Foo.zork
     ), 'file.rb', 0
     library.attach src
-    expect(library.type_definitions_at('file.rb', 2, 11)).to eq([])
+    expect(library.type_definitions_at('file.rb', 2, 11)).to be_empty
   end
 
   it 'signifies method arguments' do

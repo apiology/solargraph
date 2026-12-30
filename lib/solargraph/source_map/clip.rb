@@ -33,9 +33,9 @@ module Solargraph
         result
       end
 
-      # @return [Array<Pin::Base>]
+      # @return [Set<Pin::Base>]
       def types
-        infer.definition_pins(api_map).to_a
+        infer.definition_pins(api_map)
       end
 
       # @return [Completion]
