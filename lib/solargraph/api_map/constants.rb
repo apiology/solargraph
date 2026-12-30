@@ -71,7 +71,8 @@ module Solargraph
       # @param tag [String, nil] The type to match
       # @param gates [Array<String>]
       # @return [String, nil] the tag of each type in the union joined by
-      #   ", ", fully qualified without a leading ::; nil if any does not resolve
+      #   ", " as ComplexType.parse reads them, fully qualified without a
+      #   leading ::; nil if any does not resolve
       def qualify tag, *gates
         type = ComplexType.try_parse(tag)
         qualify_type(type, *gates)&.tags
