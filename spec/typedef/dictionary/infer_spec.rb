@@ -796,7 +796,6 @@ describe Solargraph::Typedef::Dictionary do
     end
 
     it 'picks correct overload in Hash#each_with_object and resolves return type' do
-      pending 'WIP'
       code = %(
         # @param klass [Class]
         # @param pin_class_hash [Hash{String => Class}]

@@ -236,8 +236,9 @@ module Solargraph
         # value for +X+, so it has to be inferred from the block itself.
         #
         # Only the generics shared by the block's return type and the method's
-        # return type are bound, leaving generics resolved by the receiver or
-        # the arguments untouched.
+        # return type are bound, each to the part of the block's inferred type
+        # that matches it, leaving generics resolved by the receiver or the
+        # arguments untouched.
         #
         # @param pin [Pin::Method, Pin::Signature]
         # @return [Pin::Base]
@@ -256,7 +257,8 @@ module Solargraph
           inferred = Dictionary.new(api_map, source_map, link.block).infer
           return pin if inferred.undefined?
 
-          named_values = names.to_h { |name| [name, inferred] }
+          # @sg-ignore Unresolved call to typedef_typeset on Solargraph::Pin::Signature, nil
+          named_values = pin.block.typedef_typeset.extract_generics(inferred).slice(*names)
           pin.proxy(typeset.expand(named_values).to_complex_type)
         end
 

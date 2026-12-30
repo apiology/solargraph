@@ -3,9 +3,10 @@
 module Solargraph
   module Typedef
     class Typeset
+      # @return [Array<Typeset, Type, Path, Token>]
       attr_reader :types
 
-      # @param types [Array<Typeset, Type>]
+      # @param types [Array<Typeset, Type, Path, Token>]
       def initialize types
         # @todo Slightly naive reduction of nested typesets to types
         @types = types.flat_map do |type_or_set|
@@ -25,11 +26,17 @@ module Solargraph
         Typeset.new(types.map { |type| type.expand(named_values) })
       end
 
+      # Each type matches the whole typeset, and a generic keeps its first
+      # value, e.g., +Array[generic<U>] | generic<U>+ binds +U+ to +String+
+      # in +Array[String]+.
+      #
       # @param typeset [Typeset, nil]
+      # @return [Hash{String => Typeset, Type, Path, Token}]
       def extract_generics typeset
         return {} unless generic? && typeset.is_a?(Typeset)
+
         extracted = {}
-        types.each.with_index { |type, idx| extracted.merge! type.extract_generics(typeset.types[idx]) }
+        members.each { |type| extracted.merge!(extract_from(type, typeset)) { |_name, first, _later| first } }
         extracted
       end
 
@@ -70,7 +77,7 @@ module Solargraph
 
       # True if the type is one of the literal types, +true+ or +false+.
       #
-      # @param type [Type, Path, Token]
+      # @param type [Typeset, Type, Path, Token]
       # @return [Boolean]
       def boolean_literal? type
         return false unless type.respond_to?(:params)
@@ -94,7 +101,45 @@ module Solargraph
         !undefined?
       end
 
+      protected
+
+      # The types of this typeset, with nested typesets' types in their place.
+      #
+      # @return [Array<Type, Path, Token>]
+      def members
+        types.flat_map { |type| type.is_a?(Typeset) ? type.members : [type] }
+      end
+
       private
+
+      # A bare generic, e.g., +generic<T>+ in +generic<T> | nil+, takes the
+      # types that no other declared type names.
+      #
+      # @param type [Type, Path, Token]
+      # @param typeset [Typeset]
+      # @return [Hash{String => Typeset, Type, Path, Token}]
+      def extract_from type, typeset
+        return {} unless type.generic?
+        return extract_from_matching(type, typeset) unless type.bare_generic?
+
+        named = members.reject(&:generic?)
+        remaining = typeset.members.reject { |other| named.any? { |declared| declared.same_base?(other) } }
+        remaining.empty? ? {} : type.extract_generics(Typeset.new(remaining))
+      end
+
+      # Beside a bare generic, a parameterized type matches only types of its
+      # own base, e.g., +Array[generic<U>] | generic<U>+ leaves a +Hash+ to +U+.
+      #
+      # @param type [Type, Path, Token]
+      # @param typeset [Typeset]
+      # @return [Hash{String => Typeset, Type, Path, Token}]
+      def extract_from_matching type, typeset
+        others = typeset.members
+        others = others.select { |other| type.same_base?(other) } if members.any?(&:bare_generic?)
+        extracted = {}
+        others.each { |other| extracted.merge!(type.extract_generics(other)) { |_name, first, _later| first } }
+        extracted
+      end
 
       def reduce!
         types.uniq!(&:to_s)

@@ -18,8 +18,12 @@ module Solargraph
         Type.new(new_base, *new_params)
       end
 
+      # @param type [Typeset, Type, Path, Token, nil]
+      # @return [Hash{String => Typeset, Type, Path, Token}]
       def extract_generics type
-        return {} unless generic? && type.is_a?(Type)
+        return {} unless generic? && type
+        return { base.name => type } if bare_generic?
+        return {} unless type.is_a?(Type)
 
         extracted = base.extract_generics(type.base) || {}
         params.map.with_index { |par, idx| extracted.merge!(par.extract_generics(type.params[idx])) }
@@ -57,6 +61,21 @@ module Solargraph
 
       def generic?
         all.any?(&:generic?)
+      end
+
+      # True if this type is a generic with no parameters, e.g., +generic<U>+.
+      #
+      # @return [Boolean]
+      def bare_generic?
+        base.is_a?(Token) && base.generic? && params.empty?
+      end
+
+      # True if other has this type's base, e.g., +::Array+ for +Array[String]+.
+      #
+      # @param other [Type, Path, Token]
+      # @return [Boolean]
+      def same_base? other
+        base.same_base?(other)
       end
 
       def nullable?

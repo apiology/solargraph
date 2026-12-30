@@ -354,4 +354,109 @@ describe Solargraph::Typedef::Dictionary do
     call = Solargraph::Typedef::Linker::Call.new(dictionary, dictionary.chain.links.first, dictionary.closure)
     expect(call.resolve.first.typedef_typeset.to_s).to eq('String')
   end
+
+  it 'binds block generics from the matching arm of a union block type' do
+    source = Solargraph::Source.load_string(%(
+      # @return [Array<String>]
+      def strs; end
+      # @type [Array<Integer>]
+      nums = []
+      a = nums.flat_map { |x| strs }
+      a
+    ), 'test.rb')
+
+    api_map = Solargraph::ApiMap.new.map(source)
+    typeset = described_class.at(api_map, 'test.rb', [6, 6]).infer
+    expect(typeset.to_s).to eq('Array[String]')
+  end
+
+  it 'binds block generics from the bare arm of a union block type' do
+    source = Solargraph::Source.load_string(%(
+      # @return [String]
+      def str; end
+      # @return [Integer]
+      def int; end
+      # @type [Array<Integer>]
+      nums = []
+      a = nums.flat_map { |x| x > 1 ? str : int }
+      a
+    ), 'test.rb')
+
+    api_map = Solargraph::ApiMap.new.map(source)
+    typeset = described_class.at(api_map, 'test.rb', [8, 6]).infer
+    expect(typeset.to_s).to eq('Array[String | Integer]')
+  end
+
+  it 'binds a bare block generic to a block result of another base' do
+    source = Solargraph::Source.load_string(%(
+      # @return [Hash{Symbol => Integer}]
+      def h; end
+      # @type [Array<Integer>]
+      nums = []
+      a = nums.flat_map { |x| h }
+      a
+    ), 'test.rb')
+
+    api_map = Solargraph::ApiMap.new.map(source)
+    typeset = described_class.at(api_map, 'test.rb', [6, 6]).infer
+    expect(typeset.to_s).to eq('Array[Hash[Symbol, Integer]]')
+  end
+
+  it 'matches an unrooted block type against a rooted block result' do
+    source = Solargraph::Source.load_string(%(
+      class Foo
+        # @generic U
+        # @yieldreturn [Array<generic<U>>, generic<U>]
+        # @return [Array<generic<U>>]
+        def flat; end
+      end
+      # @return [Array<String>]
+      def strs; end
+      a = Foo.new.flat { strs }
+      a
+    ), 'test.rb')
+
+    api_map = Solargraph::ApiMap.new.map(source)
+    typeset = described_class.at(api_map, 'test.rb', [10, 6]).infer
+    expect(typeset.to_s).to eq('Array[String]')
+  end
+
+  it 'binds block generics from the parameters of a hash block type' do
+    source = Solargraph::Source.load_string(%(
+      class Foo
+        # @generic K
+        # @generic V
+        # @yieldreturn [Hash{generic<K> => generic<V>}]
+        # @return [Array<generic<V>>]
+        def vals; end
+      end
+      # @return [Hash{Symbol => Integer}]
+      def h; end
+      a = Foo.new.vals { h }
+      a
+    ), 'test.rb')
+
+    api_map = Solargraph::ApiMap.new.map(source)
+    typeset = described_class.at(api_map, 'test.rb', [11, 6]).infer
+    expect(typeset.to_s).to eq('Array[Integer]')
+  end
+
+  it 'binds block generics nested within the block type' do
+    source = Solargraph::Source.load_string(%(
+      class Foo
+        # @generic T
+        # @yieldreturn [Array<Array<generic<T>>>]
+        # @return [generic<T>]
+        def first2; end
+      end
+      # @return [Array<Array<String>>]
+      def aa; end
+      a = Foo.new.first2 { aa }
+      a
+    ), 'test.rb')
+
+    api_map = Solargraph::ApiMap.new.map(source)
+    typeset = described_class.at(api_map, 'test.rb', [10, 6]).infer
+    expect(typeset.to_s).to eq('String')
+  end
 end
