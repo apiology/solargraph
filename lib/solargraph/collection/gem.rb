@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require 'concurrent-ruby'
+
 module Solargraph
   module Collection
     # Cacheable gem pins.
@@ -39,6 +41,41 @@ module Solargraph
       def self.cached? metagem, plugins = []
         coll = new(metagem, plugins)
         coll.cacheable? && File.exist?(coll.cache_file)
+      end
+
+      # Build the pin caches for several gems at once, one gem per thread.
+      #
+      # Each gem is independent - it parses its own yardoc and RBS and
+      # writes its own cache file - so the batch scales with the machine
+      # rather than running end to end. Building a cold bundle serially is
+      # the dominant cost of a first run.
+      #
+      # @param gems [Enumerable<Metagem>]
+      # @param plugins [Array<String>] workspace plugin names
+      # @param rebuild [Boolean] discard existing caches and generate them again
+      # @return [void]
+      def self.load_all gems, plugins: [], rebuild: false
+        metagems = gems.to_a
+        return if metagems.empty?
+
+        pool = Concurrent::FixedThreadPool.new(Concurrent.processor_count)
+        begin
+          futures = metagems.map do |metagem|
+            Concurrent::Promises.future_on(pool, metagem) do |mg|
+              uncache mg, plugins if rebuild
+              load mg, plugins
+            end
+          end
+          # Waiting in order re-raises the first gem's failure in this
+          # thread, matching the serial loop this replaces.
+          futures.each(&:value!)
+          pool.shutdown
+          pool.wait_for_termination
+        ensure
+          # A raise or a caller's timeout skips the shutdown above; stop the
+          # workers rather than leave them mapping gems in the background.
+          pool.kill
+        end
       end
 
       private

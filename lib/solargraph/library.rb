@@ -33,6 +33,11 @@ module Solargraph
       # @type [Source, nil]
       @current = nil
       @sync_count = 0
+      @stopped = false
+      # @type [Thread, nil]
+      @cache_thread = nil
+      @mutex = Mutex.new
+      @api_map_mutex = Mutex.new
     end
 
     def inspect
@@ -46,6 +51,21 @@ module Solargraph
     # @return [Boolean]
     def synchronized?
       @sync_count < 2
+    end
+
+    # Stop caching gems in the background. A gem already being cached
+    # finishes, but nothing gets cataloged or cached after it.
+    #
+    # @return [void]
+    def stop
+      @stopped = true
+    end
+
+    # True if no background gem caching is still running.
+    #
+    # @return [Boolean]
+    def fully_stopped?
+      @stopped && !@cache_thread&.alive?
     end
 
     # Attach a source to the library.
@@ -426,7 +446,8 @@ module Solargraph
         end
       end
       repargs.each_pair do |reporter, args|
-        result.concat reporter.new(*args.uniq).diagnose(source, api_map)
+        # @sg-ignore Class<Diagnostics::Base> doesn't resolve #new
+        result.concat reporter.new(*args.uniq).diagnose(source, api_map, workspace: workspace)
       end
       result
     end
@@ -481,13 +502,15 @@ module Solargraph
     # @return [SourceMap, Boolean]
     def next_map
       return false if mapped?
-      src = workspace.sources.find { |s| !source_map_hash.key?(s.filename) }
-      return false if src.nil?
-      Logging.logger.debug "Mapping #{src.filename}"
-      # @sg-ignore OK if src.filename is nil
-      mutex.synchronize { source_map_hash[src.filename] = Solargraph::SourceMap.map(src) }
-      # @sg-ignore OK if src.filename is nil
-      source_map_hash[src.filename]
+      mutex.synchronize do
+        # maybe_map stores under this lock too, so a map of newer text for the
+        # same file is never overwritten with a map of the text picked here
+        src = workspace.sources.find { |s| !source_map_hash.key?(s.filename) }
+        return false if src.nil?
+        Logging.logger.debug "Mapping #{src.filename}"
+        # @sg-ignore OK if src.filename is nil
+        source_map_hash[src.filename] = Solargraph::SourceMap.map(src)
+      end
     end
 
     # @return [self]
@@ -536,13 +559,11 @@ module Solargraph
     end
 
     # @return [Thread::Mutex]
-    def mutex
-      @mutex ||= Mutex.new
-    end
+    attr_reader :mutex
 
     # @return [ApiMap]
     def api_map
-      @api_map ||= Solargraph::ApiMap.new
+      @api_map_mutex.synchronize { @api_map ||= Solargraph::ApiMap.new }
     end
 
     # Get the source for an open file or create a new source if the file
@@ -574,18 +595,19 @@ module Solargraph
       return unless source
       # @sg-ignore Wrong argument type for Solargraph::Workspace#has_file?: filename expected String, received String, nil
       return unless @current == source || workspace.has_file?(source.filename)
+      map = Solargraph::SourceMap.map(source)
       # @sg-ignore OK if source.filename is nil
-      source_map_hash[source.filename] = Solargraph::SourceMap.map(source)
+      mutex.synchronize { source_map_hash[source.filename] = map }
     end
 
-    # @return [Set<Gem::Specification>]
+    # @return [Set<Metagem>]
     def cache_errors
       @cache_errors ||= Set.new
     end
 
     # @return [void]
     def cache_next_gemspec
-      return if @cache_progress
+      return if @stopped || @cache_progress
 
       spec = (api_map.unloaded_gems - cache_errors).first
       return end_cache_progress unless spec
@@ -593,7 +615,7 @@ module Solargraph
       pending = api_map.unloaded_gems.length - cache_errors.length - 1
 
       logger.info "Caching #{spec.name} #{spec.version}"
-      Thread.new do
+      @cache_thread = Thread.new do
         report_cache_progress spec.name, pending
 
         cmd = [workspace.command_path, 'cache', spec.name]
@@ -611,6 +633,8 @@ module Solargraph
           logger.warn e
         end
         end_cache_progress
+        next if @stopped
+
         catalog
         sync_catalog
       rescue StandardError => e
