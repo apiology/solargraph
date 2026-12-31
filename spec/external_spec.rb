@@ -20,8 +20,11 @@ describe Solargraph::External do
 
   context 'with cached sources' do
     before(:all) do # rubocop:disable RSpec/BeforeAfterAll
+      # Cache the versions the fixture's Gemfile.lock resolves, which can
+      # differ from the versions in Solargraph's own bundle
+      repo = Solargraph::Repo.new(File.join('spec', 'fixtures', 'external_bundled_gem'))
       %w[backport reverse_markdown nokogiri].each do |name|
-        metagem = Solargraph::Metagem.from_specification(Gem::Specification.find_by_name(name))
+        metagem = repo.find_by_name(name)
         Solargraph::Collection::Gem.load(metagem) unless Solargraph::Collection::Gem.cached?(metagem)
       end
     end
