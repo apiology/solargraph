@@ -167,11 +167,13 @@ module Solargraph
         return nil unless class? && params.length == 1
 
         param = params.first
-        return Concrete.new(param) if param.is_a?(Path)
-        return nil unless param.is_a?(Type)
+        members = param.is_a?(Typeset) ? param.types : [param]
+        return nil unless members.length == 1
 
-        members = param.flat_types
-        members.first if members.length == 1
+        # Class built with a bare name holds the name, not a type of that name
+        member = members.first
+        member = Concrete.new(member) if member.is_a?(Path)
+        member if member.is_a?(Concrete)
       end
 
       # The tag of the class whose methods a value of this type answers,

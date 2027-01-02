@@ -38,6 +38,11 @@ describe Solargraph::Type do
       expect(pins.map(&:path)).to eq(['String.try_convert'])
     end
 
+    it 'looks up class methods on a Class type built with a bare name' do
+      pins = concrete('Class', '::String').reachable_method_stack(api_map, 'try_convert')
+      expect(pins.map(&:path)).to eq(['String.try_convert'])
+    end
+
     it 'answers empty when the type does not define the method' do
       expect(concrete('::String').reachable_method_stack(api_map, 'frobnicate')).to eq([])
     end
