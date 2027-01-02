@@ -307,7 +307,7 @@ module Solargraph
       store.fqns_pins(qualify(namespace, context))
     end
 
-    # Determine fully qualified tag for a given tag used inside the
+    # Determine fully qualified tags for a given tag used inside the
     # definition of another tag ("context"). This method will start
     # the search in the specified context until it finds a match for
     # the tag.
@@ -321,7 +321,8 @@ module Solargraph
     # @param gates [Array<String>] The fully qualified context in which
     #   the tag was referenced; start from here to resolve the name.
     #   Should not be prefixed with '::'.
-    # @return [String, nil] fully qualified tag
+    # @return [String, nil] the tag of each type in the union joined by
+    #   ", ", fully qualified without a leading ::; nil if any does not resolve
     def qualify tag, *gates
       store.constants.qualify(tag, *gates)
     end
@@ -355,22 +356,27 @@ module Solargraph
       store.get_includes(fqns)
     end
 
-    # Get an array of instance variable pins defined in specified namespace
-    # and scope.
+    # Get an array of instance variable pins visible from code whose self
+    # is an instance of +namespace+ (:instance) or the +namespace+ class
+    # object (:class): those whose binder admits that self.
     #
     # @param namespace [String] A fully qualified namespace
     # @param scope [Symbol] :instance or :class
     # @return [Array<Solargraph::Pin::InstanceVariable>]
     def get_instance_variable_pins namespace, scope = :instance
-      result = []
-      result.concat store.get_instance_variables(namespace, scope)
-      sc_fqns = namespace
-      while (sc = store.get_superclass(sc_fqns))
-        # @sg-ignore flow sensitive typing needs to handle "if foo = bar"
-        sc_fqns = store.constants.dereference(sc)
-        result.concat store.get_instance_variables(sc_fqns, scope)
+      # when no pin defines the namespace, as with an unqualified or
+      # undefined Foo in Foo.class_eval, binders that write it the same way match
+      class_type = store.fqns_pins(namespace).first&.full_context || ComplexType.parse("Class<#{namespace}>")
+      self_type = scope == :class ? class_type : class_type.reduce_class_type
+      # Most instance variables share their class's binder, so each binder
+      # is checked once
+      admitted = {}
+      store.all_instance_variables.select do |pin|
+        binder = pin.binder
+        admitted.fetch(binder.rooted_tags) do |key|
+          admitted[key] = self_type.conforms_to?(self, binder, :method_call)
+        end
       end
-      result
     end
 
     # Find a variable pin by name and where it is used.
@@ -704,39 +710,26 @@ module Solargraph
     # @param sub [String] The subclass
     # @return [Boolean]
     def super_and_sub? sup, sub
-      sup = ComplexType.try_parse(sup)
-      sub = ComplexType.try_parse(sub)
-      # @todo If two literals are different values of the same type, it would
-      #   make more sense for super_and_sub? to return true, but there are a
-      #   few callers that currently expect this to be false.
-      # @sg-ignore flow-sensitive typing should be able to handle redefinition
-      return false if sup.literal? && sub.literal? && sup.to_s != sub.to_s
-      # @sg-ignore flow sensitive typing should be able to handle redefinition
-      sup = sup.simplify_literals.to_s
-      # @sg-ignore flow sensitive typing should be able to handle redefinition
-      sub = sub.simplify_literals.to_s
-      return true if sup == sub
-      sc_fqns = sub
-      while (sc = store.get_superclass(sc_fqns))
-        # @sg-ignore flow sensitive typing needs to handle "if foo = bar"
-        sc_new = store.constants.dereference(sc)
-        # Cyclical inheritance is invalid
-        return false if sc_new == sc_fqns
-        sc_fqns = sc_new
-        return true if sc_fqns == sup
-      end
-      false
+      cached = cache.get_super_and_sub(sup, sub)
+      return cached unless cached.nil?
+
+      cache.set_super_and_sub(sup, sub, uncached_super_and_sub?(sup, sub))
     end
 
-    # Check if the host class includes the specified module, ignoring
-    # type parameters used.
+    # Check if an include call in the host class's own body names the
+    # module as written, ignoring type parameters: after +module Outer;
+    # class A; include M; end; end+, ('Outer::A', 'M') is true and
+    # ('Outer::A', 'Outer::M') is false.
     #
-    # @param host_ns [String] The class namesapce (no type parameters)
-    # @param module_ns [String] The module namespace (no type parameters)
+    # @param host_ns [String] The fully qualified class namespace (no type parameters)
+    # @param module_ns [String] The module name as the include call writes it (no type parameters)
     #
     # @return [Boolean]
     def type_include? host_ns, module_ns
-      store.get_includes(host_ns).map { |inc_tag| inc_tag.type.name }.include?(module_ns)
+      cached = cache.get_type_includes(host_ns, module_ns)
+      return cached unless cached.nil?
+
+      cache.set_type_includes(host_ns, module_ns, uncached_type_include?(host_ns, module_ns))
     end
 
     # @param pins [Enumerable<Pin::Base>]
@@ -821,6 +814,47 @@ module Solargraph
     end
 
     private
+
+    # Check if a class is a superclass of another class, uncached.
+    #
+    # @param sup [String] The superclass
+    # @param sub [String] The subclass
+    # @return [Boolean]
+    def uncached_super_and_sub? sup, sub
+      sup = ComplexType.try_parse(sup)
+      sub = ComplexType.try_parse(sub)
+      # @todo If two literals are different values of the same type, it would
+      #   make more sense for super_and_sub? to return true, but there are a
+      #   few callers that currently expect this to be false.
+      # @sg-ignore flow-sensitive typing should be able to handle redefinition
+      return false if sup.literal? && sub.literal? && sup.to_s != sub.to_s
+      # @sg-ignore flow sensitive typing should be able to handle redefinition
+      sup = sup.simplify_literals.to_s
+      # @sg-ignore flow sensitive typing should be able to handle redefinition
+      sub = sub.simplify_literals.to_s
+      return true if sup == sub
+      sc_fqns = sub
+      while (sc = store.get_superclass(sc_fqns))
+        # @sg-ignore flow sensitive typing needs to handle "if foo = bar"
+        sc_new = store.constants.dereference(sc)
+        # Cyclical inheritance is invalid
+        return false if sc_new == sc_fqns
+        sc_fqns = sc_new
+        return true if sc_fqns == sup
+      end
+      false
+    end
+
+    # Check if the host class includes the specified module, ignoring
+    # type parameters used, uncached.
+    #
+    # @param host_ns [String] The class namesapce (no type parameters)
+    # @param module_ns [String] The module namespace (no type parameters)
+    #
+    # @return [Boolean]
+    def uncached_type_include? host_ns, module_ns
+      store.get_includes(host_ns).map { |inc_tag| inc_tag.type.name }.include?(module_ns)
+    end
 
     # @param candidates [Array<Pin::BaseVariable>]
     # @param name [String]

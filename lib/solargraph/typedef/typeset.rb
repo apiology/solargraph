@@ -3,6 +3,7 @@
 module Solargraph
   module Typedef
     class Typeset < Type
+      # @return [Array<Type>]
       attr_reader :types
 
       # @param types [Array<Typeset, Concrete>]
@@ -65,6 +66,10 @@ module Solargraph
 
       def nullable?
         types.any?(&:nullable?)
+      end
+
+      def qualify api_map, *gates
+        to_complex_type.qualify(api_map, *gates).to_typedef_typeset
       end
 
       # True if this typeset contains both of the literal types, +true+ and

@@ -83,5 +83,16 @@ module Solargraph
     # @!method defined?
     #   @abstract
     #   @return [Boolean]
+
+    # @!method qualify(api_map, *gates)
+    #   @abstract
+    #   This type with its constant names "qualified", type parameters included.
+    #   A qualified name is written in full from the root namespace, after
+    #   following any constant alias. For example, +Foo+ looked up from the
+    #   gates ['Outer'] becomes +::Outer::Foo+ when Outer defines Foo.
+    #
+    #   @param api_map [ApiMap]
+    #   @param gates [Array<String>] the namespaces to look names up in, innermost first
+    #   @return [Type] undefined if the name of a type in the union does not resolve; a type parameter that does not resolve becomes undefined
   end
 end

@@ -71,6 +71,20 @@ describe Solargraph::TypeChecker do
       expect(checker.problems.first.message).to include('Unresolved return type Bar for Foo#baz')
     end
 
+    it 'reports an unresolved type after the first in a union return type' do
+      checker = type_checker(%(
+        module Outer
+          class Foo; end
+
+          class Host
+            # @return [Foo, Missing]
+            def first_ok; end
+          end
+        end
+      ))
+      expect(checker.problems.map(&:message)).to include('Unresolved return type Foo, Missing for Outer::Host#first_ok')
+    end
+
     it 'ignores method calls with inferred types' do
       checker = type_checker(%(
         String.new.upcase

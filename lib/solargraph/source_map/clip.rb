@@ -109,7 +109,7 @@ module Solargraph
 
         link = cursor.chain.links.first
         if link.is_a?(Source::Chain::InstanceVariable)
-          ivars = api_map.get_instance_variable_pins(closure.context.namespace, closure.context.scope)
+          ivars = closure.context.reachable_instance_variables(api_map)
           api_map.var_definitions_at(ivars, link.word, closure, link.location)
         elsif link.is_a?(Source::Chain::Call)
           api_map.var_definitions_at(locals, link.word, closure, link.location)
@@ -241,8 +241,7 @@ module Solargraph
             if cursor.word.start_with?('@@')
               return package_completions(api_map.get_class_variable_pins(context_pin.full_context.namespace))
             elsif cursor.word.start_with?('@')
-              return package_completions(api_map.get_instance_variable_pins(closure.full_context.namespace,
-                                                                            closure.context.scope))
+              return package_completions(closure.full_context.reachable_instance_variables(api_map))
             elsif cursor.word.start_with?('$')
               return package_completions(api_map.get_global_variable_pins)
             end

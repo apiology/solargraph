@@ -10,4 +10,11 @@ describe Solargraph::ComplexType::UniqueType do
       expect(types_encountered).to eq([type])
     end
   end
+
+  describe '#qualify' do
+    it 'leaves nil unqualified' do
+      api_map = Solargraph::ApiMap.new
+      expect(described_class.parse('nil').qualify(api_map).to_s).to eq('nil')
+    end
+  end
 end

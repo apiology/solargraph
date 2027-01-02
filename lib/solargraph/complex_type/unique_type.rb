@@ -282,6 +282,24 @@ module Solargraph
         end
       end
 
+      # Whether this type's name can be looked up as a constant.
+      #
+      # @return [Boolean]
+      def constant_name?
+        !(name == 'self' || non_literal_name != name || void? || name == GENERIC_TAG_NAME || duck_type? ||
+          interface? || name == 'Boolean')
+      end
+
+      # The instance variables visible from code whose self is this type.
+      #
+      # @param api_map [ApiMap]
+      # @param ivar_name [String, nil] only variables with this name, such as "@foo"; nil for all
+      # @return [Array<Pin::InstanceVariable>]
+      def reachable_instance_variables api_map, ivar_name = nil
+        ivars = api_map.get_instance_variable_pins(namespace, scope)
+        ivar_name ? ivars.select { |ivar| ivar.name == ivar_name } : ivars
+      end
+
       def hash
         [self.class, @name, @key_types, @sub_types, @rooted, @all_params, @parameters_type].hash
       end
@@ -572,7 +590,7 @@ module Solargraph
       def qualify api_map, *gates
         transform do |t|
           next t if t.name == GENERIC_TAG_NAME
-          next t if t.duck_type? || t.void? || t.undefined? || t.literal?
+          next t if t.duck_type? || t.nil_type? || t.void? || t.undefined? || t.literal?
           open = t.rooted? ? [''] : gates
           fqns = api_map.qualify(t.non_literal_name, *open)
           if fqns.nil?

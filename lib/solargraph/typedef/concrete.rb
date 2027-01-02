@@ -85,6 +85,10 @@ module Solargraph
         [self]
       end
 
+      def qualify api_map, *gates
+        to_complex_type.qualify(api_map, *gates).to_typedef_typeset
+      end
+
       def to_s
         "#{base}#{params_to_s}"
       end

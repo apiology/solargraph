@@ -271,6 +271,21 @@ module Solargraph
     end
     private :duck_type_provides?
 
+    # The instance variables visible from code whose self is any type in
+    # the union, each pin once even when several of those types see it.
+    # With strict unions, a variable named by +ivar_name+ must be visible
+    # from every type in the union.
+    #
+    # @param api_map [ApiMap]
+    # @param ivar_name [String, nil] only variables with this name, such as "@foo"; nil for all
+    # @return [Array<Pin::InstanceVariable>]
+    def reachable_instance_variables api_map, ivar_name = nil
+      ivars = @items.map { |item| item.reachable_instance_variables(api_map, ivar_name) }
+      return [] if ivar_name && !api_map.loose_unions && ivars.any?(&:empty?)
+
+      ivars.flatten.uniq
+    end
+
     # @return [String]
     def rooted_tags
       map(&:rooted_tag).join(', ')

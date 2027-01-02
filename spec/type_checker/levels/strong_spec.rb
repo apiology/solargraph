@@ -1127,6 +1127,30 @@ describe Solargraph::TypeChecker do
       expect(checker.problems.map(&:message)).to eq([])
     end
 
+    ['Foo, Bar', 'Bar, Foo'].each do |self_types|
+      it "reports a call on an ivar that only Bar assigns when self is #{self_types}" do
+        checker = type_checker(%(
+          class Foo; end
+          class Bar
+            # @return [void]
+            def init
+              @bar_only = :sym
+            end
+          end
+          class Runner
+            # @yieldreceiver [#{self_types}]
+            # @return [void]
+            def self.run; end
+          end
+          Runner.run do
+            @bar_only.to_proc
+          end
+        ))
+
+        expect(checker.problems.map(&:message)).to eq(['Unresolved call to @bar_only'])
+      end
+    end
+
     it 'resolves an ivar type across files when it is assigned only in an ancestor class method' do
       base = Solargraph::Source.load_string(%(
         class WidgetBase
