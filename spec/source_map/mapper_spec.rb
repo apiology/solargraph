@@ -1569,6 +1569,21 @@ describe Solargraph::SourceMap::Mapper do
     expect(paths).to include('Bar#barbaz')
   end
 
+  it 'encloses attributes and aliases in class_eval receivers' do
+    map = Solargraph::SourceMap.load_string(%(
+      class Report; end
+
+      module Patches
+        Report.class_eval do
+          def title; 'x'; end
+          alias_method :name, :title
+          attr_reader :size
+        end
+      end
+    ))
+    expect(map.pins.map(&:path)).to include('Report#title', 'Report#name', 'Report#size')
+  end
+
   it 'encloses singleton methods in class_eval receivers' do
     map = Solargraph::SourceMap.load_string(%(
       class Foo
