@@ -282,6 +282,25 @@ module Solargraph
         end
       end
 
+      # @param api_map [ApiMap]
+      # @param position [Integer]
+      # @return [ComplexType, ComplexType::UniqueType]
+      def destructured_type api_map, position
+        # what a value of unknown type destructures to is unknown too
+        return ComplexType::UNDEFINED if undefined? || name == GENERIC_TAG_NAME
+        return all_params.fetch(position, ComplexType::NIL) if tuple?
+
+        ns_tag = namespace == '' ? '' : namespace_type.tag
+        method_pin = api_map.get_method_stack(ns_tag, 'to_ary', scope: scope).first
+        # @sg-ignore https://github.com/apiology/solargraph/pull/591
+        splatted = method_pin ? ComplexType.union(method_pin.return_type.self_to_type(self)) : ComplexType::UNDEFINED
+        return position.zero? ? self : ComplexType::NIL if splatted.undefined?
+        # Array#to_ary returns self, so its elements are what a and b get
+        return subtypes.empty? ? ComplexType::UNDEFINED : ComplexType.union(*subtypes) if splatted == self
+
+        splatted.destructured_type(api_map, position)
+      end
+
       def hash
         [self.class, @name, @key_types, @sub_types, @rooted, @all_params, @parameters_type].hash
       end
@@ -572,7 +591,7 @@ module Solargraph
       def qualify api_map, *gates
         transform do |t|
           next t if t.name == GENERIC_TAG_NAME
-          next t if t.duck_type? || t.void? || t.undefined? || t.literal?
+          next t if t.duck_type? || t.nil_type? || t.void? || t.undefined? || t.literal?
           open = t.rooted? ? [''] : gates
           fqns = api_map.qualify(t.non_literal_name, *open)
           if fqns.nil?
