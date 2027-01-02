@@ -29,6 +29,22 @@ describe Solargraph::Typedef::Typeset do
     end
   end
 
+  describe '#extract_generics' do
+    it 'binds generics in types built from paths and tokens' do
+      declared = described_class.new([
+                                       Solargraph::Typedef.tokenize('Symbol'),
+                                       Solargraph::Typedef::Type.new('Array', 'generic<U>'),
+                                       Solargraph::Typedef.tokenize('generic<U>'),
+                                       Solargraph::Typedef.tokenize('nil')
+                                     ])
+      inferred = described_class.new([
+                                       Solargraph::Typedef::Type.new('Array', 'String'),
+                                       Solargraph::Typedef::Type.new('nil')
+                                     ])
+      expect(declared.extract_generics(inferred).transform_values(&:to_s)).to eq('generic<U>' => 'String')
+    end
+  end
+
   describe '#expand' do
     it 'expands all types' do
       type1 = Solargraph::ComplexType.parse('Array<generic<T>>').to_typedef_typeset

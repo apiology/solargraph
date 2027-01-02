@@ -47,9 +47,25 @@ module Solargraph
         name.start_with?('generic<')
       end
 
+      # @param token [Typeset, Type, Path, Token, nil]
+      # @return [Hash{String => Typeset, Type, Path, Token, nil}]
       def extract_generics token
-        return unless generic?
+        return {} unless generic?
         { name => token }
+      end
+
+      # @return [Boolean]
+      def bare_generic?
+        generic?
+      end
+
+      # True if other is this token or a type based on it.
+      #
+      # @param other [Type, Path, Token]
+      # @return [Boolean]
+      def same_base? other
+        other = other.base if other.is_a?(Type)
+        other.is_a?(Token) && other.name == name
       end
 
       def to_s

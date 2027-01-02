@@ -3,6 +3,7 @@
 module Solargraph
   module Typedef
     class Path
+      # @return [String]
       attr_reader :name
 
       def initialize name, rooted: false
@@ -52,8 +53,24 @@ module Solargraph
         false
       end
 
+      # @return [Hash{String => Typeset, Type, Path, Token}]
       def extract_generics _
         {}
+      end
+
+      # @return [Boolean]
+      def bare_generic?
+        false
+      end
+
+      # True if other is this path or a type based on it. Rootedness is not
+      # compared, so +Array+ matches +::Array+.
+      #
+      # @param other [Type, Path, Token]
+      # @return [Boolean]
+      def same_base? other
+        other = other.base if other.is_a?(Type)
+        other.is_a?(Path) && other.name == name
       end
 
       def from base

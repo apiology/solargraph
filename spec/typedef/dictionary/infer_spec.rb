@@ -662,6 +662,18 @@ describe Solargraph::Typedef::Dictionary do
       expect(typeset.to_s).to eq('Array[String | Integer]')
     end
 
+    it 'infers type parameters from Array#flat_map' do
+      # The block type is Array[U] | U, so U binds to the element type of
+      # the Array the block returns.
+      code = %(
+        # @return [Array<Integer>]
+        def nums; end
+        ['foo'].flat_map { nums }
+      )
+      typeset = dictionary_for(code, [3, 17]).infer
+      expect(typeset.to_s).to eq('Array[Integer]')
+    end
+
     it "infers variables with method blocks from the pin's assignment" do
       code = %(
         def foo
@@ -796,7 +808,6 @@ describe Solargraph::Typedef::Dictionary do
     end
 
     it 'picks correct overload in Hash#each_with_object and resolves return type' do
-      pending 'WIP'
       code = %(
         # @param klass [Class]
         # @param pin_class_hash [Hash{String => Class}]
