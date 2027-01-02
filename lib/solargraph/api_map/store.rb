@@ -91,7 +91,7 @@ module Solargraph
       # @return [String, nil]
       def qualify_superclass fq_sub_tag
         cached_qualify_superclass[fq_sub_tag] || qualify_and_cache_superclass(fq_sub_tag)
-        type = ComplexType.try_parse(fq_sub_tag)
+        type = ComplexType::UniqueType.try_parse_single(fq_sub_tag)
         return type.simplify_literals.to_s if type.literal?
         ref = get_superclass(fq_sub_tag)
         return unless ref
@@ -377,7 +377,7 @@ module Solargraph
         return OBJECT_SUPERCLASS_PIN if fqns == 'Boolean'
         return OBJECT_SUPERCLASS_PIN if !%w[BasicObject Object].include?(fqns) && namespace_exists?(fqns)
 
-        sub = ComplexType.try_parse(fqns)
+        sub = ComplexType::UniqueType.try_parse_single(fqns)
         return get_superclass(sub.simplify_literals.name) if sub.literal?
 
         get_superclass(sub.namespace) if sub.namespace != fqns
@@ -397,7 +397,7 @@ module Solargraph
       # @param fq_sub_tag [String]
       # @return [String, nil]
       def uncached_qualify_superclass fq_sub_tag
-        type = ComplexType.try_parse(fq_sub_tag)
+        type = ComplexType::UniqueType.try_parse_single(fq_sub_tag)
         return type.simplify_literals.to_s if type.literal?
         ref = get_superclass(fq_sub_tag)
         return unless ref

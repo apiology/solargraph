@@ -1,6 +1,13 @@
 # frozen_string_literal: true
 
 describe Solargraph::Pin::Method do
+  it 'reduces an instance method context whichever context reader is called first' do
+    closure = Solargraph::Pin::Namespace.new(name: 'Foo')
+    pin = described_class.new(name: 'bar', closure: closure, scope: :instance)
+    expect(pin.full_context.tags).to eq('Foo')
+    expect(pin.context.tags).to eq('Foo')
+  end
+
   it 'tracks code parameters' do
     source = Solargraph::Source.new(%(
       def foo bar, baz = MyClass.new

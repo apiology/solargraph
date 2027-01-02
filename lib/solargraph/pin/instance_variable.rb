@@ -10,11 +10,9 @@ module Solargraph
         closure.binder
       end
 
-      # @sg-ignore Need to add nil check here
       # @return [::Symbol]
       def scope
-        # @sg-ignore Need to add nil check here
-        closure.binder.scope
+        self_scope
       end
 
       # @return [ComplexType]

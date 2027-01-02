@@ -458,7 +458,7 @@ module Solargraph
       # into the its class and return a new method pin.
       #
       # @param definitions [Pin::Namespace] The module/class which uses generic types
-      # @param context_type [ComplexType] The receiver type
+      # @param context_type [ComplexType, ComplexType::UniqueType] The receiver type
       # @return [self]
       def resolve_generics definitions, context_type
         definitions = declaring_definitions(definitions)

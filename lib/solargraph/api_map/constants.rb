@@ -74,10 +74,12 @@ module Solargraph
         qualify_type(type, *gates)&.tag
       end
 
-      # @param type [ComplexType, nil] The type to match
+      # @param type [ComplexType, ComplexType::UniqueType, nil] The type to qualify
       # @param gates [Array<String>]
       #
-      # @return [ComplexType, nil] A new rooted ComplexType
+      # @return [ComplexType, ComplexType::UniqueType, nil] the same kind of type,
+      #   renamed to its fully qualified name and rooted, or as given when it
+      #   names no constant; nil when type is nil or its name does not resolve
       def qualify_type type, *gates
         return nil if type.nil?
         return type if type.selfy? || type.literal? || type.tag == 'nil' || type.interface? ||

@@ -252,7 +252,8 @@ describe Solargraph::Source::Chain do
     api_map = Solargraph::ApiMap.new
     api_map.map source
     chain = Solargraph::Source::SourceChainer.chain(source, Solargraph::Position.new(6, 16))
-    pins = chain.define(api_map, Solargraph::Pin::ProxyType.anonymous(Solargraph::ComplexType.parse('Class<Foo::Other>')), [])
+    other = api_map.get_path_pins('Foo::Other').first
+    pins = chain.define(api_map, Solargraph::Pin::ProxyType.anonymous(other.return_type, closure: other), [])
     expect(pins.first.path).to eq('Foo::Bar::Baz')
   end
 
@@ -337,6 +338,24 @@ describe Solargraph::Source::Chain do
     chain = Solargraph::Parser.chain(source.node)
     type = chain.infer(api_map, Solargraph::Pin::ROOT_PIN, [])
     expect(type.simple_tags).to eq('Array, String')
+  end
+
+  it 'keeps a generic union from an or-node in a generic class' do
+    source = Solargraph::Source.load_string(%(
+      # @generic T
+      class Box
+        # @param a [generic<T>, nil]
+        # @param b [generic<T>, nil]
+        def m a, b
+          x = a || b
+          x
+        end
+      end
+    ), 'test.rb')
+    api_map = Solargraph::ApiMap.new
+    api_map.map source
+    clip = api_map.clip_at('test.rb', Solargraph::Position.new(7, 10))
+    expect(clip.infer.to_s).to eq('generic<T>, nil')
   end
 
   it 'infers Procs from block-pass nodes' do
