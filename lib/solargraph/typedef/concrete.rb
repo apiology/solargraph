@@ -6,13 +6,14 @@ module Solargraph
       attr_reader :base, :params
 
       # @param base [Path, Token]
-      # @param params [Array<Path, Token, Typeset>]
+      # @param params [Array<Typeset>]
       # @param angled [Boolean] ComplexType spelled this Hash Hash<K, V>
       #   rather than Hash{K => V}; both mean the same
       def initialize base, *params, angled: false
         super()
         @base = Typedef.tokenize(base)
         @params = params.map { |par| Typedef.tokenize(par) }
+                        .map { |type| Typeset.normalize(type) }
         @angled = angled
       end
 
