@@ -560,6 +560,27 @@ module Solargraph
       result.to_a
     end
 
+    # The type of a value in +scope+ of the namespace +rooted_tag+ names,
+    # when that namespace is a constant with a known type: given
+    # `Foo = rand > 0.5 ? A : B` typed [Class<A>, Class<B>], A, B for an
+    # instance of Foo and Class<A>, Class<B> for Foo itself. Nil for any
+    # other namespace.
+    #
+    # @param rooted_tag [String]
+    # @param scope [Symbol] :instance or :class
+    # @return [ComplexType, ComplexType::UniqueType, nil]
+    def constant_type rooted_tag, scope: :instance
+      constant = store.get_path_pins(ComplexType.parse(rooted_tag).namespace).first
+      return nil unless constant.is_a?(Pin::Constant)
+
+      type = constant.typify(self)
+      type = constant.probe(self) unless type.defined?
+      return nil unless type.defined?
+
+      # an instance of the constant is an instance of what it names
+      scope == :instance ? type.reduce_class_type : type
+    end
+
     # Get a stack of method pins for a method name in a potentially
     # parameterized namespace. The order of the pins corresponds to
     # the ancestry chain, with highest precedence first.
@@ -581,14 +602,9 @@ module Solargraph
       fqns = rooted_type.namespace
       namespace_pin = store.get_path_pins(fqns).first
       methods = if namespace_pin.is_a?(Pin::Constant)
-                  type = namespace_pin.typify(self)
-                  type = namespace_pin.probe(self) unless type.defined?
-                  if type.defined?
-                    namespace_pin = store.get_path_pins(type.namespace).first
-                    get_methods(type.namespace, scope: scope, visibility: visibility).select { |p| p.name == name }
-                  else
-                    []
-                  end
+                  type = constant_type(rooted_tag, scope: scope)
+                  stack = type.nil? ? [] : type.items.fetch(0).reachable_method_stack(self, name)
+                  stack.select { |p| visibility.include?(p.visibility) }
                 else
                   get_methods(rooted_tag, scope: scope, visibility: visibility).select { |p| p.name == name }
                 end

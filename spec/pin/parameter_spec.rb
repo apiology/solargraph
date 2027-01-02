@@ -252,6 +252,13 @@ describe Solargraph::Pin::Parameter do
     expect(pin.index).to eq(0)
   end
 
+  it 'raises when its closure is not a method or block' do
+    location = Solargraph::Location.new('test.rb', Solargraph::Range.from_to(0, 0, 0, 3))
+    pin = described_class.new(name: 'bar', closure: Solargraph::Pin::Namespace.new(name: 'Foo'), location: location,
+                              source: :spec)
+    expect { pin.closure }.to raise_error(TypeError, 'Expected Solargraph::Pin::Callable, got Solargraph::Pin::Namespace')
+  end
+
   it 'detects unnamed @param tag types' do
     smap = Solargraph::SourceMap.load_string(%(
       # @param [String]
@@ -519,5 +526,33 @@ describe Solargraph::Pin::Parameter do
       clip = api_map.clip_at('test.rb', [14, 16])
       expect(clip.infer.rooted_tags).to eq('::A::B::Method')
     end
+  end
+
+  it 'takes its type from the nearest definition that documents it' do
+    source = Solargraph::Source.load_string(%(
+      class Sup
+        # @param value [Integer]
+        def foo value; end
+      end
+
+      class Sub < Sup
+        # @param value [String]
+        def foo value
+          value
+        end
+      end
+
+      class Bare < Sup
+        def foo value
+          value
+        end
+      end
+    ), 'test.rb')
+    api_map = Solargraph::ApiMap.new.map(source)
+
+    types = %w[Sub Bare].map do |klass|
+      api_map.get_method_stack(klass, 'foo').first.parameters.first.typify(api_map).to_s
+    end
+    expect(types).to eq(%w[String Integer])
   end
 end

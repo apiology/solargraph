@@ -1,0 +1,37 @@
+# frozen_string_literal: true
+
+# #reachable_method_stack answers with every pin implementing a method,
+# in method lookup order, or none when a named type does not provide it.
+describe Solargraph::ComplexType do
+  let(:api_map) { Solargraph::ApiMap.new }
+
+  describe 'UniqueType#reachable_method_stack' do
+    it 'answers with the method stack' do
+      type = described_class.parse('::String').items.first
+      expect(type.reachable_method_stack(api_map, 'upcase').map(&:path)).to eq(['String#upcase'])
+    end
+
+    it 'answers with every definition in method lookup order' do
+      api_map.map Solargraph::Source.load_string(%(
+        class Sup
+          def foo; end
+        end
+        class Sub < Sup
+          def foo; end
+        end
+      ), 'test.rb')
+      type = described_class.parse('::Sub').items.first
+      expect(type.reachable_method_stack(api_map, 'foo').map(&:path)).to eq(['Sub#foo', 'Sup#foo'])
+    end
+
+    it 'answers empty when the type does not define the method' do
+      type = described_class.parse('::String').items.first
+      expect(type.reachable_method_stack(api_map, 'frobnicate')).to eq([])
+    end
+
+    it 'answers with a duck method for the method a duck type names' do
+      type = described_class.parse('#frobnicate').items.first
+      expect(type.reachable_method_stack(api_map, 'frobnicate').map(&:name)).to eq(['frobnicate'])
+    end
+  end
+end

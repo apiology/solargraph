@@ -102,5 +102,40 @@ module Solargraph
     #   True for every type but +undefined+, including ones that aren't
     #   rooted or expanded, such as +Foo+ and +self+.
     #   @return [Boolean]
+
+    # @!method call_return_type(method_name, api_map, &return_type_on)
+    #   @abstract
+    #   The return type of calling +method_name+ on an object (the
+    #   receiver) of the type you call this method on.
+    #
+    #   That receiver type may be built from several candidate receiver
+    #   types, e.g. each type in a union, or each class a constant names
+    #   (A and B for Foo, given `Foo = rand > 0.5 ? A : B`). This method
+    #   yields each candidate that defines +method_name+ to the block,
+    #   which knows the call's arguments and resolves the candidate's
+    #   return type.
+    #
+    #   @param method_name [String]
+    #   @param api_map [ApiMap]
+    #   @yieldparam candidate_receiver [Type] one candidate receiver
+    #     type; the type of +self+ inside +method_pin+
+    #   @yieldparam method_pin [Pin::Method] the definition of
+    #     +method_name+ the call runs on that candidate. It covers every
+    #     overload; pick the signature the arguments match.
+    #   @yieldreturn [Type] what +method_name+ returns on that candidate
+    #   @return [Type] what +method_name+ returns on the receiver. The
+    #     undefined type, without yielding, if no candidate defines
+    #     +method_name+, or, for a union with ApiMap#loose_unions off,
+    #     if any of its types lacks it.
+
+    # @!method order_nil_last
+    #   @abstract
+    #   The type with nil moved to the end of a union's types, the others
+    #   kept in order; a single type comes back unchanged.
+    #
+    #   A union means the same in any order, so this method changes only
+    #   how it renders and which of @items ComplexType delegates to.
+    #
+    #   @return [Type]
   end
 end

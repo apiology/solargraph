@@ -173,6 +173,12 @@ module Solargraph
         self
       end
 
+      # @see Type#order_nil_last
+      # @return [self]
+      def order_nil_last
+        self
+      end
+
       # @return [String]
       def determine_non_literal_name
         # https://github.com/ruby/rbs/blob/master/docs/syntax.md
@@ -280,6 +286,39 @@ module Solargraph
                                         rules, variance: variance)
           conformance.conforms_to_unique_type?
         end
+      end
+
+      # The definitions of +method_name+, of any visibility, on the class a
+      # value of this type is an instance of, in the order Ruby looks them
+      # up: a call runs the first, and callers take a @param or @return tag
+      # or an RBS `| ...` overload it lacks from the later ones.
+      #
+      # @param api_map [ApiMap]
+      # @param method_name [String]
+      # @return [::Array<Pin::Method>] empty when the class has none
+      def reachable_method_stack api_map, method_name
+        # explicit: false skips arity checking; the duck type
+        # only tells us the method exists, not its signature
+        if duck_type? && name[1..] == method_name
+          return [Pin::DuckMethod.new(name: method_name, source: :chain, explicit: false)]
+        end
+
+        api_map.get_method_stack(namespace_tag, method_name, scope: scope)
+      end
+
+      # Yields this type and its definition of +method_name+, and returns what
+      # the block gives; undefined, without yielding, when this type does
+      # not resolve +method_name+. A type naming a constant of several
+      # classes yields each of them instead (see Type#call_return_type).
+      #
+      # @param method_name [String]
+      # @param api_map [ApiMap]
+      # @yieldparam candidate_receiver [ComplexType::UniqueType]
+      # @yieldparam method_pin [Pin::Method]
+      # @yieldreturn [ComplexType]
+      # @return [ComplexType, ComplexType::UniqueType]
+      def call_return_type method_name, api_map, &return_type_on
+        ComplexType.union(ComplexType.new([self]).call_return_type(method_name, api_map, &return_type_on))
       end
 
       def hash
@@ -572,7 +611,7 @@ module Solargraph
       def qualify api_map, *gates
         transform do |t|
           next t if t.name == GENERIC_TAG_NAME
-          next t if t.duck_type? || t.void? || t.undefined? || t.literal?
+          next t if t.duck_type? || t.nil_type? || t.void? || t.undefined? || t.literal?
           open = t.rooted? ? [''] : gates
           fqns = api_map.qualify(t.non_literal_name, *open)
           if fqns.nil?
@@ -631,16 +670,15 @@ module Solargraph
         # @todo Quick and dirty hack
         return Typedef::Concrete.new(Typedef.tokenize(to_s)) if to_s.start_with?('generic<')
 
+        return tuple_to_typedef_typeset if fixed_parameters? && !value_types.empty?
+        return hash_to_typedef_typeset if hash_parameters? || (name == 'Hash' && !all_params.empty?)
+
         base = name
         base = "::#{base}" if rooted? && base =~ /^[A-Z]/
         if all_params.empty?
           Typedef::Concrete.new(base)
         else
-          params = if name == 'Hash'
-                     all_params.map(&:to_typedef_typeset)
-                   else
-                     [Typedef::Typeset.new([all_params.map(&:to_typedef_typeset)])]
-                   end
+          params = list_params_to_typedef
           Typedef::Typeset.new([Typedef::Concrete.new(base, *params)])
         end
       end
@@ -669,6 +707,47 @@ module Solargraph
 
       def equality_fields
         [@name, @all_params, @subtypes, @key_types]
+      end
+
+      private
+
+      # A tuple holds one type per position.
+      #
+      # @return [Typedef::Typeset]
+      def tuple_to_typedef_typeset
+        tuple = Typedef::Concrete.new(Typedef::Token.new('Tuple'), *value_types.map(&:to_typedef_typeset))
+        Typedef::Typeset.new([tuple])
+      end
+
+      # One Typeset per type parameter, except that Array<A, B> and the other
+      # #implicit_union? types mean one parameter of A or B; Class<A> and
+      # Module<A> keep one parameter for Typedef::Concrete#class_object_of.
+      #
+      # @return [Array<Typedef::Typeset>]
+      def list_params_to_typedef
+        return all_params.map(&:to_typedef_typeset) unless implicit_union? || %w[Class Module].include?(name)
+
+        [Typedef::Typeset.new([all_params.map(&:to_typedef_typeset)])]
+      end
+
+      # Hash{K => V} and Hash<K, V> both become Hash[K, V].
+      #
+      # @return [Typedef::Typeset]
+      def hash_to_typedef_typeset
+        params = if hash_parameters?
+                   keys = Typedef::Typeset.new(key_types.map(&:to_typedef_typeset))
+                   values = Typedef::Typeset.new(value_types.map(&:to_typedef_typeset))
+                   [keys, values]
+                 else
+                   all_params.map(&:to_typedef_typeset)
+                 end
+        hash = Typedef::Concrete.new(Typedef::Path.new(name, rooted: rooted?), *params, angled: list_parameters?)
+        Typedef::Typeset.new([hash])
+      end
+
+      # @return [String]
+      def namespace_tag
+        namespace == '' ? '' : namespace_type.tag
       end
     end
   end

@@ -6,6 +6,27 @@ describe Solargraph::TypeChecker do
       Solargraph::TypeChecker.load_string(code, 'test.rb', :strong)
     end
 
+    it 'infers String, Integer for x.foo on x typed Foo, a constant naming A or B' do
+      checker = type_checker(%(
+        class A
+          # @return [String]
+          def foo; 'a'; end
+        end
+        class B
+          # @return [Integer]
+          def foo; 1; end
+        end
+        # @type [Class<A>, Class<B>]
+        Foo = rand > 0.5 ? A : B
+        # @param x [Foo]
+        # @return [Integer]
+        def f(x)
+          x.foo
+        end
+      ))
+      expect(checker.problems.map(&:message)).to eq(['Declared return type ::Integer does not match inferred type ::String, ::Integer for #f'])
+    end
+
     it 'requires strict return tags for attributes when nil is involved' do
       checker = type_checker(%(
         class Foo
@@ -1628,6 +1649,28 @@ describe Solargraph::TypeChecker do
         end
       ))
       expect(checker.problems.map(&:message)).to be_empty
+    end
+
+    it 'reports a new call that a later class in a union cannot take' do
+      checker = type_checker(%(
+        class Foo
+          # @param a [Integer]
+          def initialize a
+            @a = a
+          end
+        end
+
+        class Bar
+          def initialize; end
+        end
+
+        # @param klass [Class, Class<Foo>, Class<Bar>]
+        # @return [Object]
+        def build klass
+          klass.new(1)
+        end
+      ))
+      expect(checker.problems.map(&:message)).to include('Too many arguments to Bar#initialize')
     end
   end
 end

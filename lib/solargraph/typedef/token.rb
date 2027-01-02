@@ -47,8 +47,18 @@ module Solargraph
         name.start_with?('generic<')
       end
 
+      # @todo Token has no way to tell whether a generic placeholder like
+      #   generic<T> has actually been rooted to a real namespace. Treating
+      #   every Token as rooted keeps Concrete#rooted? from raising on params
+      #   that are Tokens (e.g. a bare generic placeholder), matching how
+      #   the older ComplexType::UniqueType system treats its own generic
+      #   tag as always rooted.
+      def rooted?
+        true
+      end
+
       def extract_generics token
-        return unless generic?
+        return {} unless generic?
         { name => token }
       end
 
@@ -57,7 +67,8 @@ module Solargraph
       end
 
       def to_s_for_complex_type
-        to_s
+        # ComplexType spells a tuple as an Array with fixed parameters
+        name == 'Tuple' ? '::Array' : to_s
       end
     end
   end

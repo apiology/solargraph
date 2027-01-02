@@ -146,7 +146,6 @@ module Solargraph
       result = []
       declared = pin.typify(api_map).self_to_type(pin.full_context).qualify(api_map, *pin.gates)
       if declared.undefined?
-        # @sg-ignore Need to add nil check here
         if pin.return_type.undefined? && rules.require_type_tags?
           if pin.attribute?
             inferred = pin.probe(api_map).self_to_type(pin.full_context)
@@ -157,7 +156,6 @@ module Solargraph
           else
             result.push Problem.new(pin.location, "Missing @return tag for #{pin.path}", pin: pin)
           end
-          # @sg-ignore Need to add nil check here
         elsif pin.return_type.defined? && !resolved_constant?(pin)
           result.push Problem.new(pin.location, "Unresolved return type #{pin.return_type} for #{pin.path}", pin: pin)
         elsif rules.must_tag_or_infer? && pin.probe(api_map).undefined?
@@ -403,15 +401,8 @@ module Solargraph
         ap = if base.links.last.is_a?(Solargraph::Source::Chain::ZSuper)
                arity_problems_for(pin, fake_args_for(closure_pin), location)
              elsif pin.path == 'Class#new'
-               fqns = if base.links.one?
-                        closure_pin.namespace
-                      else
-                        base.base.infer(api_map, closure_pin, locals).namespace
-                      end
-               init = api_map.get_method_stack(fqns, 'initialize').first
-
-               # @type [::Array<Solargraph::TypeChecker::Problem>]
-               init ? arity_problems_for(init, arguments, location) : []
+               instance_type = base.base.infer(api_map, closure_pin, locals).reduce_class_type
+               initialize_arity_problems(instance_type, arguments, location)
              else
                arity_problems_for(pin, arguments, location)
              end
@@ -734,6 +725,26 @@ module Solargraph
         r
       end
       results.first
+    end
+
+    # Arity problems for calling new with +arguments+ on a class whose
+    # instances are +instance_type+, checked against #initialize on each
+    # type in it; with loose unions, none when any type accepts them.
+    #
+    # @param instance_type [ComplexType, ComplexType::UniqueType]
+    # @param arguments [Array<Source::Chain>]
+    # @param location [Location]
+    # @return [Array<Problem>]
+    def initialize_arity_problems instance_type, arguments, location
+      per_type = []
+      instance_type.call_return_type('initialize', api_map) do |_receiver, init|
+        per_type.push arity_problems_for(init, arguments, location)
+        # only each type's arity is needed, not what the call returns
+        init.return_type
+      end
+      return [] if api_map.loose_unions && per_type.any?(&:empty?)
+
+      per_type.flatten.uniq(&:message)
     end
 
     # @param pin [Pin::Method]

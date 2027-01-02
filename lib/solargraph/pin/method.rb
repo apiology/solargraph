@@ -150,6 +150,7 @@ module Solargraph
         attribute? ? Solargraph::LanguageServer::SymbolKinds::PROPERTY : LanguageServer::SymbolKinds::METHOD
       end
 
+      # @return [ComplexType]
       def return_type
         @return_type ||= return_type_from_inline_rbs || ComplexType.new(signatures.map(&:return_type).flat_map(&:items))
       end
@@ -222,7 +223,6 @@ module Solargraph
                   else
                     "(#{signatures.first.parameters.map(&:full).join(', ')}) " unless signatures.first.parameters.empty?
                   end.to_s
-        # @sg-ignore Need to add nil check here
         unless return_type.undefined?
           detail += "=#{if probed?
                           '~'
@@ -278,7 +278,6 @@ module Solargraph
 
       def typify api_map
         logger.debug do
-          # @sg-ignore Need to add nil check here
           "Method#typify(self=#{self}, binder=#{binder}, closure=#{closure}, context=#{context.rooted_tags}, return_type=#{return_type.rooted_tags}) - starting"
         end
         decl = if macro_names?
@@ -406,6 +405,32 @@ module Solargraph
         m
       end
 
+      # The first definition in +stack+, with the method types of every RBS
+      # definition of that method as its signatures when one of them
+      # overloads the existing method with `| ...`; nil for an empty stack.
+      #
+      # @param stack [::Array<Base>]
+      # @return [Base, nil]
+      def self.with_rbs_overloads stack
+        pin = stack.first
+        return pin unless pin.is_a?(Method) && pin.source == :rbs
+
+        # @type [::Array<Method>]
+        same_method = stack.select do |other|
+          other.is_a?(Method) && other.source == :rbs && other.path == pin.path
+        end
+        overloading, declared = same_method.partition(&:overloading?)
+        return pin if overloading.empty?
+
+        # The stack does not follow RBS load order, so the reopened
+        # declaration need not come after the ones reopening it
+        signatures = overloading.flat_map(&:signatures)
+        reopened = declared.first
+        signatures.concat reopened.signatures if reopened
+        # a gem's sig and its stdlib copy declare the same overloads
+        pin.with_signatures(signatures.uniq(&:to_rbs))
+      end
+
       # @parm other [self]
       def nearly? other
         super &&
@@ -496,7 +521,6 @@ module Solargraph
         # as of 2025-03-12, the RBS generator used for
         # e.g. activesupport did not understand 'private' markings
         # inside 'class << self' blocks, but YARD did OK at it
-        # @sg-ignore Need to add nil check here
         (source == :rbs && scope == :class && type_location&.filename&.include?('generated') && return_type.undefined?) ||
           # YARD's RBS generator seems to miss a lot of should-be protected instance methods
           (source == :rbs && scope == :instance && namespace.start_with?('YARD::')) ||
@@ -652,7 +676,6 @@ module Solargraph
         stack = rest_of_stack api_map
         return nil if stack.empty?
         stack.each do |pin|
-          # @sg-ignore Need to add nil check here
           return pin.return_type unless pin.return_type.undefined?
         end
         nil

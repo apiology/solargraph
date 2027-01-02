@@ -47,20 +47,68 @@ module Solargraph
         @resolved_method&.send(:type_location)
       end
 
-      %i[comments parameters return_type signatures].each do |method|
+      # A union receiver shows the definition on its first type.
+      %i[comments parameters].each do |method|
         define_method(method) do
           # @sg-ignore Need to set context correctly in define_method blocks
           @resolved_method ? @resolved_method.send(method) : super()
         end
       end
 
-      %i[typify realize infer probe].each do |method|
-        # @param api_map [ApiMap]
-        define_method(method) do |api_map|
-          resolve_method(api_map)
-          # @sg-ignore Need to set context correctly in define_method blocks
-          @resolved_method ? @resolved_method.send(method, api_map) : super(api_map)
-        end
+      # A union receiver returns what the definition on any of its types
+      # returns.
+      #
+      # @return [ComplexType]
+      # @sg-ignore https://github.com/castwide/solargraph/pull/1364
+      def return_type
+        union = @union_return_type
+        return union if union
+
+        resolved = @resolved_method
+        resolved ? resolved.return_type : super
+      end
+
+      # A union receiver takes the arguments of the definition on any of its
+      # types.
+      #
+      # @return [::Array<Signature>]
+      def signatures
+        definitions = @resolved_methods
+        return definitions.flat_map(&:signatures) if definitions && definitions.length > 1
+
+        resolved = @resolved_method
+        resolved ? resolved.signatures : super
+      end
+
+      # A union receiver has no one definition to stand for this pin, so it
+      # realizes as itself.
+      #
+      # @param api_map [ApiMap]
+      def realize api_map
+        resolve_method(api_map)
+        resolved = @resolved_method
+        return super if resolved.nil? || @union_return_type
+
+        resolved.realize(api_map)
+      end
+
+      # @param api_map [ApiMap]
+      def infer api_map
+        resolve_method(api_map)
+        resolved = @resolved_method
+        return super if resolved.nil? || @union_return_type
+
+        resolved.infer(api_map)
+      end
+
+      # @param api_map [ApiMap]
+      def typify api_map
+        delegated_type(api_map, probe_undeclared: false) || super
+      end
+
+      # @param api_map [ApiMap]
+      def probe api_map
+        delegated_type(api_map, probe_undeclared: true) || super
       end
 
       # @param api_map [ApiMap]
@@ -96,21 +144,51 @@ module Solargraph
         # @sg-ignore Need to add nil check here
         return if receiver_type.undefined?
 
-        receiver_path, method_scope =
-          # @sg-ignore Need to add nil check here
-          if @receiver_chain.constant?
-            # HACK: the `return_type` of a constant is Class<Whatever>, but looking up a method expects
-            # the arguments `"Whatever"` and `scope: :class`.
-            # @sg-ignore Need to add nil check here
-            [receiver_type.to_s.sub(/^Class<(.+)>$/, '\1'), :class]
-          else
-            # @sg-ignore Need to add nil check here
-            [receiver_type.to_s, :instance]
-          end
+        @receiver_type = receiver_type
+        definitions = []
+        # each type in a union yields the definition a call on it runs
+        # @sg-ignore https://github.com/apiology/solargraph/pull/280
+        #   https://github.com/apiology/solargraph/pull/573
+        return_type = receiver_type.call_return_type(@receiver_method_name, api_map) do |_receiver, method_pin|
+          definitions.push method_pin
+          method_pin.return_type
+        end
+        @resolved_methods = definitions
+        # a union receiver yields one definition per type in it
+        @union_return_type = return_type if definitions.length > 1
+        @resolved_method = definitions.first
+      end
 
-        # @sg-ignore Need to add nil check here
-        method_stack = api_map.get_method_stack(receiver_path, @receiver_method_name, scope: method_scope)
-        @resolved_method = method_stack.first
+      # What a call to the delegated method returns, or nil when it does not
+      # resolve; a union receiver calls the definition on each type in the
+      # union.
+      #
+      # @param api_map [ApiMap]
+      # @param probe_undeclared [Boolean] probe definitions that declare no type
+      # @return [ComplexType, ComplexType::UniqueType, nil]
+      def delegated_type api_map, probe_undeclared:
+        resolve_method(api_map)
+        resolved = @resolved_method
+        return unless resolved
+
+        receiver_type = @receiver_type
+        name = @receiver_method_name
+        return definition_type(resolved, api_map, probe_undeclared: probe_undeclared) unless receiver_type && name
+
+        # @sg-ignore https://github.com/apiology/solargraph/pull/280
+        #   https://github.com/apiology/solargraph/pull/573
+        receiver_type.call_return_type(name, api_map) do |_receiver, method_pin|
+          definition_type(method_pin, api_map, probe_undeclared: probe_undeclared)
+        end
+      end
+
+      # @param method_pin [Pin::Method]
+      # @param api_map [ApiMap]
+      # @param probe_undeclared [Boolean]
+      # @return [ComplexType, ComplexType::UniqueType]
+      def definition_type method_pin, api_map, probe_undeclared:
+        type = method_pin.typify(api_map)
+        probe_undeclared && type.undefined? ? method_pin.probe(api_map) : type
       end
 
       # helper to print a source chain as code, probably not 100% correct.

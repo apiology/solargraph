@@ -3,6 +3,7 @@
 module Solargraph
   module Typedef
     class Typeset < Type
+      # @return [Array<Type>]
       attr_reader :types
 
       # @param types [Array<Typeset, Concrete>]
@@ -95,6 +96,45 @@ module Solargraph
         types.map(&:to_s_for_complex_type).join(', ')
       end
 
+      # The union of what a call to +method_name+ returns on each of #types
+      # that resolves it; undefined if the call is undefined on any of them.
+      # Undefined, without yielding, when none of #types resolves
+      # +method_name+, or when one does not and ApiMap#loose_unions is off.
+      #
+      # @param method_name [String]
+      # @param api_map [ApiMap]
+      # @yieldparam candidate_receiver [Concrete]
+      # @yieldparam method_pin [Pin::Method]
+      # @yieldreturn [Type]
+      # @return [Type]
+      def call_return_type method_name, api_map, &return_type_on
+        # each of #types yields only if it resolves the method; hold the
+        # block until every one has been asked
+        calls = types.map do |type|
+          # one per class, when a type names a constant of several
+          type_calls = []
+          type.call_return_type(method_name, api_map) do |receiver, method_pin|
+            type_calls.push -> { return_type_on.call(receiver, method_pin) }
+            UNDEFINED
+          end
+          type_calls
+        end
+        return UNDEFINED if calls.all?(&:empty?)
+        return UNDEFINED if !api_map.loose_unions && calls.any?(&:empty?)
+
+        results = calls.flatten.map(&:call)
+        return UNDEFINED if results.any?(&:undefined?)
+
+        combined = Typeset.new(results)
+        # Move nil to the end by convention when combining several results
+        results.length > 1 ? combined.order_nil_last : combined
+      end
+
+      def order_nil_last
+        nils, rest = types.partition(&:nullable?)
+        Typeset.new(rest + nils)
+      end
+
       def undefined?
         to_s == 'undefined'
       end
@@ -116,12 +156,13 @@ module Solargraph
         return unless boolean_literals?
 
         types.reject! { |type| boolean_literal?(type) }
-        types.push BOOLEAN
+        # first, as ComplexType.new puts it
+        types.unshift BOOLEAN
       end
     end
 
     # The type used to reduce literal +true+ and +false+ types.
-    Typeset::BOOLEAN = Concrete.new('Boolean')
+    Typeset::BOOLEAN = Concrete.new(Path.new('Boolean', rooted: true))
     Typeset::UNDEFINED = Typeset.new([Concrete::UNDEFINED])
   end
 end

@@ -7,11 +7,14 @@ module Solargraph
 
       # @param base [Path, Token]
       # @param params [Array<Typeset>]
-      def initialize base, *params
+      # @param angled [Boolean] ComplexType spelled this Hash Hash<K, V>
+      #   rather than Hash{K => V}; both mean the same
+      def initialize base, *params, angled: false
         super()
         @base = Typedef.tokenize(base)
         @params = params.map { |par| Typedef.tokenize(par) }
                         .map { |type| Typeset.normalize(type) }
+        @angled = angled
       end
 
       # @return [Concrete]
@@ -85,18 +88,55 @@ module Solargraph
         [self]
       end
 
+      def order_nil_last
+        self
+      end
+
+      # (see ComplexType::UniqueType#reachable_method_stack)
+      #
+      # @param api_map [ApiMap]
+      # @param method_name [String]
+      # @return [Array<Pin::Method>]
+      def reachable_method_stack api_map, method_name
+        # explicit: false skips arity checking; the duck type
+        # only tells us the method exists, not its signature
+        return [Pin::DuckMethod.new(name: method_name, source: :chain, explicit: false)] if duck_method?(method_name)
+
+        api_map.get_method_stack(namespace_tag, method_name, scope: lookup_scope)
+      end
+
+      # Yields this type and its definition of +method_name+, and returns what
+      # the block gives; undefined, without yielding, when this type does
+      # not resolve +method_name+. A type naming a constant of several
+      # classes yields each of them instead (see Type#call_return_type).
+      #
+      # @param method_name [String]
+      # @param api_map [ApiMap]
+      # @yieldparam candidate_receiver [Concrete]
+      # @yieldparam method_pin [Pin::Method]
+      # @yieldreturn [Type]
+      # @return [Type]
+      def call_return_type method_name, api_map, &return_type_on
+        # a constant naming several classes calls the method on each
+        named = api_map.constant_type(namespace_tag, scope: lookup_scope)
+        return named.to_typedef_typeset.call_return_type(method_name, api_map, &return_type_on) if named
+
+        # A call dispatches only to the first definition in lookup order
+        pin = Pin::Method.with_rbs_overloads(reachable_method_stack(api_map, method_name))
+        return Typeset::UNDEFINED if pin.nil?
+
+        yield self, pin
+      end
+
       def to_s
         "#{base}#{params_to_s}"
       end
 
       def to_complex_type
-        if params.empty?
-          ComplexType.try_parse(base.to_s_for_complex_type)
-        elsif base.to_s == 'Hash'
-          ComplexType.try_parse("#{base.to_s_for_complex_type}{#{params.first.to_s_for_complex_type} => #{params.last.to_s_for_complex_type}}")
-        else
-          ComplexType.try_parse("#{base.to_s_for_complex_type}<#{params.map(&:to_s_for_complex_type).join(', ')}>")
-        end
+        # ComplexType's tag for the root namespace is Class<>
+        return ComplexType::ROOT if base.is_a?(Path) && base.root?
+
+        ComplexType.try_parse(to_s_for_complex_type)
       end
 
       def to_s_for_complex_type
@@ -118,16 +158,69 @@ module Solargraph
 
       private
 
+      # The type this one is the class object of: Foo for Class[Foo] or
+      # Module[Foo]. A bare Class, or one over several types, names no one
+      # type.
+      #
+      # @return [Concrete, nil]
+      def class_object_of
+        return nil unless class? && params.length == 1
+
+        param = params.first
+        members = param.is_a?(Typeset) ? param.types : [param]
+        return nil unless members.length == 1
+
+        # Class built with a bare name holds the name, not a type of that name
+        member = members.first
+        member = Concrete.new(member) if member.is_a?(Path)
+        member if member.is_a?(Concrete)
+      end
+
+      # The tag of the class whose methods a value of this type answers,
+      # with its type parameters so ApiMap can resolve their generics:
+      # 'Array<String>' for Array[String], 'Foo' for Class[Foo].
+      #
+      # @return [String]
+      def namespace_tag
+        return 'Object' if duck_type?
+
+        # ApiMap#get_method_stack finds no namespace by a rooted name
+        (class_object_of || self).to_s_for_complex_type.delete_prefix('::')
+      end
+
+      # @return [Symbol]
+      def lookup_scope
+        class_object_of ? :class : :instance
+      end
+
+      def duck_type?
+        base.to_s.start_with?('#')
+      end
+
+      # @param method_name [String]
+      def duck_method? method_name
+        duck_type? && base.to_s[1..] == method_name
+      end
+
       # @return [String]
       def params_to_s
         return '' if params.empty?
         "#{brackets.first}#{params.join(', ')}#{brackets.last}"
       end
 
+      # The params in ComplexType syntax: Hash{K => V} for a Hash unless
+      # it was spelled Hash<K, V>, and Array(A, B) for a Tuple, which
+      # ComplexType spells as an Array.
+      #
       # @return [String]
       def params_to_s_for_complex_type
         return '' if @params.empty?
-        "<#{params.map(&:to_s_for_complex_type).join(', ')}>"
+
+        tags = params.map(&:to_s_for_complex_type)
+        return "{#{tags.first} => #{tags.last}}" if base.to_s == 'Hash' && !@angled
+        return "(#{tags.join(', ')})" if base.to_s == 'Tuple'
+
+        "<#{tags.join(', ')}>"
       end
     end
   end

@@ -95,18 +95,6 @@ module Solargraph
       @items.each(&block)
     end
 
-    # @yieldparam [UniqueType]
-    # @return [void]
-    # @overload each_unique_type()
-    #   @return [Enumerator<UniqueType>]
-    def each_unique_type &block
-      return enum_for(__method__) unless block_given?
-
-      @items.each do |item|
-        item.each_unique_type(&block)
-      end
-    end
-
     # @param new_name [String, nil]
     # @param make_rooted [Boolean, nil]
     # @param new_key_types [Array<ComplexType>, nil]
@@ -271,6 +259,25 @@ module Solargraph
     end
     private :duck_type_provides?
 
+    # The union of what a call to +method_name+ returns on each of @items
+    # that resolves it; undefined if the call is undefined on any of them.
+    # Undefined, without yielding, when none of @items resolves
+    # +method_name+, or when one does not and ApiMap#loose_unions is off.
+    #
+    # @param method_name [String]
+    # @param api_map [ApiMap]
+    # @yieldparam candidate_receiver [ComplexType::UniqueType]
+    # @yieldparam method_pin [Pin::Method]
+    # @yieldreturn [ComplexType]
+    # @return [ComplexType]
+    def call_return_type method_name, api_map
+      result = to_typedef_typeset.call_return_type(method_name, api_map) do |receiver, method_pin|
+        # Typedef yields a Concrete and wants a Typeset; the block works in ComplexType
+        yield(ComplexType.union(receiver.to_complex_type), method_pin).to_typedef_typeset
+      end
+      result.to_complex_type
+    end
+
     # @return [String]
     def rooted_tags
       map(&:rooted_tag).join(', ')
@@ -340,6 +347,13 @@ module Solargraph
       new_items = @items.reject(&:nil_type?)
       return ComplexType::UNDEFINED if new_items.empty?
       ComplexType.new(new_items)
+    end
+
+    # @see Type#order_nil_last
+    # @return [ComplexType]
+    def order_nil_last
+      nils, rest = @items.partition(&:nil_type?)
+      ComplexType.new(rest + nils)
     end
 
     # @return [Array<ComplexType>]
@@ -416,17 +430,8 @@ module Solargraph
     def to_typedef_typeset
       # @todo Quick and dirty hack
       return Typedef::Typeset.new([Typedef::Concrete::ROOT]) if to_s == 'Class<>'
-      if hash_parameters?
-        top = Typedef.tokenize(name)
-        key = Typedef::Typeset.new(key_types.map(&:to_typedef_typeset))
-        val = Typedef::Typeset.new(value_types.map(&:to_typedef_typeset))
-        Typedef::Typeset.new([Typedef::Concrete.new(top, key, val)])
-      elsif fixed_parameters? && !value_types.empty?
-        vals = value_types.map(&:to_typedef_typeset)
-        Typedef::Typeset.new([Typedef::Concrete.new(Typedef::Token.new('Tuple'), *vals)])
-      else
-        Typedef::Typeset.new(items.map(&:to_typedef_typeset))
-      end
+
+      Typedef::Typeset.new(items.map(&:to_typedef_typeset))
     end
 
     protected
@@ -555,6 +560,19 @@ module Solargraph
         result = partial ? types : ComplexType.new(types)
         @cache[strings] = result unless partial
         result
+      end
+
+      # Builds a union of the given types, dropping duplicates. A lone
+      # type comes back as itself rather than as a union of one, so
+      # union(A, A) is A.
+      #
+      # @param types [Array<ComplexType, ComplexType::UniqueType>]
+      # @return [ComplexType, ComplexType::UniqueType]
+      def union *types
+        members = types.flat_map(&:items).uniq(&:rooted_tags)
+        return members.fetch(0) if members.length == 1
+
+        ComplexType.new(members)
       end
 
       # @param strings [Array<String>]
