@@ -287,9 +287,26 @@ module Solargraph
         elsif pin.assignment
           inferred = pin.probe(api_map)
           ignored_pins.push pin if inferred.undefined? && declared_externally?(pin)
+        elsif pin.is_a?(Pin::Parameter)
+          ignored_pins.push pin if yielded_by_external_result?(pin)
         end
       end
       result
+    end
+
+    # True for a block parameter of unknown type whose block is passed to
+    # a method called on an undefined result of gem or core code, e.g.
+    # `name` in `JSON.parse(text).map { |name| name.undump }`
+    #
+    # @param pin [Pin::Parameter]
+    def yielded_by_external_result? pin
+      block = pin.closure
+      return false unless block.is_a?(Pin::Block) && block.receiver
+      return false unless pin.typify(api_map).undefined? && pin.probe(api_map).undefined?
+      # nil for a call with an implicit receiver, as in `each { |x| x }`
+      receiver = block.receiver.children.first
+      return false if receiver.nil?
+      node_declared_externally?(receiver, block_receiver: true)
     end
 
     # @return [Array<Pin::BaseVariable>]
@@ -695,15 +712,23 @@ module Solargraph
     def declared_externally? pin
       raise 'No assignment found' if pin.assignment.nil?
 
-      chain = Solargraph::Parser.chain(pin.assignment, filename)
       # @sg-ignore flow sensitive typing needs to handle attrs
-      rng = Solargraph::Range.from_node(pin.assignment)
+      node_declared_externally?(pin.assignment)
+    end
+
+    # @param node [::Parser::AST::Node]
+    # @param block_receiver [Boolean] false for a defined type; true for
+    #   a value already ignored, so nested blocks follow
+    def node_declared_externally? node, block_receiver: false
+      chain = Solargraph::Parser.chain(node, filename)
+      rng = Solargraph::Range.from_node(node)
       # @sg-ignore Need to add nil check here
       closure_pin = source_map.locate_closure_pin(rng.start.line, rng.start.column)
       # @sg-ignore flow sensitive typing needs to handle "if foo.nil?"
-      location = Location.new(filename, Range.from_node(pin.assignment))
+      location = Location.new(filename, Range.from_node(node))
       locals = source_map.locals_at(location)
       type = chain.infer(api_map, closure_pin, locals)
+      return false if block_receiver && type.defined?
       if type.undefined? && !rules.ignore_all_undefined?
         base = chain
         # @type [Solargraph::Pin::Base, nil]
@@ -718,7 +743,7 @@ module Solargraph
         end
         all_closest = all_found.map { |pin| pin.typify(api_map) }
         closest = ComplexType.new(all_closest.flat_map(&:items).uniq)
-        return false if !found || closest.defined? || internal?(found)
+        return false if !found || closest.defined? || (internal?(found) && !(block_receiver && ignored_pins.include?(found)))
       end
       true
     end

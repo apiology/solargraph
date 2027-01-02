@@ -111,6 +111,31 @@ describe Solargraph::TypeChecker do
       expect(checker.problems).to be_empty
     end
 
+    it 'ignores calls on block parameters yielded by undefined external results' do
+      source_map = Solargraph::SourceMap.load_string(%(
+        require 'json'
+
+        JSON.parse('["a"]').map { |name| name.undump }
+        data = JSON.parse('[["a"]]')
+        data.each { |row| row.each { |name| name.undump } }
+      ), 'test.rb')
+      api_map = Solargraph::ApiMap.load '.'
+      api_map.catalog Solargraph::Bench.new(source_maps: [source_map], external_requires: ['json'])
+      checker = described_class.new('test.rb', api_map: api_map, level: :strict)
+      expect(checker.problems.map(&:message)).to be_empty
+    end
+
+    it 'reports calls on block parameters of unknown type from project code' do
+      checker = type_checker(%(
+        # @param list [Array]
+        # @return [void]
+        def shout list
+          list.each { |item| item.upcase }
+        end
+      ))
+      expect(checker.problems.map(&:message)).to eq(['Unresolved call to upcase'])
+    end
+
     it 'validates existing param tags' do
       checker = type_checker(%(
         class Foo
