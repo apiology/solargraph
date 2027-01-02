@@ -103,11 +103,9 @@ module Solargraph
         end
       end
 
-      # @yieldparam [ComplexType, ComplexType::UniqueType] this parameter's type
-      # @yieldreturn [ComplexType, ComplexType::UniqueType] the type to compare it as
-      # @return [Array(String, ComplexType, ComplexType::UniqueType)]
-      def type_arity_decl &type_key
-        [arity_decl, type_key ? type_key.call(return_type) : return_type]
+      # @return [String]
+      def type_arity_decl
+        arity_decl + return_type.items.count.to_s
       end
 
       def arg?

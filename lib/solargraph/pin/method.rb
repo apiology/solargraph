@@ -71,18 +71,11 @@ module Solargraph
         end
       end
 
-      # @param other [self]
-      # @param attrs [Hash{::Symbol => Object}]
-      # @param api_map [ApiMap, nil] when given, signatures compare parameter
-      #   types qualified from +gates+, so two spellings of one class match
-      # @param gates [::Array<String>]
-      #
-      # @return [self]
-      def combine_with other, attrs = {}, api_map: nil, gates: []
+      def combine_with other, attrs = {}
         priority_choice = choose_priority(other)
         return priority_choice unless priority_choice.nil?
 
-        sigs = combine_signatures(other, parameter_type_key(api_map, gates))
+        sigs = combine_signatures(other)
         parameters = if sigs.length.positive?
                        [].freeze
                      else
@@ -531,38 +524,9 @@ module Solargraph
 
       private
 
-      # @param api_map [ApiMap, nil]
-      # @param gates [::Array<String>]
-      # @return [Proc, nil] the type a parameter type is compared as, or nil
-      #   to compare it as written
-      def parameter_type_key api_map, gates
-        return nil unless api_map
-
-        # @type [Hash{ComplexType, ComplexType::UniqueType => ComplexType, ComplexType::UniqueType}]
-        keys = {}.compare_by_identity
-        # @param type [ComplexType, ComplexType::UniqueType]
-        lambda do |type|
-          keys[type] ||= begin
-            qualified = type.qualify(api_map, *gates)
-            # an unresolved name qualifies to undefined, which would match any type
-            undefined_count(qualified) > undefined_count(type) ? type : qualified
-          end
-        end
-      end
-
-      # @param type [ComplexType, ComplexType::UniqueType]
-      # @return [Integer]
-      # @sg-ignore https://github.com/ruby/rbs/issues/2868
-      def undefined_count type
-        type.items.sum do |item|
-          (item.undefined? ? 1 : 0) + item.all_params.sum { |param| undefined_count(param) }
-        end
-      end
-
       # @param other [Pin::Method]
-      # @param type_key [Proc, nil]
       # @return [Array<Pin::Signature>]
-      def combine_signatures other, type_key
+      def combine_signatures other
         all_undefined = signatures.all? { |sig| !sig.return_type&.defined? }
         other_all_undefined = other.signatures.all? { |sig| !sig.return_type&.defined? }
         if all_undefined && !other_all_undefined
@@ -570,83 +534,61 @@ module Solargraph
         elsif other_all_undefined && !all_undefined
           signatures
         else
-          combine_signatures_by_type_arity(*signatures, *other.signatures, type_key: type_key)
+          combine_signatures_by_type_arity(*signatures, *other.signatures)
         end
       end
 
-      # Merges signatures that declare the same parameter types, so the
-      # result keeps the ability to choose a return type from argument
-      # types (RBS distinguishes overloads by type, not just arity). A
-      # signature that leaves parameter types undefined is merged into
-      # the one fully typed signature it is compatible with, if exactly
-      # one exists. The result does not depend on the order of
-      # +signature_pins+.
-      #
       # @param signature_pins [Array<Pin::Signature>]
-      # @param type_key [Proc, nil] see #parameter_type_key
       #
       # @return [Array<Pin::Signature>]
-      def combine_signatures_by_type_arity *signature_pins, type_key: nil
-        # @type [Hash{Array => Pin::Signature}]
-        by_type_arity = signature_pins.group_by { |sig| sig.type_arity(&type_key) }.transform_values do |same|
-          same.reduce { |memo, sig| combine_signature(memo, sig, type_key) }
+      def combine_signatures_by_type_arity(*signature_pins)
+        # @type [Hash{Array => Array<Pin::Signature>}]
+        by_type_arity = {}
+        signature_pins.each do |signature_pin|
+          by_type_arity[signature_pin.type_arity] ||= []
+          by_type_arity[signature_pin.type_arity] << signature_pin
         end
-        merged = by_type_arity.values
-        # @type [Hash{Pin::Signature => Pin::Signature}]
-        targets = {}.compare_by_identity
-        merged.each do |general|
-          candidates = merged.select { |specific| fully_typed?(specific) && refines?(specific, general, type_key) }
-          targets[general] = candidates.fetch(0) if candidates.length == 1
+
+        by_type_arity.transform_values! do |same_type_arity_signatures|
+          combine_same_type_arity_signatures same_type_arity_signatures
         end
-        merged.reject { |sig| targets.key?(sig) }.map do |specific|
-          # @param memo [Pin::Signature]
-          # @param general [Pin::Signature]
-          targets.select { |_, target| target.equal?(specific) }.keys.reduce(specific) do |memo, general|
-            # the typed signature's parameters stand: undefined says nothing
-            combine_signature(memo, general, type_key, parameters: memo.parameters)
-          end
-        end
+        by_type_arity.values.flatten
       end
 
-      # @param memo [Pin::Signature]
-      # @param sig [Pin::Signature]
-      # @param type_key [Proc, nil] see #parameter_type_key
-      # @param attrs [Hash{::Symbol => Object}]
-      # @return [Pin::Signature]
-      def combine_signature memo, sig, type_key, attrs = {}
-        return memo.combine_with(sig, attrs) unless type_key
-
-        return_type = memo.combine_return_type(sig)
-        # one class spelled two ways, e.g. YARD's Range and RBS's ::Parser::Source::Range, is one return type
-        items = return_type.items.group_by { |item| type_key.call(item) }.values.map do |same|
-          same.find(&:rooted?) || same.first
-        end
-        memo.combine_with(sig, { return_type: ComplexType.new(items) }.merge(attrs))
-      end
-
-      # @param signature [Pin::Signature]
-      def fully_typed? signature
-        signature.blockless_parameters.none? { |param| param.return_type.undefined? }
-      end
-
-      # Whether +specific+ declares every parameter type +general+ does,
-      # and more: each of +general+'s types is undefined or equal.
+      # @param same_type_arity_signatures [Array<Pin::Signature>]
       #
-      # @param specific [Pin::Signature]
-      # @param general [Pin::Signature]
-      # @param type_key [Proc, nil] see #parameter_type_key
-      def refines? specific, general, type_key
-        return false if specific.equal?(general) || specific.arity != general.arity
-        return false unless specific.block&.type_arity(&type_key) == general.block&.type_arity(&type_key)
+      # @return [Array<Pin::Signature>]
+      def combine_same_type_arity_signatures same_type_arity_signatures
+        # This is an O(n^2) operation, so bail out if n is not small
+        return same_type_arity_signatures if same_type_arity_signatures.length > 10
 
-        # @param theirs [Pin::Parameter]
-        # @param idx [Integer]
-        general.blockless_parameters.map.with_index do |theirs, idx|
-          next true if theirs.return_type.undefined?
+        # @param old_signatures [Array<Pin::Signature>]
+        # @param new_signature [Pin::Signature]
+        same_type_arity_signatures.reduce([]) do |old_signatures, new_signature|
+          next old_signatures + [new_signature] if old_signatures.empty?
 
-          ours = specific.blockless_parameters.fetch(idx).return_type
-          type_key ? type_key.call(theirs.return_type) == type_key.call(ours) : theirs.return_type == ours
-        end.all?
+          merged = false
+          combined = old_signatures.map do |old_signature|
+            potential_new_signature = old_signature.combine_with(new_signature)
+
+            if potential_new_signature.type_arity == old_signature.type_arity
+              # the number of types in each parameter and return type
+              # match, so we found compatible signatures to merge.  If
+              # we increased the number of types, we'd potentially
+              # have taken away the ability to use parameter types to
+              # choose the correct return type (while Ruby doesn't
+              # dispatch based on type, RBS does distinguish overloads
+              # based on types, not just arity, allowing for type
+              # information describing how methods behave based on
+              # their input types)
+              merged = true
+              potential_new_signature
+            else
+              old_signature
+            end
+          end
+          merged ? combined : old_signatures + [new_signature]
+        end
       end
 
       # @param name [String]
