@@ -257,7 +257,8 @@ module Solargraph
           inferred = Dictionary.new(api_map, source_map, link.block).infer
           return pin if inferred.undefined?
 
-          # @sg-ignore Unresolved call to typedef_typeset on Solargraph::Pin::Signature, nil
+          # @sg-ignore https://github.com/apiology/solargraph/pull/195
+          #   Need @pure on Pin::Method#block
           named_values = pin.block.typedef_typeset.extract_generics(inferred).slice(*names)
           pin.proxy(typeset.expand(named_values).to_complex_type)
         end
