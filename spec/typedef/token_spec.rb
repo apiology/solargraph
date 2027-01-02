@@ -15,4 +15,15 @@ describe Solargraph::Typedef::Token do
     token = described_class.new('nil')
     expect(token).to be_resolved
   end
+
+  {
+    'nil' => 'NilClass',
+    '#to_s' => 'Object',
+    'Tuple' => 'Array',
+    'self' => 'self'
+  }.each do |name, namespace|
+    it "names #{namespace} as the namespace of #{name}" do
+      expect(described_class.new(name).namespace).to eq(namespace)
+    end
+  end
 end

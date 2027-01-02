@@ -16,6 +16,28 @@ describe Solargraph::SourceMap::Clip do
     expect(comp.pins.map(&:path)).to include('File::SEPARATOR')
   end
 
+  it 'completes constants of each type in a union receiver' do
+    orig = Solargraph::Source.load_string(%(
+      class Foo
+        X = 1
+      end
+      class Baz
+        Y = 1
+      end
+      # @param c [Boolean]
+      def pick c
+        (c ? Foo : Baz)
+      end
+    ), 'test.rb')
+    updater = Solargraph::Source::Updater.new('test.rb', 1, [
+                                                Solargraph::Source::Change.new(Solargraph::Range.from_to(9, 23, 9, 23), '::')
+                                              ])
+    source = orig.synchronize(updater)
+    api_map.map source
+    clip = api_map.clip_at('test.rb', Solargraph::Position.new(9, 25))
+    expect(clip.complete.pins.map(&:path)).to include('Foo::X', 'Baz::Y')
+  end
+
   it 'completes class variables' do
     source = Solargraph::Source.load_string('@@foo = 1; @@f', 'test.rb')
     api_map.map source
@@ -550,6 +572,25 @@ describe Solargraph::SourceMap::Clip do
     expect(clip.complete.pins.map(&:path)).to eq(['Foo::Bar::Baz'])
   end
 
+  it 'completes constants of the namespace after an undefined call' do
+    orig = Solargraph::Source.load_string(%(
+      module Foo
+        module Bar
+          module Baz; end
+        end
+      end
+      Foo::Bar.zork
+    ), 'test.rb')
+    api_map = Solargraph::ApiMap.new
+    updater = Solargraph::Source::Updater.new('test.rb', 1, [
+                                                Solargraph::Source::Change.new(Solargraph::Range.from_to(6, 19, 6, 19), '::')
+                                              ])
+    source = orig.synchronize(updater)
+    api_map.map source
+    clip = api_map.clip_at('test.rb', Solargraph::Position.new(6, 21))
+    expect(clip.complete.pins.map(&:path)).to eq(['Foo::Bar::Baz'])
+  end
+
   it 'resolves conflicts between namespaces names' do
     source = Solargraph::Source.load_string(%(
       class Foo
@@ -608,15 +649,44 @@ describe Solargraph::SourceMap::Clip do
     expect(paths1).to include('Foo#prot_method')
     expect(paths1).to include('Foo#priv_method')
 
+    # self in a class body is the class, which is not a Foo, so Ruby
+    # refuses the protected call
     clip2 = api_map.clip_at('test.rb', Solargraph::Position.new(9, 16))
     paths2 = clip2.complete.pins.map(&:path)
-    expect(paths2).to include('Foo#prot_method')
+    expect(paths2).not_to include('Foo#prot_method')
     expect(paths2).not_to include('Foo#priv_method')
 
     clip3 = api_map.clip_at('test.rb', Solargraph::Position.new(11, 14))
     paths3 = clip3.complete.pins.map(&:path)
     expect(paths3).not_to include('Foo#prot_method')
     expect(paths3).not_to include('Foo#priv_method')
+  end
+
+  it 'completes private methods on self and protected methods by their defining class' do
+    source = Solargraph::Source.load_string(%(
+      class Sup
+        protected
+        def prot_method; end
+        private
+        def priv_method; end
+      end
+      class Sub < Sup; end
+      class Sub2 < Sup
+        def bar
+          self._
+          Sub.new._
+        end
+      end
+    ), 'test.rb')
+    api_map = Solargraph::ApiMap.new
+    api_map.map source
+
+    self_paths = api_map.clip_at('test.rb', Solargraph::Position.new(10, 15)).complete.pins.map(&:path)
+    expect(self_paths).to include('Sup#prot_method', 'Sup#priv_method')
+
+    sibling_paths = api_map.clip_at('test.rb', Solargraph::Position.new(11, 18)).complete.pins.map(&:path)
+    expect(sibling_paths).to include('Sup#prot_method')
+    expect(sibling_paths).not_to include('Sup#priv_method')
   end
 
   it 'processes @yieldreceiver tags in completions' do

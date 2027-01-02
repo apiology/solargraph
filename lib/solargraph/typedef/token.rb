@@ -39,6 +39,45 @@ module Solargraph
         RESERVED_NAMES.include?(name)
       end
 
+      # @return [Boolean]
+      def nil_type?
+        name == 'nil'
+      end
+
+      # @return [Boolean]
+      def void?
+        name == 'void'
+      end
+
+      # Whether this is a duck type such as #to_s, which names a method
+      # rather than a class.
+      #
+      # @return [Boolean]
+      def duck_type?
+        name.start_with?('#')
+      end
+
+      # Whether this is Tuple, as ComplexType#to_typedef_typeset names a
+      # fixed-parameter Array(...).
+      #
+      # @return [Boolean]
+      def tuple?
+        name == 'Tuple'
+      end
+
+      # The namespace whose methods, constants and definition a value of
+      # this type has: NilClass for nil, Object for a duck type and Array
+      # for a tuple.
+      #
+      # @return [String]
+      def namespace
+        return 'NilClass' if nil_type?
+        return 'Object' if duck_type?
+        return 'Array' if tuple?
+
+        name
+      end
+
       def expanded?
         RESERVED_NAMES.include?(name)
       end

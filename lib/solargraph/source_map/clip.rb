@@ -33,9 +33,9 @@ module Solargraph
         result
       end
 
-      # @return [Array<Pin::Base>]
+      # @return [Set<Pin::Base>]
       def types
-        infer.namespaces.map { |namespace| api_map.get_path_pins(namespace) }.flatten
+        infer.definition_pins(api_map)
       end
 
       # @return [Completion]
@@ -212,7 +212,7 @@ module Solargraph
         result = []
         result.concat complete_keyword_parameters
         if cursor.chain.constant? || cursor.start_of_constant?
-          full = cursor.chain.links.first.word
+          full = cursor.chain.links.fetch(0).word
           type = if cursor.chain.undefined?
                    cursor.chain.base.infer(api_map, context_pin, locals)
                  elsif full.include?('::') && cursor.chain.links.length == 1
@@ -231,12 +231,12 @@ module Solargraph
             end
           else
             type = type.qualify(api_map, *gates)
-            result.concat api_map.get_constants(type.namespace,
-                                                cursor.start_of_constant? ? '' : context_pin.full_context.namespace, *gates)
+            result.concat type.reachable_constants(api_map,
+                                                   cursor.start_of_constant? ? '' : context_pin.full_context.namespace, *gates)
           end
         else
           type = cursor.chain.base.infer(api_map, closure, locals)
-          result.concat api_map.get_complex_type_methods(type, closure.binder.namespace, cursor.chain.links.length == 1)
+          result.concat type.callable_methods(api_map, closure.binder, self_receiver: self_receiver?).values.flat_map(&:to_a)
           if cursor.chain.links.length == 1
             if cursor.word.start_with?('@@')
               return package_completions(api_map.get_class_variable_pins(context_pin.full_context.namespace))
@@ -249,13 +249,26 @@ module Solargraph
             result.concat locals
             result.concat file_global_methods unless closure.binder.namespace.empty?
             result.concat api_map.get_constants(context_pin.context.namespace, *gates)
-            result.concat api_map.get_methods(closure.binder.namespace, scope: closure.binder.scope,
-                                                                        visibility: %i[public private protected])
+            result.concat closure.binder.callable_methods(api_map, closure.binder, self_receiver: true).values.flat_map(&:to_a)
             result.concat api_map.get_methods('Kernel')
             result.concat api_map.keyword_pins.to_a
           end
         end
         package_completions(result)
+      end
+
+      # Whether the call being completed is written with self as its
+      # receiver, implicitly (`foo`) or explicitly (`self.foo`): the only
+      # calls Ruby lets reach private methods. It reads the syntax alone,
+      # so the type of self, union or not, does not affect it.
+      #
+      # @return [Boolean]
+      def self_receiver?
+        links = cursor.chain.links
+        return true if links.length == 1
+
+        receiver = links.first
+        links.length == 2 && receiver.is_a?(Source::Chain::Head) && receiver.word == 'self'
       end
 
       # @return [Array<Pin::Base>]

@@ -158,8 +158,24 @@ describe Solargraph::ApiMap do
   it 'gets instance methods for complex types' do
     @api_map.index []
     type = Solargraph::ComplexType.parse('String')
-    pins = @api_map.get_complex_type_methods(type)
+    pins = type.callable_methods(@api_map, Solargraph::ComplexType::ROOT, self_receiver: false).values.flat_map(&:to_a)
     expect(pins.map(&:path)).to include('String#upcase')
+  end
+
+  it 'gets the public methods of a complex type through the deprecated get_complex_type_methods' do
+    map = Solargraph::SourceMap.load_string(%(
+      class Foo
+        def pub; end
+        protected
+        def prot; end
+        private
+        def priv; end
+      end
+    ))
+    @api_map.index map.pins
+    paths = @api_map.get_complex_type_methods(Solargraph::ComplexType.parse('Foo')).map(&:path)
+    expect(paths).to include('Foo#pub', 'BasicObject#==')
+    expect(paths).not_to include('Foo#prot', 'Foo#priv')
   end
 
   it 'checks visibility of complex type methods' do
@@ -174,34 +190,34 @@ describe Solargraph::ApiMap do
       end
     ))
     @api_map.index map.pins
-    type = Solargraph::ComplexType.parse('Foo')
-    pins = @api_map.get_complex_type_methods(type, 'Foo')
-    expect(pins.map(&:path)).to include('Foo#prot')
-    expect(pins.map(&:path)).not_to include('Foo#priv')
-    pins = @api_map.get_complex_type_methods(type, 'Foo', true)
-    expect(pins.map(&:path)).to include('Foo#prot')
-    expect(pins.map(&:path)).to include('Foo#priv')
+    foo = Solargraph::ComplexType.parse('::Foo')
+    callable = lambda do |self_receiver|
+      foo.callable_methods(@api_map, foo, self_receiver: self_receiver).values.flat_map(&:to_a).map(&:path)
+    end
+    expect(callable.call(false)).to include('Foo#prot')
+    expect(callable.call(false)).not_to include('Foo#priv')
+    expect(callable.call(true)).to include('Foo#prot')
+    expect(callable.call(true)).to include('Foo#priv')
   end
 
   it 'finds methods for duck types' do
     @api_map.index []
     type = Solargraph::ComplexType.parse('#foo, #bar')
-    pins = @api_map.get_complex_type_methods(type)
-    expect(pins.map(&:name)).to include('foo')
-    expect(pins.map(&:name)).to include('bar')
+    methods = type.callable_methods(@api_map, Solargraph::ComplexType::ROOT, self_receiver: false)
+    expect(methods.keys).to include('foo', 'bar')
   end
 
   it 'adds Object instance methods to duck types' do
     api_map = described_class.new
     type = Solargraph::ComplexType.parse('#foo')
-    pins = api_map.get_complex_type_methods(type)
+    pins = type.callable_methods(api_map, Solargraph::ComplexType::ROOT, self_receiver: false).values.flat_map(&:to_a)
     expect(pins.any? { |p| p.namespace == 'BasicObject' }).to be(true)
   end
 
   it 'finds methods for parametrized class types' do
     @api_map.index []
     type = Solargraph::ComplexType.parse('Class<String>')
-    pins = @api_map.get_complex_type_methods(type)
+    pins = type.callable_methods(@api_map, Solargraph::ComplexType::ROOT, self_receiver: false).values.flat_map(&:to_a)
     expect(pins.map(&:path)).to include('String.try_convert')
   end
 
@@ -352,14 +368,18 @@ describe Solargraph::ApiMap do
     )
     source = Solargraph::Source.load_string(code)
     @api_map.map source
-    pins = @api_map.get_complex_type_methods(Solargraph::ComplexType.parse('Sub'), 'Sub')
-    expect(pins.map(&:path)).to include('Sup#bar')
-    pins = @api_map.get_complex_type_methods(Solargraph::ComplexType.parse('Sub2'), 'Sub2')
-    expect(pins.map(&:path)).to include('Sup#bar')
-    pins = @api_map.get_complex_type_methods(Solargraph::ComplexType.parse('Sup'), 'Sub')
-    expect(pins.map(&:path)).to include('Sup#bar')
-    pins = @api_map.get_complex_type_methods(Solargraph::ComplexType.parse('Sup'), 'Sub2')
-    expect(pins.map(&:path)).to include('Sup#bar')
+    callable = lambda do |tag, context|
+      self_type = context.empty? ? Solargraph::ComplexType::ROOT : Solargraph::ComplexType.parse("::#{context}")
+      methods = Solargraph::ComplexType.parse(tag).callable_methods(@api_map, self_type, self_receiver: false)
+      methods.values.flat_map(&:to_a).map(&:path)
+    end
+    expect(callable.call('Sub', 'Sub')).to include('Sup#bar')
+    expect(callable.call('Sub2', 'Sub2')).to include('Sup#bar')
+    expect(callable.call('Sup', 'Sub')).to include('Sup#bar')
+    expect(callable.call('Sup', 'Sub2')).to include('Sup#bar')
+    # Ruby checks the caller against the class defining the method, not the receiver's class
+    expect(callable.call('Sub2', 'Sup')).to include('Sup#bar')
+    expect(callable.call('Sup', '')).not_to include('Sup#bar')
   end
 
   it 'ignores undefined superclasses when finding complex type methods' do
@@ -370,8 +390,91 @@ describe Solargraph::ApiMap do
     source = Solargraph::Source.load_string(code)
     @api_map.map source
     expect do
-      @api_map.get_complex_type_methods(Solargraph::ComplexType.parse('Sub'), 'Sub2')
+      Solargraph::ComplexType.parse('Sub').callable_methods(@api_map, Solargraph::ComplexType.parse('::Sub2'), self_receiver: false)
     end.not_to raise_error
+  end
+
+  it 'returns the methods a call may use, by visibility' do
+    code = %(
+      class Foo
+        def pub; end
+        protected
+        def prot; end
+        private
+        def priv; end
+      end
+      class Sub < Foo; end
+      class Bar; end
+    )
+    @api_map.map Solargraph::Source.load_string(code)
+    foo = Solargraph::ComplexType.parse('::Foo')
+    paths = lambda do |self_tag, self_receiver|
+      self_type = Solargraph::ComplexType.parse(self_tag)
+      foo.callable_methods(@api_map, self_type, self_receiver: self_receiver).values.flat_map(&:to_a).map(&:path) & %w[Foo#pub Foo#prot Foo#priv]
+    end
+    expect(paths.call('::Bar', false)).to eq(['Foo#pub'])
+    expect(paths.call('::Sub', false)).to contain_exactly('Foo#pub', 'Foo#prot')
+    expect(paths.call('::Foo', true)).to contain_exactly('Foo#pub', 'Foo#prot', 'Foo#priv')
+  end
+
+  it 'leaves out a name whose overriding definition the call may not use' do
+    code = %(
+      class Foo
+        def pub; end
+      end
+      class Sub < Foo
+        private
+        def pub; end
+      end
+    )
+    @api_map.map Solargraph::Source.load_string(code)
+    sub = Solargraph::ComplexType.parse('::Sub')
+    expect(sub.callable_methods(@api_map, Solargraph::ComplexType::ROOT, self_receiver: false)).not_to have_key('pub')
+    expect(sub.callable_methods(@api_map, sub, self_receiver: true)['pub'].map(&:path)).to eq(['Sub#pub'])
+  end
+
+  describe 'protected methods called where self is a union' do
+    # @param loose_unions [Boolean]
+    # @param self_tag [String]
+    def callable? loose_unions, self_tag
+      api_map = described_class.new(loose_unions: loose_unions)
+      api_map.map Solargraph::Source.load_string(%(
+        class Foo
+          protected
+          def prot; end
+        end
+        class Sub < Foo; end
+        class Bar; end
+      ))
+      pin = api_map.get_method_stack('Foo', 'prot').first
+      api_map.callable_from?(pin, Solargraph::ComplexType.parse(self_tag), self_receiver: false)
+    end
+
+    [
+      [true, 'Bar', false], [true, 'Foo, Bar', true], [true, 'Foo, Sub', true],
+      [false, 'Bar', false], [false, 'Foo, Bar', false], [false, 'Foo, Sub', true]
+    ].each do |loose, self_tag, expected|
+      it "#{expected ? 'allows' : 'refuses'} a call from #{self_tag} with loose_unions #{loose ? 'on' : 'off'}" do
+        expect(callable?(loose, self_tag)).to be(expected)
+      end
+    end
+  end
+
+  it 'allows protected methods of a module included by a superclass' do
+    pending 'conforms_to? ignores modules a superclass includes; fix on branch conforms-to-inherited-module'
+    code = %(
+      module Mixin
+        protected
+        def prot; end
+      end
+      class Sup
+        include Mixin
+      end
+      class Sub < Sup; end
+    )
+    @api_map.map Solargraph::Source.load_string(code)
+    pin = @api_map.get_method_stack('Mixin', 'prot').first
+    expect(@api_map.callable_from?(pin, Solargraph::ComplexType.parse('::Sub'), self_receiver: false)).to be(true)
   end
 
   it 'detects private constants according to context' do

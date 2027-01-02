@@ -13,9 +13,18 @@ module Solargraph
     autoload :Typeset,      'solargraph/typedef/typeset'
     autoload :VariableFlow, 'solargraph/typedef/variable_flow'
 
-    # Convert a value to a Path or Token
-    # @param value [String, Path, Token, Concrete, Array<String, Path, Token, Concrete>]
-    # @return [Path, Token, Concrete]
+    # Convert a String to a Path or Token, build a Concrete from an Array,
+    # and return a Path, Token, Concrete or Typeset as given.
+    #
+    # @overload tokenize(value)
+    #   @param value [String, Path, Token]
+    #   @return [Path, Token]
+    # @overload tokenize(value)
+    #   @param value [Concrete, Array<String, Path, Token, Concrete>]
+    #   @return [Concrete]
+    # @overload tokenize(value)
+    #   @param value [String, Path, Token, Concrete, Typeset, Array<String, Path, Token, Concrete>]
+    #   @return [Path, Token, Concrete, Typeset]
     def self.tokenize value
       case value
       when String
@@ -25,6 +34,7 @@ module Solargraph
       when Array
         Typedef::Concrete.new(*value)
       else
+        # @sg-ignore Need to type a method's parameters from its @overload tags
         raise "Invalid value #{value.inspect}"
       end
     end
@@ -44,6 +54,8 @@ module Solargraph
         case string
         when 's'
           Path::ROOT
+        when *Token::RESERVED_NAMES
+          Token.new(string)
         # @todo Should interfaces (e.g, `_Each`) be paths?
         #   (Probably)
         when /^(::)?[A-Z_][A-Za-z_(::)]*?/

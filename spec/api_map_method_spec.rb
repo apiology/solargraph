@@ -214,5 +214,28 @@ describe Solargraph::ApiMap do
       pin = api_map.get_path_pins('Example#macro_method').first
       expect(pin.return_type.to_s).to eq('String')
     end
+
+    it 'expands a private macro method called bare in a class body' do
+      source = Solargraph::Source.load_string(%(
+        class Base
+          class << self
+            private
+
+            # @!macro
+            #   @!method $1
+            #   @return [$2]
+            def mk(name, klass)
+            end
+          end
+        end
+
+        class Example < Base
+          mk :macro_method, String
+        end
+      ))
+      api_map = described_class.new.map(source)
+      pin = api_map.get_path_pins('Example#macro_method').first
+      expect(pin.return_type.to_s).to eq('String')
+    end
   end
 end

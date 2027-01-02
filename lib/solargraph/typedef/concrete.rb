@@ -14,10 +14,17 @@ module Solargraph
                         .map { |type| Typeset.normalize(type) }
       end
 
-      # @return [Concrete]
+      # A token in base position that expands to a whole type takes its
+      # place, so base stays a Path or Token: a Concrete gains these params,
+      # and a union, which takes none, is the result.
+      #
+      # @return [Concrete, Typeset]
       def expand named_values
         new_base = base.expand(named_values)
         new_params = params.map { |par| par.expand(named_values) }
+        return Concrete.new(new_base.base, *new_base.params, *new_params) if new_base.is_a?(Concrete)
+        return new_base if new_base.is_a?(Typeset)
+
         Concrete.new(new_base, *new_params)
       end
 
@@ -66,7 +73,30 @@ module Solargraph
       end
 
       def nullable?
-        base.to_s == 'nil'
+        base.nil_type?
+      end
+
+      # Whether this is void, the type of a value meant to be ignored.
+      #
+      # @return [Boolean]
+      def void?
+        base.void?
+      end
+
+      # Whether this is a duck type such as #to_s, which names a method
+      # rather than a class.
+      #
+      # @return [Boolean]
+      def duck_type?
+        base.duck_type?
+      end
+
+      # Whether this is a tuple, which ComplexType#to_typedef_typeset makes
+      # of a fixed-parameter Array(...) too.
+      #
+      # @return [Boolean]
+      def tuple?
+        base.tuple?
       end
 
       def rooted?
@@ -83,6 +113,55 @@ module Solargraph
 
       def flat_types
         [self]
+      end
+
+      # The methods, of any visibility, that a value of this type has, by
+      # name, each with the definition a call runs.
+      #
+      # @api private
+      # @param api_map [ApiMap]
+      # @return [Hash{String => Pin::Method}] names in the order Ruby looks
+      #   them up; empty for undefined or void
+      def reachable_methods api_map
+        return {} if undefined? || void?
+
+        receiver = class_object_of || self
+        api_map.get_methods(receiver.base.namespace,
+                            scope: receiver.equal?(self) ? :instance : :class,
+                            visibility: %i[public protected private])
+               .uniq(&:name).to_h { |pin| [pin.name, pin] }
+      end
+
+      # @param api_map [ApiMap]
+      # @param self_type [ComplexType, ComplexType::UniqueType]
+      # @param self_receiver [Boolean]
+      # @return [Hash{String => Set<Pin::Method>}]
+      def callable_methods api_map, self_type, self_receiver:
+        reachable_methods(api_map).select { |_name, pin| api_map.callable_from?(pin, self_type, self_receiver: self_receiver) }
+                                  .transform_values { |pin| Set[pin] }
+      end
+
+      # Foo's for Class[Foo] and for Foo alike; NilClass's for nil,
+      # Object's for a duck type and Array's for a tuple.
+      #
+      # @param api_map [ApiMap]
+      # @return [Set<Pin::Base>]
+      def definition_pins api_map
+        api_map.get_path_pins((class_object_of || self).base.namespace).to_set
+      end
+
+      # The constants under this type's namespace: Foo's for Class[Foo]
+      # and for Foo alike.
+      #
+      # @param api_map [ApiMap]
+      # @param context [String]
+      # @param gates [Array<String>]
+      # @return [Array<Pin::Constant, Pin::Namespace>]
+      def reachable_constants api_map, context, *gates
+        return [] if undefined? || void?
+
+        receiver = class_object_of || self
+        api_map.get_constants(receiver.base.namespace, context, *gates)
       end
 
       def to_s
@@ -117,6 +196,22 @@ module Solargraph
       UNDEFINED = Concrete.new(Typedef.tokenize('undefined'))
 
       private
+
+      # The type this one is the class object of: Foo for Class[Foo] or
+      # Module[Foo]. A bare Class, or one over several types, names no one
+      # type.
+      #
+      # @return [Concrete, nil]
+      def class_object_of
+        return nil unless class? && params.length == 1
+
+        param = params.first
+        return Concrete.new(param) if param.is_a?(Path)
+        return nil unless param.is_a?(Type)
+
+        members = param.flat_types
+        members.first if members.length == 1
+      end
 
       # @return [String]
       def params_to_s

@@ -271,6 +271,36 @@ module Solargraph
     end
     private :duck_type_provides?
 
+    # @param api_map [ApiMap]
+    # @param self_type [ComplexType, ComplexType::UniqueType]
+    # @param self_receiver [Boolean]
+    # @return [Hash{String => Set<Pin::Method>}]
+    def callable_methods api_map, self_type, self_receiver:
+      @items.map { |item| item.callable_methods(api_map, self_type, self_receiver: self_receiver) }
+            # @sg-ignore https://github.com/castwide/solargraph/pull/1326
+            #   Need Hash#merge block params typed from the receiver
+            .reduce({}) { |all, one| all.merge(one) { |_name, mine, theirs| mine | theirs } }
+    end
+
+    # The definition pins of every type in the union.
+    #
+    # @param api_map [ApiMap]
+    # @return [Set<Pin::Base>]
+    def definition_pins api_map
+      Set.new(@items.flat_map { |item| item.definition_pins(api_map).to_a })
+    end
+
+    # The constants of every type in the union; one several types share
+    # may repeat.
+    #
+    # @param api_map [ApiMap]
+    # @param context [String]
+    # @param gates [Array<String>]
+    # @return [Array<Pin::Constant, Pin::Namespace>]
+    def reachable_constants api_map, context, *gates
+      @items.flat_map { |item| item.reachable_constants(api_map, context, *gates) }
+    end
+
     # @return [String]
     def rooted_tags
       map(&:rooted_tag).join(', ')

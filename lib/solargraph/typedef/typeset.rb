@@ -3,6 +3,7 @@
 module Solargraph
   module Typedef
     class Typeset < Type
+      # @return [Array<Type>]
       attr_reader :types
 
       # @param types [Array<Typeset, Concrete>]
@@ -12,8 +13,6 @@ module Solargraph
         @types = types.flat_map do |type_or_set|
           if type_or_set.is_a?(Typeset)
             type_or_set.types
-          elsif type_or_set.is_a?(Concrete) && type_or_set.base.is_a?(Typeset) && type_or_set.params.empty?
-            type_or_set.base.types
           else
             type_or_set
           end
@@ -95,6 +94,36 @@ module Solargraph
         types.map(&:to_s_for_complex_type).join(', ')
       end
 
+      # @param api_map [ApiMap]
+      # @param self_type [ComplexType, ComplexType::UniqueType]
+      # @param self_receiver [Boolean]
+      # @return [Hash{String => Set<Pin::Method>}]
+      def callable_methods api_map, self_type, self_receiver:
+        types.map { |type| type.callable_methods(api_map, self_type, self_receiver: self_receiver) }
+             # @sg-ignore https://github.com/castwide/solargraph/pull/1326
+             #   Need Hash#merge block params typed from the receiver
+             .reduce({}) { |all, one| all.merge(one) { |_name, mine, theirs| mine | theirs } }
+      end
+
+      # The definition pins of every type in the union.
+      #
+      # @param api_map [ApiMap]
+      # @return [Set<Pin::Base>]
+      def definition_pins api_map
+        Set.new(types.flat_map { |type| type.definition_pins(api_map).to_a })
+      end
+
+      # The constants of every type in the union; one several types share
+      # may repeat.
+      #
+      # @param api_map [ApiMap]
+      # @param context [String]
+      # @param gates [Array<String>]
+      # @return [Array<Pin::Constant, Pin::Namespace>]
+      def reachable_constants api_map, context, *gates
+        types.flat_map { |type| type.reachable_constants(api_map, context, *gates) }
+      end
+
       def undefined?
         to_s == 'undefined'
       end
@@ -121,7 +150,7 @@ module Solargraph
     end
 
     # The type used to reduce literal +true+ and +false+ types.
-    Typeset::BOOLEAN = Concrete.new('Boolean')
+    Typeset::BOOLEAN = Concrete.new(Typedef.tokenize('Boolean'))
     Typeset::UNDEFINED = Typeset.new([Concrete::UNDEFINED])
   end
 end

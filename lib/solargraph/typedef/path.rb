@@ -3,6 +3,7 @@
 module Solargraph
   module Typedef
     class Path
+      # @return [String]
       attr_reader :name
 
       def initialize name, rooted: false
@@ -42,6 +43,37 @@ module Solargraph
 
       def root?
         name.empty?
+      end
+
+      # A path names a class or module, never nil, void, a duck type or a
+      # tuple, which are tokens.
+      #
+      # @return [Boolean]
+      def nil_type?
+        false
+      end
+
+      # @return [Boolean]
+      def void?
+        false
+      end
+
+      # @return [Boolean]
+      def duck_type?
+        false
+      end
+
+      # @return [Boolean]
+      def tuple?
+        false
+      end
+
+      # The namespace whose methods, constants and definition a value of
+      # this type has.
+      #
+      # @return [String]
+      def namespace
+        name
       end
 
       def expanded?

@@ -83,5 +83,37 @@ module Solargraph
     # @!method defined?
     #   @abstract
     #   @return [Boolean]
+
+    # @!method callable_methods(api_map, self_type, self_receiver:)
+    #   @abstract
+    #   The methods that a call made where self is +self_type+ may make on
+    #   a value of this type, by name, each with the definition the call
+    #   runs. For a union, each name with the definitions from every type
+    #   that has one.
+    #
+    #   @param api_map [ApiMap]
+    #   @param self_type [ComplexType, ComplexType::UniqueType] What self is where the call is made
+    #   @param self_receiver [Boolean] True when the receiver is self
+    #   @return [Hash{String => Set<Pin::Method>}] names in the order Ruby
+    #     looks them up
+
+    # @!method definition_pins(api_map)
+    #   @abstract
+    #   The pins of the namespace that go-to-type-definition opens for a
+    #   value of this type. Both Foo and Class<Foo> open Foo.
+    #
+    #   @param api_map [ApiMap]
+    #   @return [Set<Pin::Base>] for a union, the pins of every type in it
+
+    # @!method reachable_constants(api_map, context, *gates)
+    #   @abstract
+    #   The constants reachable as `Foo::NAME`, where Foo is the namespace
+    #   of this type. Both Foo and Class<Foo> give the constants of Foo.
+    #   For a union, the constants of every type in it.
+    #
+    #   @param api_map [ApiMap]
+    #   @param context [String] The namespace the lookup happens from
+    #   @param gates [Array<String>]
+    #   @return [Array<Pin::Constant, Pin::Namespace>]
   end
 end
