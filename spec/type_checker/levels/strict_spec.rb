@@ -138,6 +138,37 @@ describe Solargraph::TypeChecker do
       expect(checker.problems.first.message).to include('Wrong argument type')
     end
 
+    it 'reports a symbol argument that a parameter of literal types does not list' do
+      pending 'https://github.com/castwide/solargraph/pull/1451 https://github.com/castwide/solargraph/pull/1385'
+      checker = type_checker(%(
+        # @param key [:name, :port]
+        # @return [String]
+        def get(key); 'x'; end
+
+        get(:other)
+        get(:name)
+      ))
+      expect(checker.problems.map(&:message))
+        .to eq(['Wrong argument type for #get: key expected :name, :port, received :other'])
+    end
+
+    it 'reports a fetch of a key that a record does not list, since the record never has it' do
+      pending 'https://github.com/castwide/solargraph/pull/1244 https://github.com/castwide/solargraph/pull/1451 ' \
+              'https://github.com/castwide/solargraph/pull/1385'
+      checker = type_checker(%(
+        # @param options [Hash{:name => String; :port => Integer}]
+        # @return [void]
+        def run(options)
+          options.fetch(:other)
+          options.fetch(:other, 0)
+          options.fetch(:name)
+          options[:other]
+        end
+      ))
+      expect(checker.problems.map(&:message))
+        .to eq(['Wrong argument type for Hash#fetch: key expected :name, :port, received :other'] * 2)
+    end
+
     it 'ignores missing optional arguments' do
       checker = type_checker(%(
         class Foo
