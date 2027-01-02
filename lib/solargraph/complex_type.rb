@@ -79,6 +79,12 @@ module Solargraph
       end
     end
 
+    # @param enclosing [String]
+    # @return [ComplexType, ComplexType::UniqueType]
+    def self_for enclosing
+      ComplexType.union(*@items.map { |item| item.self_for(enclosing) })
+    end
+
     # @yieldparam [UniqueType]
     # @yieldreturn [UniqueType]
     # @return [Array<UniqueType>]
@@ -335,6 +341,51 @@ module Solargraph
       @items.any?(&:nil_type?)
     end
 
+    # Whether every value of this type is nil: true when each of @items
+    # is nil. A type that merely allows nil is #nullable?.
+    #
+    # @return [Boolean]
+    def nil_type?
+      !@items.empty? && @items.all?(&:nil_type?)
+    end
+
+    # Whether this type is void: true when any of @items is void, since a
+    # value of the union may then be void.
+    #
+    # @return [Boolean]
+    def void?
+      @items.any?(&:void?)
+    end
+
+    # Whether this type failed to resolve: true when any of @items is
+    # undefined, since a value of the union may be the one that failed.
+    #
+    # @return [Boolean]
+    def undefined?
+      @items.any?(&:undefined?)
+    end
+
+    # Whether this type resolved, the opposite of #undefined?. An empty
+    # union is the bottom type, which is resolved, so it is defined.
+    #
+    # @return [Boolean]
+    def defined?
+      !undefined?
+    end
+
+    # @see Type#combine_via
+    # @param other [ComplexType, ComplexType::UniqueType]
+    # @yieldparam mine [ComplexType, ComplexType::UniqueType]
+    # @yieldparam theirs [ComplexType, ComplexType::UniqueType]
+    # @yieldreturn [ComplexType, ComplexType::UniqueType]
+    # @return [ComplexType, ComplexType::UniqueType]
+    def combine_via other, &block
+      # @param members [Array<ComplexType::UniqueType>]
+      gather = ->(members) { ComplexType.union(*members) }
+      key = lambda(&:rooted_tags)
+      ComplexType.union(*Typedef::Pairing.combine_members(items, other.items, gather, key, &block))
+    end
+
     # @return [ComplexType]
     def without_nil
       new_items = @items.reject(&:nil_type?)
@@ -555,6 +606,19 @@ module Solargraph
         result = partial ? types : ComplexType.new(types)
         @cache[strings] = result unless partial
         result
+      end
+
+      # Builds a union of the given types, dropping duplicates. A lone
+      # type comes back as itself rather than as a union of one, so
+      # union(A, A) is A.
+      #
+      # @param types [Array<ComplexType, ComplexType::UniqueType>]
+      # @return [ComplexType, ComplexType::UniqueType]
+      def union *types
+        members = types.flat_map(&:items).uniq(&:rooted_tags)
+        return members.fetch(0) if members.length == 1
+
+        ComplexType.new(members)
       end
 
       # @param strings [Array<String>]

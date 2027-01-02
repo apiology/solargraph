@@ -85,6 +85,17 @@ module Solargraph
         [self]
       end
 
+      # @yieldreturn [Type]
+      def combine_via other
+        yield self, other
+      end
+
+      # @param enclosing [String]
+      # @return [Concrete]
+      def self_for enclosing
+        to_s_for_complex_type == enclosing ? SELF : self
+      end
+
       def to_s
         "#{base}#{params_to_s}"
       end
@@ -114,6 +125,7 @@ module Solargraph
       end
 
       ROOT = Concrete.new(Path::ROOT)
+      SELF = Concrete.new(Token.new('self'))
       UNDEFINED = Concrete.new(Typedef.tokenize('undefined'))
 
       private
