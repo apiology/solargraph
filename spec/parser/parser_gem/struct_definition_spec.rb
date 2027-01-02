@@ -161,6 +161,44 @@ describe Solargraph::Parser::ParserGem::NodeProcessors::StructDefinition do
       expect { checker.problems }.not_to raise_error
     end
 
+    context 'without debug logging' do
+      # spec_helper's debug level evaluates Method#typify's log block,
+      # which builds signatures early and hides lost docstrings
+      around do |example|
+        logger = Solargraph::Logging.logger
+        level = logger.sev_threshold
+        logger.sev_threshold = Logger::INFO
+        example.run
+      ensure
+        logger.sev_threshold = level
+      end
+
+      it 'accepts members documented with @param tags on the struct' do
+        checker = type_checker(%(
+          # @param bar [String]
+          Foo = Struct.new(:bar)
+        ))
+        expect(checker.problems.map(&:message)).not_to include(a_string_matching(/Missing @param tag/))
+      end
+
+      it 'accepts members documented with their own comments' do
+        checker = type_checker(%(
+          Foo = Struct.new(
+            # @return [String]
+            :bar
+          )
+        ))
+        expect(checker.problems.map(&:message)).not_to include(a_string_matching(/Missing @param tag/))
+      end
+
+      it 'reports undocumented members' do
+        checker = type_checker(%(
+          Foo = Struct.new(:bar)
+        ))
+        expect(checker.problems.map(&:message)).to include('Missing @param tag for bar on Foo#initialize')
+      end
+    end
+
     it 'does not report a missing keyword argument when a keyword_init member is omitted' do
       checker = type_checker(%(
         class Watch < Struct.new(:name, :time, keyword_init: true); end

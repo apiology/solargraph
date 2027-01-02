@@ -20,7 +20,7 @@ module Solargraph
                 closure: region.closure,
                 # @sg-ignore flow sensitive typing needs to handle attrs
                 name: struct_definition_node.class_name,
-                docstring: docstring,
+                comments: struct_comments,
                 visibility: :public,
                 gates: region.closure.gates.freeze,
                 source: :struct_definition
@@ -35,7 +35,7 @@ module Solargraph
                 location: get_node_location(node),
                 closure: nspin,
                 visibility: :private,
-                docstring: docstring,
+                comments: struct_comments,
                 source: :struct_definition
               )
 
@@ -118,12 +118,17 @@ module Solargraph
             # Gets/generates the relevant docstring for this struct & it's attributes
             # @return [YARD::Docstring]
             def docstring
-              @docstring ||= parse_comments
+              @docstring ||= Solargraph::Source.parse_docstring(struct_comments).to_docstring
             end
 
-            # Parses any relevant comments for a struct int a yard docstring
-            # @return [YARD::Docstring]
-            def parse_comments
+            # Merges the struct's comments with its attributes' comments
+            # @return [String]
+            def struct_comments
+              @struct_comments ||= merge_comments
+            end
+
+            # @return [String]
+            def merge_comments
               struct_comments = comments_for(node) || ''
               # @sg-ignore Need to add nil check here
               struct_definition_node.attributes.each do |attr_node, attr_name|
@@ -137,7 +142,7 @@ module Solargraph
                 struct_comments += "\n#{comment}"
               end
 
-              Solargraph::Source.parse_docstring(struct_comments).to_docstring
+              struct_comments
             end
 
             # @param tag [YARD::Tags::Tag, nil] The param tag for this attribute.xtract_
