@@ -255,54 +255,6 @@ describe Solargraph::TypeChecker do
       expect(checker.problems).to be_empty
     end
 
-    it 'accepts a constant naming two classes that both match a duck type param' do
-      checker = type_checker(%(
-        class A
-          def foo; end
-        end
-        class B
-          def foo; end
-        end
-        # @type [Class<A>, Class<B>]
-        Foo = rand > 0.5 ? A : B
-        class Duck
-          # @param baz [#foo]
-          # @return [void]
-          def bar(baz); end
-          # @param foo [Foo]
-          # @return [void]
-          def pass(foo)
-            bar(foo)
-          end
-        end
-      ))
-      expect(checker.problems.map(&:message)).to be_empty
-    end
-
-    it 'reports a constant naming a class that does not match a duck type param' do
-      checker = type_checker(%(
-        class A
-          def foo; end
-        end
-        class B
-          def other; end
-        end
-        # @type [Class<A>, Class<B>]
-        Foo = rand > 0.5 ? A : B
-        class Duck
-          # @param baz [#foo]
-          # @return [void]
-          def bar(baz); end
-          # @param foo [Foo]
-          # @return [void]
-          def pass(foo)
-            bar(foo)
-          end
-        end
-      ))
-      expect(checker.problems.map(&:message)).to eq(['Wrong argument type for Duck#bar: baz expected #foo, received Foo'])
-    end
-
     it 'reports mismatched duck types' do
       checker = type_checker(%(
         class Foo

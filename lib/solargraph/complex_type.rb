@@ -255,10 +255,6 @@ module Solargraph
     def duck_type_provides? api_map, inf, quack
       return true if inf.duck_type? && inf.to_s[1..] == quack
 
-      # every class a constant names must have the method
-      named = api_map.constant_type(inf.namespace, scope: inf.scope)
-      return named.items.all? { |item| duck_type_provides?(api_map, item, quack) } if named
-
       !api_map.get_method_stack(inf.namespace, quack, scope: inf.scope).empty?
     end
     private :duck_type_provides?

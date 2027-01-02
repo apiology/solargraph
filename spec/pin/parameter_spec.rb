@@ -555,20 +555,4 @@ describe Solargraph::Pin::Parameter do
     end
     expect(types).to eq(%w[String Integer])
   end
-
-  it 'takes no type from the definitions on a context of several classes' do
-    api_map = Solargraph::ApiMap.new.map(Solargraph::Source.load_string(%(
-      class A
-        # @param value [Integer]
-        def foo value; end
-      end
-    ), 'test.rb'))
-
-    types = [%w[::A], %w[::A ::B]].map do |tags|
-      method = Solargraph::Pin::Method.new(name: 'foo', context: Solargraph::ComplexType.parse(*tags),
-                                           closure: Solargraph::Pin::ROOT_PIN, source: :spec)
-      described_class.new(name: 'value', closure: method, source: :spec).typify(api_map).to_s
-    end
-    expect(types).to eq(%w[Integer undefined])
-  end
 end

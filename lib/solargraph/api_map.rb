@@ -603,8 +603,7 @@ module Solargraph
       namespace_pin = store.get_path_pins(fqns).first
       methods = if namespace_pin.is_a?(Pin::Constant)
                   type = constant_type(rooted_tag, scope: scope)
-                  # a constant naming several classes has no one stack
-                  stack = type.nil? || !type.items.one? ? [] : type.items.fetch(0).reachable_method_stack(self, name)
+                  stack = type.nil? ? [] : type.items.fetch(0).reachable_method_stack(self, name)
                   stack.select { |p| visibility.include?(p.visibility) }
                 else
                   get_methods(rooted_tag, scope: scope, visibility: visibility).select { |p| p.name == name }
